@@ -11,3 +11,11 @@
 - 0.5.0 — Empirically validated statistical inference.
 
 Milestones are provisional. No fabricated geographical data in production layers.
+
+## Near-term implementation order
+
+- STEP 12: annual precipitation (CHELSA BIO12).
+- STEP 13: mean annual temperature (same climate family).
+- STEP 14: coverage-domain prototype and source/licensing audit; separate evidence coverage from panorama availability.
+- STEP 15: multiresolution visualization prototype and geographic benchmarks.
+- Then climate seasonality, vegetation, categorical climate, soil/geology and optional licensed camera/vehicle metas. Coastline distance is deferred. Ordering is provisional; source rights and actual dataset validation gate release.
