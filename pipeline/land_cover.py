@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 from urllib.request import urlopen
@@ -11,6 +12,7 @@ import rasterio
 from rasterio.crs import CRS
 from rasterio.transform import from_bounds
 from rasterio.warp import reproject, Resampling
+from rasterio.windows import Window, from_bounds as source_window, bounds as window_bounds, transform as window_transform
 
 from elevation import BOUNDS, WIDTH, HEIGHT, sha256
 from land import write_raster
@@ -64,21 +66,46 @@ def download(path, url, expected):
         tmp.unlink(missing_ok=True)
 
 
-def aggregate_cover(src, width=WIDTH, height=HEIGHT, bounds=BOUNDS):
+def aggregate_cover(src, width=WIDTH, height=HEIGHT, bounds=BOUNDS, tile_size=32, progress=False):
     if src.crs != CRS.from_epsg(4326) or src.count != 1 or src.dtypes[0] != 'uint8':
         raise ValueError('Expected single-band uint8 EPSG:4326 cover fraction')
     if src.nodata not in (None, 255):
         raise ValueError(f'Unexpected cover-fraction nodata {src.nodata}; expected 255 or no tag')
     if not np.isclose(src.scales[0], 1) or not np.isclose(src.offsets[0], 0):
         raise ValueError('Unexpected cover-fraction scale or offset')
-    if width <= 0 or height <= 0:
-        raise ValueError('Invalid target dimensions')
+    if width <= 0 or height <= 0 or not 1 <= tile_size <= 64:
+        raise ValueError('Invalid target dimensions or tile size (1–64)')
+    if src.transform.b != 0 or src.transform.d != 0 or src.transform.a <= 0 or src.transform.e >= 0:
+        raise ValueError('Expected north-up geographic cover raster')
     data = np.full((height, width), np.nan, dtype='<f4')
-    # 0 is valid. The pinned fraction product uses 255 for missing/outside data.
-    reproject(source=rasterio.band(src, 1), destination=data, src_nodata=255,
-              dst_nodata=np.nan, dst_crs=CRS.from_epsg(4326),
-              dst_transform=from_bounds(*bounds, width, height),
-              resampling=Resampling.average, warp_mem_limit=128, num_threads=2)
+    target = from_bounds(*bounds, width, height)
+    # Explicit bounded source windows avoid large GDAL allocations on
+    # LC100's >51-billion-pixel originals. All tiles share one target transform.
+    with rasterio.Env(GDAL_CACHEMAX=32 * 1024**2, GDAL_NUM_THREADS='1'):
+        for row in range(0, height, tile_size):
+            for col in range(0, width, tile_size):
+                tile = Window(col, row, min(tile_size, width-col), min(tile_size, height-row))
+                sw = source_window(*window_bounds(tile, target), transform=src.transform)
+                # Round outward and add a one-source-pixel halo for fractional edges.
+                left = max(0, math.floor(sw.col_off)-1)
+                top = max(0, math.floor(sw.row_off)-1)
+                right = min(src.width, math.ceil(sw.col_off+sw.width)+1)
+                bottom = min(src.height, math.ceil(sw.row_off+sw.height)+1)
+                if right <= left or bottom <= top:
+                    continue
+                window = Window(left, top, right-left, bottom-top)
+                if window.width * window.height > 50_000_000:
+                    raise ValueError('Source window too large; reduce --tile-size')
+                raw = src.read(1, window=window, masked=True).filled(255)
+                result = np.full((int(tile.height), int(tile.width)), np.nan, dtype='<f4')
+                reproject(source=raw, destination=result, src_nodata=255,
+                          src_transform=src.window_transform(window), src_crs=src.crs,
+                          dst_nodata=np.nan, dst_crs=src.crs,
+                          dst_transform=window_transform(tile, target),
+                          resampling=Resampling.average, warp_mem_limit=16, num_threads=1)
+                data[row:row+result.shape[0], col:col+result.shape[1]] = result
+            if progress:
+                print(f'Aggregated rows {min(row+tile_size,height)}/{height}', flush=True)
     finite = data[np.isfinite(data)]
     if np.isinf(data).any() or np.any((finite < 0) | (finite > 100.00001)):
         raise ValueError('Unexpected cover fraction outside 0–100 percent')
@@ -86,7 +113,7 @@ def aggregate_cover(src, width=WIDTH, height=HEIGHT, bounds=BOUNDS):
     return data
 
 
-def process(layer, data_dir, source_path=None):
+def process(layer, data_dir, source_path=None, tile_size=32):
     name = filename(layer)
     url = BASE + name + '?download=1'
     expected = LAYERS[layer][1]
@@ -102,7 +129,7 @@ def process(layer, data_dir, source_path=None):
                 or not all(0.0007 < v < 0.0012 for v in src.res)):
             raise ValueError('Expected original near-global LC100 grid')
         print(f'{src.width} x {src.height}; nodata {src.nodata}; aggregating {layer}', flush=True)
-        data = aggregate_cover(src)
+        data = aggregate_cover(src, tile_size=tile_size, progress=True)
         source = {'name': f'Copernicus LC100 v3.0.1 (2019), {LAYERS[layer][0]} cover fraction, adapted by GeoAtlas; CC BY 4.0',
                   'url': url, 'sha256': sha256(path), 'publishedMD5': expected,
                   'doi': '10.5281/zenodo.3939050', 'license': 'CC-BY-4.0',
@@ -129,11 +156,13 @@ def main():
     parser.add_argument('--data-dir', type=Path, default=Path(os.environ.get('GEOATLAS_DATA_DIR', 'data')))
     parser.add_argument('--layers', nargs='+', choices=LAYERS, default=['tree-cover', 'bare-cover'])
     parser.add_argument('--source', type=Path, help='Original local Zenodo TIFF; requires exactly one selected layer')
+    parser.add_argument('--tile-size', type=int, default=32, choices=range(1,65), metavar='1–64',
+                        help='Target tile side in cells (default 32; use 16 for low memory)')
     args = parser.parse_args()
     if args.source and len(args.layers) != 1:
         parser.error('--source requires one --layers value')
     for layer in dict.fromkeys(args.layers):
-        process(layer, args.data_dir, args.source)
+        process(layer, args.data_dir, args.source, args.tile_size)
 
 
 if __name__ == '__main__':
