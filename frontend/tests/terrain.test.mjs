@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GLOBAL_GRID } from '../src/grid/GridDefinition.ts';
 import { terrainParameter, bindTerrainRaster } from '../src/features/TerrainParameter.ts';
+import { OBSERVATION_PRESETS, matchingPreset } from '../src/features/ObservationPresets.ts';
+import { elevationParameter } from '../src/features/ElevationParameter.ts';
 import { validateLandBundle } from '../src/layers/LandBundle.ts';
 
 test('flatness and mountainousness use the same range evaluator', () => {
@@ -41,4 +43,25 @@ test('extended bundle enforces paired and physically consistent metrics', () => 
   assert.throws(() => validateLandBundle(bundle), /Invalid terrain values/);
   localRelief.values[0] = 30; variability.values[1] = 0;
   assert.throws(() => validateLandBundle(bundle), /Invalid terrain values/);
+});
+
+test('all named presets have unique metric-local IDs and valid observations', () => {
+  for (const [metric, presets] of Object.entries(OBSERVATION_PRESETS)) {
+    assert.equal(new Set(presets.map(p => p.id)).size, presets.length);
+    for (const p of presets) {
+      const evaluate = (metric === 'elevation' ? elevationParameter : terrainParameter(metric)).compile(p.observation);
+      assert.equal(evaluate(p.observation.min), 1);
+      assert.equal(evaluate(p.observation.max), 1);
+      assert.equal(matchingPreset(metric, { ...p.observation }), p);
+    }
+  }
+});
+
+test('named terrain thresholds are metric-specific and edits become custom', () => {
+  const flat = matchingPreset('variability', { min: 0, max: 30, tolerance: 20 });
+  assert.equal(flat.id, 'flat');
+  assert.equal(matchingPreset('localRelief', flat.observation), undefined);
+  assert.equal(matchingPreset('variability', { ...flat.observation, tolerance: 21 }), undefined);
+  assert.equal(matchingPreset('localRelief', { min: 0, max: 50, tolerance: 25 }).id, 'very-flat');
+  assert.equal(matchingPreset('elevation', { min: 500, max: 1500, tolerance: 200 }).id, 'mid-altitude');
 });
