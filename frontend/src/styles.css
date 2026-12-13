@@ -53,3 +53,7 @@ button:disabled { opacity:.5; cursor:default; }
 .dataset-list > div { border-top:1px solid #35444d; padding:8px 0; overflow-wrap:anywhere; }
 .dataset-list strong { font-size:12px; }
 .dataset-list p { margin:4px 0; }
+
+.country-options { max-height: 220px; overflow-y: auto; padding: 4px; border: 1px solid #35444d; border-radius: 6px; }
+.country-options .check-label { margin: 4px 0; }
+.exploration-domain h3 { font-size: 14px; margin: 14px 0 6px; }
