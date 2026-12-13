@@ -11,3 +11,5 @@
 - Distinguish world exploration from coverage-constrained post-round training.
 
 - Separate display interpolation from scientific detail; introduce on-demand multiresolution tiles and regional high-resolution inference when supported by the source datasets.
+
+- Geographic benchmark suite: fixed representative coordinates and tolerances for raw dataset values, domain classification, parameter scores and combined inference; use for preset calibration. Do not equate illustrative region examples with verified ground truth.
