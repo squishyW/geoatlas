@@ -8,7 +8,7 @@ export interface ElevationObservation {
   readonly tolerance: number;
 }
 
-// ETOPO currently includes bathymetry and mixed coastal cells.
+// The same evaluator supports raw relief and land-only mean elevation.
 export const elevationParameter: ParameterDefinition<number, ElevationObservation> = {
   id: 'surface-relief',
   name: 'Mean surface relief',
@@ -27,7 +27,7 @@ export const elevationParameter: ParameterDefinition<number, ElevationObservatio
 };
 
 export function bindElevationRaster(raster: ScalarRaster, observation: ElevationObservation) {
-  if (raster.manifest.id !== 'etopo-2022-v1-60s-surface-mean' || raster.manifest.unit !== 'm' ||
+  if (!['etopo-2022-v1-60s-surface-mean', 'etopo-2022-v1-60s-land-mean'].includes(raster.manifest.id) || raster.manifest.unit !== 'm' ||
       raster.values.length !== GLOBAL_GRID.cellCount ||
       Object.entries(GLOBAL_GRID.definition).some(([key, value]) =>
         raster.manifest.grid[key as keyof typeof GLOBAL_GRID.definition] !== value)) {
