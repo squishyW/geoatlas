@@ -46,15 +46,17 @@ test('library imports scientific bundles and countries together, ignores test im
   const processed=folder('processed',{
     precipitation:scalar('precipitation','chelsa-v2.1-bio12-1981-2010','mm/year',values),
     temperature:scalar('temperature','chelsa-v2.1-bio1-1981-2010','°C',new Float32Array(count).fill(12)),
+    'tree-cover':scalar('tree-cover','copernicus-lc100-v3.0.1-2019-tree-cover','%',new Float32Array(count).fill(60)),
     countries:countries(),
     'coverage-test':folder('coverage-test'),
     detail:folder('detail')
   });
   const result=await loadLibrary(folder('GeoAtlasData',{processed}));
-  assert.deepEqual(result.folders,['precipitation','temperature','countries']);
-  assert.deepEqual(availableFeatures(result.store),['precipitation','temperature']);
+  assert.deepEqual(result.folders,['precipitation','temperature','tree-cover','countries']);
+  assert.deepEqual(availableFeatures(result.store),['precipitation','temperature','treeCover']);
   assert.equal(datasetFor(result.store,'precipitation').values[0],700);
   assert.equal(datasetFor(result.store,'temperature').values[0],12);
+  assert.equal(datasetFor(result.store,'treeCover').values[0],60);
   assert.equal(result.countries.values[0],1);
 });
 
