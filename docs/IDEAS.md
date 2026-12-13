@@ -18,3 +18,5 @@
 - Prioritize native-resolution/LOD rendering after the first climate variables, rather than waiting until every scientific feature is added. Distinguish visual smoothing from genuine higher-resolution inference.
 
 - After raw native detail prototype: consider region-scoped aligned fine grids, fixed physical-scale terrain neighbourhoods, detail-aware location inspection and bounded static tile storage; keep analytical and display resolution explicitly labelled. Never imply fine compatibility from upsampled coarse scores.
+
+- Browser detail uses local tiled GeoTIFFs and workers; future work: match source hashes, cache file handles where supported, build a consistent fixed-physical-scale overview and calibrated std presets, improve detail inspection, evaluate static range-request hosting and production storage costs.
