@@ -17,3 +17,9 @@ ETOPO and Natural Earth have been integrated into the pipeline; CHELSA annual pr
 - Provider lists CC0-1.0; retain attribution and data citation [CHELSA-BIOCLIM+](https://doi.org/10.16904/envidat.332). Download URL and SHA-256 are recorded in output manifest.
 - Native encoded scale 0.1, offset 0; source nodata excluded. Aggregation to 0.1 degrees uses GDAL overlap-weighted mean in angular space, not exact area weights. Source gaps remain unknown. Extreme wet values may be limited by encoding; climatology is modelled, historical and includes snow water equivalent.
 - Community coverage/metas remain separate, versioned data with explicit redistribution rights; no bulk extraction from Google Street View or unlicensed community maps.
+
+## CHELSA BIO1
+
+- Same provider, version, reference period, native resolution, license and data citation as BIO12; variable: mean annual near-surface air temperature (°C).
+- Decode encoded value as raw × 0.1 − 273.15. Source validity metadata is retained; when no numeric nodata or validity mask exists, zero encoding is excluded as physically invalid. Celsius zero and negative temperatures are valid.
+- Angular overlap-weighted mean on the common grid, not a local weather forecast or seasonal extreme. Original native GeoTIFF is retained. Exact source metadata and checksum are recorded during processing. Real-file validation remains pending.
