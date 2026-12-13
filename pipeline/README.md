@@ -21,3 +21,13 @@ Reuse the cached ETOPO and Natural Earth inputs:
 ```
 
 The separate processed/terrain directory contains manifest.json, land-relief.f32, land-fraction.f32, terrain-std.f32 and terrain-range.f32. Select all five files in the frontend. The existing processed/land bundle is not overwritten. Metrics are measured in metres and describe variation within the 0.1-degree cell. Insufficient land sample coverage produces NaN for both terrain metrics.
+
+## Annual precipitation (STEP 12)
+
+From the pipeline directory:
+
+```powershell
+.\.venv\Scripts\python.exe precipitation.py --data-dir "E:/GeoAtlasData"
+```
+
+This downloads CHELSA v2.1 BIO12 (1981–2010) once to raw/climate, checks native grid and scale/offset, averages valid samples by overlap onto the global grid, and writes processed/precipitation/manifest.json plus precipitation.f32. If the automatic download fails, obtain the original named GeoTIFF from the CHELSA-bioclim download portal and use --source. Source files are retained for future detail tiles. Import the two output files separately from the terrain bundle. Run existing Python and frontend tests. The original source is required; do not pass an already scaled or reprojected derivative.
