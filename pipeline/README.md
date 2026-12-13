@@ -50,7 +50,9 @@ Downloads CHELSA v2.1 BIO1 (1981–2010) to raw/climate, checks native grid, uin
 
 Downloads pinned Natural Earth admin-0 country polygons to raw/countries and assigns each 0.1-degree cell centre to one country or territory. Outputs processed/countries/manifest.json and countries.u16 (12.96 MB). The optional --synthetic flag creates processed/coverage-test/manifest.json and coverage.u8 (6.48 MB), a fictional checker pattern for testing three-state eligibility. It does NOT describe Google or other imagery. Import each pair separately using the Exploration domain picker, not the scientific dataset picker. Country selection is a union; empty selection is unrestricted. Country centre assignment is approximate and uses Natural Earth's de facto boundary representation. Zero means unassigned, not confirmed ocean. No imagery APIs are called.
 
-## Native zoom detail (STEP 15.1)
+## Native zoom detail (STEP 15.1 — retired runtime prototype)
+
+Historical reference only. The current frontend does not use this service or its Vite proxy. Use the offline preparation instructions below instead.
 
 No new source downloads or dependencies. In one PowerShell terminal in pipeline, start:
 
@@ -59,3 +61,17 @@ No new source downloads or dependencies. In one PowerShell terminal in pipeline,
 ```
 
 The loopback-only service on 127.0.0.1:8765 lists available original GeoTIFFs from raw/elevation and raw/climate, and uses cached Natural Earth land geometry from raw/land for land-only samples. In a second terminal run the frontend with npm run dev (restart Vite after pulling the proxy config). Keep both terminals running. Import scientific bundles as usual and click Connect local detail service in Zoom detail, choose Raw values and select elevation, precipitation or temperature. Zoom from the world view to a regional view. Native tiles start at XYZ tile zoom 6, with maximum tile zoom 7 for ETOPO and 8 for CHELSA; MapLibre overzooms beyond those levels. The map's camera zoom may differ from tile zoom. Disconnect to return to the original coarse rendering. Std/range, Single, Combined and Evidence coverage are still 0.1 degrees. Location inspection remains the coarse analytical cell. The native samples are nearest source pixels, not finer-scale averages. Original input files must match the processed dataset release. Do not expose the development server or tile service publicly. No permanent tile cache is written; a 64-tile in-memory cache and two concurrent source reads bound the prototype's working set. Missing or excluded fine pixels are transparent. Native land geometry and coarse domain restrictions remain approximate.
+
+## Automatic browser zoom and inference (STEP 15.2–15.5)
+
+No runtime Python service. Prepare tiled GeoTIFFs once from the already downloaded original inputs:
+
+```powershell
+.\.venv\Scripts\python.exe prepare_detail.py --data-dir "E:/GeoAtlasData" --terrain-std
+```
+
+This creates processed/detail/detail-elevation.tif, detail-land.tif, detail-precipitation.tif and detail-temperature.tif. The optional flag also creates detail-variability-10km.tif. Original and coarse datasets are unchanged. The output files are compressed but potentially several GB in total; reserve roughly 10 GB of free space plus working space for temporary output/reprocessing. Source files are read in bounded strips, climate scaling/offset is applied once, and elevation uses native Natural Earth land classification. The native mask is also used during browser inference. Use the same original sources used for the coarse rasters; the prototype validates filenames, expected CRS/grid and source encoding but does not yet cross-verify native file hashes against the coarse manifests.
+
+From frontend run npm install (new pinned geotiff 2.1.3 dependency; refresh and commit package-lock.json after verification), npm test, npm run build and npm run dev. Import the existing coarse scientific bundles, then select all the prepared detail TIFFs in the Zoom detail picker in a single operation. Automatic detail is enabled by default. Keep the land TIFF when using the land domain. No connection button or second terminal is needed. The frontend reads the selected files in two local workers with bounded 64-entry numerical tile caches per worker. File permissions must be granted again after refresh. Native tiles start at XYZ zoom 6 and are capped at 8; raw, single, combined and evidence coverage maps use native values where available. Non-native features retain their coarse values; missing native samples stay unknown. Country/imagery domains and the location inspector remain coarse. Beyond native resolution, no new information is available.
+
+Experimental terrain std: approximately 10 km by 10 km local square centred on each 60s sample, 5 km half-width in both dimensions, longitude radius adjusted by latitude. It is not a geodesic circle. Uses valid land samples only, min four samples and at least half the land samples valid; wraps longitude, excludes centres outside Web Mercator latitude limits. The optional checkbox activates this different statistic at detail zoom only; overview and existing presets still describe angular cells. Local relief is retained as coarse. A consistent fixed-scale overview and calibrated presets are future work.
