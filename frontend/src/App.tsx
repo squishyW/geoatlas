@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import WorldMap, { type Location } from './map/WorldMap';
 import { type RasterOverlay } from './layers/ReliefTiles';
 import { COMPATIBILITY_PALETTE, compatibilityColor } from './layers/CompatibilityPalette';
@@ -9,7 +9,8 @@ import { emptyStore, importDatasets, datasetFor, availableFeatures, landFraction
 import type { EvaluatedParameter } from './features/Parameter';
 import { METRICS, METRIC_LABELS, defaultSettings, draftsFrom, applyDrafts, presetForDraft, selectPreset, type ObservationDraft } from './features/ObservationSettings';
 import { combineParameters } from './engine/CombinedInference';
-import { connectDetailService, detailFor, loadDetailTile, type DetailCatalogue } from './layers/DetailTiles';
+import { NativeDetailClient } from './layers/NativeDetailClient';
+import { DETAIL_MIN_ZOOM, DETAIL_MAX_ZOOM, tileIndices, type NativeFeature, type TileField } from './layers/NativeTileModel';
 import { countryStatus, imageryStatus, imageryColor, intersectDomains, loadExplorationDomain, type CountryDomain, type ImageryDomain } from './layers/ExplorationDomain';
 
 type Metric = FeatureId;
@@ -24,7 +25,9 @@ export default function App() {
   const [status, setStatus] = useState('Loading basemap…');
   const [query, setQuery] = useState('');
   const [store, setStore] = useState(emptyStore);
-  const [detailCatalogue, setDetailCatalogue] = useState<DetailCatalogue | null>(null);
+  const [nativeClient, setNativeClient] = useState<NativeDetailClient | null>(null);
+  const [useFixedStd, setUseFixedStd] = useState(false);
+  useEffect(() => () => nativeClient?.dispose(), [nativeClient]);
   const [detailEnabled, setDetailEnabled] = useState(true);
   const [detailConnecting, setDetailConnecting] = useState(false);
   const [detailError, setDetailError] = useState('');
@@ -52,8 +55,21 @@ export default function App() {
   const activeFeature = feature(metric);
   const activeRaster = datasetFor(store, metric);
   const hasData = available.length > 0;
-  const detailDataset = detailFor(detailCatalogue, activeRaster?.manifest.id, activeRaster?.manifest.unit, Boolean(landFraction));
-  const useDetail = detailEnabled && mode === 'relief' && !showImagery && detailDataset !== undefined;
+  const detailFields = useMemo(() => {
+    const ids = mode === 'combined' || mode === 'coverage'
+      ? available.filter(id => settings[id].enabled) : available.filter(id => id === metric);
+    return ids.map(id => {
+      const raster = datasetFor(store,id)!;
+      let key: NativeFeature | undefined;
+      if (id === 'elevation' && raster.manifest.id === 'etopo-2022-v1-60s-land-mean') key = 'elevation';
+      else if (id === 'precipitation' || id === 'temperature') key = id;
+      else if (id === 'variability' && useFixedStd) key = 'variability';
+      const native = key && nativeClient?.keys.has(key) ? key : undefined;
+      return {id,raster,native,weight:settings[id].weight,observation:settings[id].observation};
+    });
+  }, [store, available, settings, metric, mode, nativeClient, useFixedStd]);
+  const useDetail = detailEnabled && !showImagery && nativeClient !== null &&
+    (!landFraction || nativeClient.keys.has('land')) && detailFields.some(f => f.native !== undefined);
   const observation = settings[metric].observation;
   const draft = drafts[metric];
   const draftPreset = presetForDraft(metric, draft);
@@ -95,9 +111,22 @@ export default function App() {
     };
     if (((mode === 'combined' || mode === 'coverage') ? combined.observationCount === 0 : !activeRaster)) return null;
     return {
-      detail: useDetail && detailDataset ? {
-        minZoom: detailDataset.minZoom, maxZoom: detailDataset.maxZoom,
-        loadTile: (z,x,y,signal) => loadDetailTile(detailDataset, Boolean(landFraction),z,x,y,signal,eligibility,activeFeature.rawColor),
+      detail: useDetail && nativeClient ? {
+        minZoom: DETAIL_MIN_ZOOM, maxZoom: DETAIL_MAX_ZOOM,
+        loadTile: (z,x,y,signal) => {
+          signal.throwIfAborted();
+          const indices = tileIndices(z,x,y);
+          const mask = new Uint8Array(indices.length);
+          for (let i=0;i<indices.length;i++) {
+            const status=eligibility(indices[i]);
+            mask[i]=status==='inside'?1:status==='outside'?0:2;
+          }
+          const fields: TileField[] = detailFields.map(f => ({
+            id:f.id,weight:f.weight,observation:f.observation,native:f.native,
+            coarse:f.native?new Float32Array(indices.length):Float32Array.from(indices,i=>f.raster.values[i]),
+          }));
+          return nativeClient.render({z,x,y,mode,fields,eligibility:mask,maskLand:Boolean(landFraction)},signal);
+        },
       } : undefined,
       attribution: Array.from(new Set((mode === 'combined' || mode === 'coverage'
         ? METRICS.filter(m => settings[m].enabled).map(m => datasetFor(store, m))
@@ -120,7 +149,7 @@ export default function App() {
         return activeFeature.rawColor(raw);
       },
     };
-  }, [activeRaster, visible, mode, parameter, landFraction, activeFeature, combined, store, settings, countries, selectedCountries, imagery, restrictImagery, showImagery, eligibility, useDetail, detailDataset]);
+  }, [activeRaster, visible, mode, parameter, landFraction, activeFeature, combined, store, settings, countries, selectedCountries, imagery, restrictImagery, showImagery, eligibility, useDetail, nativeClient, detailFields]);
 
   function selectMetric(next: Metric) {
     setMetric(next); setFilterError('');
@@ -162,15 +191,13 @@ export default function App() {
     } finally { setLoading(false); }
   }
 
-  async function connectDetail() {
+  async function importNative(files: File[]) {
     setDetailConnecting(true); setDetailError('');
     try {
-      const catalogue = await connectDetailService();
-      if (!catalogue.datasets.length) throw new Error('No supported native GeoTIFFs found by the detail service');
-      setDetailCatalogue(catalogue); setDetailEnabled(true);
+      const client = await NativeDetailClient.open(files);
+      setNativeClient(client); setDetailEnabled(true);
     } catch (e) {
-      setDetailCatalogue(null);
-      setDetailError(e instanceof Error ? e.message : 'Detail service unavailable');
+      setDetailError(e instanceof Error ? e.message : 'Detail file import failed');
     } finally { setDetailConnecting(false); }
   }
 
@@ -189,7 +216,7 @@ export default function App() {
   }
 
   return <div className="app">
-    <header><div><h1>GeoAtlas</h1><p>Geographic inference & exploration</p></div><span className="version">0.0.9 · native detail preview</span></header>
+    <header><div><h1>GeoAtlas</h1><p>Geographic inference & exploration</p></div><span className="version">0.0.10 · browser inference detail</span></header>
     <main>
       <aside>
         <h2>Feature catalogue</h2>
@@ -262,15 +289,23 @@ export default function App() {
         </section>
         <section>
           <h2>Zoom detail</h2>
-          <p className="muted">Optional local native-resolution tiles for raw elevation, precipitation and temperature. Compatibility, evidence coverage, country masks and terrain variability remain on the 0.1° grid.</p>
-          <button type="button" disabled={detailConnecting} onClick={() => void connectDetail()}>{detailConnecting ? 'Connecting…' : detailCatalogue ? 'Reconnect detail service' : 'Connect local detail service'}</button>
+          <p className="muted">Import the prepared tiled GeoTIFFs once per session. Detailed raw values and heatmaps are calculated automatically on zoom by local browser workers. No Python server.</p>
+          <label htmlFor="detail-files">Select detail .tif files together (including detail-land.tif)</label>
+          <input id="detail-files" type="file" accept=".tif,.tiff" multiple disabled={detailConnecting} onChange={e=>{
+            const files=Array.from(e.currentTarget.files??[]);
+            e.currentTarget.value='';
+            if(files.length)void importNative(files);
+          }}/>
+          {detailConnecting && <p className="muted">Reading GeoTIFF metadata…</p>}
           {detailError && <p className="error" role="alert">{detailError}</p>}
-          {detailCatalogue && <>
-            <p className="muted">{detailCatalogue.datasets.length} native dataset(s) available.</p>
-            <label className="check-label"><input type="checkbox" checked={detailEnabled} onChange={e => setDetailEnabled(e.target.checked)}/> Enable native detail in Raw values</label>
-            {useDetail ? <p className="muted">Native source: {detailDataset!.arcSeconds} arc-seconds; activates at tile zoom {detailDataset!.minZoom}. Coarse overview and location inspector remain 0.1°.</p> :
-              <p className="muted">{detailEnabled && mode === 'relief' && !showImagery ? 'No matching native detail source for this parameter.' : 'Native detail inactive in the current view.'}</p>}
-            <button type="button" onClick={() => setDetailCatalogue(null)}>Disconnect detail service</button>
+          {nativeClient && <>
+            <p className="muted">{nativeClient.keys.size} detail raster(s) loaded. Tile zoom 6–8; overzoom thereafter.</p>
+            <label className="check-label"><input type="checkbox" checked={detailEnabled} onChange={e => setDetailEnabled(e.target.checked)}/> Automatic detailed maps</label>
+            {nativeClient.keys.has('variability') && <label className="check-label"><input type="checkbox" checked={useFixedStd} onChange={e=>setUseFixedStd(e.target.checked)}/> Experimental 10 km neighbourhood std at detail zoom</label>}
+            {useDetail ? <p className="muted">Fine: {detailFields.filter(f=>f.native).map(f=>feature(f.id).label).join(', ')}. {detailFields.some(f=>!f.native)?'Coarse: '+detailFields.filter(f=>!f.native).map(f=>feature(f.id).label).join(', ')+'. ':''}Location inspector remains coarse.</p> :
+              <p className="muted">{landFraction && !nativeClient.keys.has('land')?'Import detail-land.tif to enable land-masked detail.':'No enabled native source in this view, or automatic detail is disabled.'}</p>}
+            {useFixedStd && <p className="muted">Experimental std uses a fixed approximately 10 km square footprint instead of the original angular cell; presets may not transfer exactly. The overview remains angular.</p>}
+            <button type="button" disabled={detailConnecting} onClick={()=>setNativeClient(null)}>Unload detail files</button>
           </>}
         </section>
         <section className="exploration-domain">
@@ -318,7 +353,7 @@ export default function App() {
         <section><h2>Selected location</h2>
           {location ? <>
             <p>{location.lat.toFixed(4)}°, {location.lon.toFixed(4)}°</p>
-            {cell && <p className="muted">0.1° analytical cell {cell.row}, {cell.column}</p>}
+            {cell && <p className="muted">0.1° analytical cell {cell.row}, {cell.column} (coarse inspector)</p>}
             {fraction !== null && <p>Sampled land fraction: <strong>{(fraction * 100).toFixed(1)}%</strong></p>}
             {countries && <p>Country / territory: <strong>{selectedCountry?.name ?? 'Unknown / unassigned'}</strong></p>}
             {imageryAtLocation && <p>TEST imagery: <strong>{imageryAtLocation}</strong></p>}
@@ -340,7 +375,7 @@ export default function App() {
           </> : <p className="muted">Click the map to inspect a location.</p>}
         </section>
       </aside>
-      <div className="map-panel"><WorldMap onSelect={setLocation} onStatus={setStatus} overlay={overlay} opacity={opacity}/><div className="map-status" role="status">{status} · {overlay ? (showImagery ? 'SYNTHETIC coverage — TEST ONLY' : mode === 'relief' ? metricName + (useDetail ? ' · native detail on zoom' : ' · 0.1°') : mode === 'combined' ? 'Combined compatibility' : mode === 'coverage' ? 'Evidence coverage' : metricName + ' compatibility') : 'No visible scientific layer'}</div></div>
+      <div className="map-panel"><WorldMap onSelect={setLocation} onStatus={setStatus} overlay={overlay} opacity={opacity}/><div className="map-status" role="status">{status} · {overlay ? (showImagery ? 'SYNTHETIC coverage — TEST ONLY' : (mode === 'relief' ? metricName : mode === 'combined' ? 'Combined compatibility' : mode === 'coverage' ? 'Evidence coverage' : metricName + ' compatibility') + (useDetail ? ' · automatic mixed-resolution detail on zoom' : ' · 0.1°')) : 'No visible scientific layer'}</div></div>
     </main>
   </div>;
 }
