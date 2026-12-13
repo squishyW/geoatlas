@@ -18,6 +18,7 @@ export interface RangeFeature {
   readonly defaultObservation: ElevationObservation;
   readonly defaultEnabled: boolean;
   readonly presets: readonly ObservationPreset[];
+  readonly compile: (observation: ElevationObservation) => (value:number) => number | null;
   readonly validate: (observation: ElevationObservation) => void;
   readonly bind: (raster: ScalarRaster, observation: ElevationObservation) => EvaluatedParameter;
   readonly rawColor: (value: number) => RasterColor;
@@ -33,6 +34,7 @@ function terrainFeature(metric: 'variability' | 'localRelief', label: string): R
     label, category: 'Terrain', description: 'Small values indicate flatter terrain within a cell; thresholds are exploratory.',
     unit: 'm', datasetIds: [definition.rasterId], defaultObservation: definition.defaultObservation,
     defaultEnabled: false, presets: OBSERVATION_PRESETS[metric],
+    compile: observation => terrainParameter(metric).compile(observation),
     validate: observation => { terrainParameter(metric).compile(observation); },
     bind: (raster, observation) => bindTerrainRaster(raster, metric, observation),
     rawColor: value => compatibilityColor(Math.min(1, Math.max(0, value / definition.displayMax))),
@@ -47,6 +49,7 @@ export const FEATURE_REGISTRY = {
     unit: 'm', datasetIds: ['etopo-2022-v1-60s-land-mean', 'etopo-2022-v1-60s-surface-mean'],
     defaultObservation: { min: 500, max: 1500, tolerance: 200 }, defaultEnabled: true,
     presets: OBSERVATION_PRESETS.elevation,
+    compile: observation => elevationParameter.compile(observation),
     validate: observation => { elevationParameter.compile(observation); },
     bind: bindElevationRaster, rawColor: reliefColor,
     legend: RELIEF_PALETTE.filter(s => s.value !== -1),
