@@ -9,6 +9,7 @@ from urllib.request import urlopen
 
 import numpy as np
 import rasterio
+from rasterio.crs import CRS
 from rasterio.transform import from_bounds
 from rasterio.windows import Window
 
@@ -37,10 +38,19 @@ def download(path):
         partial.unlink(missing_ok=True)
 
 
+def is_supported_crs(crs):
+    """Accept WGS84 horizontally, with or without ETOPO's EGM2008 vertical CRS."""
+    return crs is not None and (
+        crs.to_epsg() in (4326, 9518)
+        or crs == CRS.from_epsg(4326)
+        or crs == CRS.from_epsg(9518)
+    )
+
+
 def aggregate(source, width, height, bounds=BOUNDS, batch_rows=32):
     """Mean of valid source pixels per aligned target cell; empty cells are NaN."""
-    if source.crs is None or source.crs.to_epsg() != 4326:
-        raise ValueError('Expected EPSG:4326 source')
+    if not is_supported_crs(source.crs):
+        raise ValueError(f'Expected EPSG:4326 or EPSG:9518 source; found {source.crs!s}')
     expected = from_bounds(*bounds, source.width, source.height)
     if not source.transform.almost_equals(expected, precision=1e-10):
         raise ValueError('Source grid is not aligned with target bounds')
@@ -73,6 +83,8 @@ def main():
     with rasterio.open(source_path) as source:
         if (source.width, source.height) != (21600, 10800):
             raise ValueError('Expected official ETOPO 60s global dimensions (21600 x 10800)')
+        source_crs = source.crs.to_wkt() if source.crs else None
+        print(f'Source CRS: {source.crs}', flush=True)
         print('Aggregating 6 x 6 source blocks...', flush=True)
         data = aggregate(source, WIDTH, HEIGHT)
     binary = out / 'relief.f32'
@@ -85,7 +97,8 @@ def main():
         'layout': 'north-to-south, west-to-east, row-major', 'dtype': 'float32', 'byteOrder': 'little',
         'nodata': 'NaN', 'unit': 'm', 'file': binary.name, 'bytes': binary.stat().st_size,
         'sha256': sha256(binary), 'source': {'name': 'NOAA NCEI ETOPO 2022 v1 60s surface', 'url': URL,
-        'doi': '10.25921/fd45-gt74', 'sha256': sha256(source_path)},
+        'doi': '10.25921/fd45-gt74', 'sha256': sha256(source_path),
+        'crsWkt': source_crs, 'verticalDatum': 'EGM2008 (EPSG:3855), per NOAA ETOPO specification'},
         'aggregation': 'Arithmetic mean of finite, valid source pixels (angular grid, not area weighted)',
         'limitations': 'Includes bathymetry and mixed coastal cells; not land-only elevation.',
         'validCells': int(np.isfinite(data).sum()),
