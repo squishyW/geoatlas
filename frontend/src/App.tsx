@@ -232,6 +232,7 @@ export default function App() {
     setNativeClient(null);
     setDetailEnabled(false);
     setUseFixedStd(false);
+    setSmooth(true);
     setLibraryFolders(loaded.folders);
     setLibraryMessage('Library loaded and validated.');
     setError(''); setDomainError(''); setDetailError('');
