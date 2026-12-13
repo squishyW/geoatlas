@@ -59,7 +59,7 @@ export function renderNativePixels(job:NativeTileJob, data:ReadonlyMap<NativeKey
     return {values,evaluate:feature(f.id).compile(f.observation),weight:f.weight,color:feature(f.id).rawColor};
   });
   const result=new Uint8ClampedArray(PIXELS*4);
-  const unknown:RasterColor=[156,156,156,255];
+  const unknown:RasterColor=job.maskLand?[156,156,156,255]:[0,0,0,0];
   const evidence=fields.map(f=>({score:null as number|null,weight:f.weight}));
   for(let i=0;i<PIXELS;i++){
     if(job.eligibility[i]===0 || (land && land[i]===0)) continue;
