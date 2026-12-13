@@ -5,6 +5,7 @@ import { bindElevationRaster, elevationParameter, type ElevationObservation } fr
 import { bindTerrainRaster, terrainParameter, TERRAIN_METRICS } from './TerrainParameter.ts';
 import { OBSERVATION_PRESETS, type ObservationPreset } from './ObservationPresets.ts';
 import type { EvaluatedParameter } from './Parameter.ts';
+import { precipitationFeature } from './PrecipitationFeature.ts';
 
 export interface RangeFeature {
   readonly label: string;
@@ -52,6 +53,7 @@ export const FEATURE_REGISTRY = {
   },
   variability: terrainFeature('variability', 'Elevation variability (std)'),
   localRelief: terrainFeature('localRelief', 'Local relief (max − min)'),
+  precipitation: precipitationFeature,
 } satisfies Record<string, RangeFeature>;
 
 export type FeatureId = keyof typeof FEATURE_REGISTRY;
