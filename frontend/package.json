@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "node --experimental-strip-types --test tests/grid.test.mjs tests/parameter.test.mjs tests/compatibility.test.mjs tests/land.test.mjs tests/terrain.test.mjs tests/combined.test.mjs tests/registry.test.mjs tests/precipitation.test.mjs tests/temperature.test.mjs"
+    "test": "node --experimental-strip-types --test tests/grid.test.mjs tests/parameter.test.mjs tests/compatibility.test.mjs tests/land.test.mjs tests/terrain.test.mjs tests/combined.test.mjs tests/registry.test.mjs tests/precipitation.test.mjs tests/temperature.test.mjs tests/domains.test.mjs"
   },
   "dependencies": {
     "maplibre-gl": "^5.6.0",
