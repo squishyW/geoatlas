@@ -2,6 +2,11 @@ import { GLOBAL_GRID } from '../grid/GridDefinition.ts';
 
 export const TILE_SIZE = 256;
 export const RELIEF_MAX_ZOOM = 6;
+export type RasterColor = readonly [number, number, number, number];
+export interface RasterOverlay {
+  readonly colorAt: (index: number) => RasterColor;
+  readonly attribution: string;
+}
 export const RELIEF_PALETTE = [
   { value: -8000, color: [15, 33, 75] },
   { value: -4000, color: [30, 79, 135] },
@@ -43,12 +48,11 @@ export function reliefColor(value: number): readonly [number, number, number, nu
   return [...stops[stops.length - 1].color, 255];
 }
 
-export function renderReliefTile(values: Float32Array, z: number, x: number, y: number): Uint8ClampedArray<ArrayBuffer> {
+export function renderRasterTile(colorAt: RasterOverlay['colorAt'], z: number, x: number, y: number): Uint8ClampedArray<ArrayBuffer> {
   const n = 2 ** z;
   if (![z, x, y].every(Number.isInteger) || z < 0 || z > RELIEF_MAX_ZOOM || x < 0 || y < 0 || x >= n || y >= n) {
     throw new RangeError('Invalid relief tile coordinates');
   }
-  if (values.length !== GLOBAL_GRID.cellCount) throw new RangeError('Invalid raster length');
   const pixels = new Uint8ClampedArray(TILE_SIZE * TILE_SIZE * 4);
   const columns = new Int32Array(TILE_SIZE);
   for (let col = 0; col < TILE_SIZE; col++) {
@@ -59,18 +63,28 @@ export function renderReliefTile(values: Float32Array, z: number, x: number, y: 
     const p = tilePixelCoordinate(z, x, y, 0, row);
     const offset = GLOBAL_GRID.coordinateToCell(p.lat, 0)!.row * GLOBAL_GRID.definition.width;
     for (let col = 0; col < TILE_SIZE; col++) {
-      pixels.set(reliefColor(values[offset + columns[col]]), (row * TILE_SIZE + col) * 4);
+      pixels.set(colorAt(offset + columns[col]), (row * TILE_SIZE + col) * 4);
     }
   }
   return pixels;
 }
 
-export async function encodeReliefTile(values: Float32Array, z: number, x: number, y: number): Promise<ArrayBuffer> {
+export function renderReliefTile(values: Float32Array, z: number, x: number, y: number): Uint8ClampedArray<ArrayBuffer> {
+  if (values.length !== GLOBAL_GRID.cellCount) throw new RangeError('Invalid raster length');
+  return renderRasterTile(index => reliefColor(values[index]), z, x, y);
+}
+
+export async function encodeRasterTile(colorAt: RasterOverlay['colorAt'], z: number, x: number, y: number): Promise<ArrayBuffer> {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = TILE_SIZE;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas 2D is unavailable');
-  ctx.putImageData(new ImageData(renderReliefTile(values, z, x, y), TILE_SIZE, TILE_SIZE), 0, 0);
+  ctx.putImageData(new ImageData(renderRasterTile(colorAt, z, x, y), TILE_SIZE, TILE_SIZE), 0, 0);
   const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(b => b ? resolve(b) : reject(new Error('PNG encoding failed')), 'image/png'));
   return blob.arrayBuffer();
+}
+
+export function encodeReliefTile(values: Float32Array, z: number, x: number, y: number): Promise<ArrayBuffer> {
+  if (values.length !== GLOBAL_GRID.cellCount) throw new RangeError('Invalid raster length');
+  return encodeRasterTile(index => reliefColor(values[index]), z, x, y);
 }
