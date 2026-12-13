@@ -41,3 +41,11 @@ From the pipeline directory:
 ```
 
 Downloads CHELSA v2.1 BIO1 (1981–2010) to raw/climate, checks native grid, uint16 encoding, scale 0.1 and offset -273.15, averages valid samples, and decodes once to °C. Explicit source nodata and masks are respected; only when neither is present, encoded zero is excluded because it would represent absolute zero. Negative Celsius values are valid. Outputs processed/temperature/manifest.json and temperature.f32. Import the pair separately alongside terrain and precipitation. The source can also be supplied via --source. Native source files remain available for future detail tiles.
+
+## Exploration domains (STEP 14.1)
+
+```powershell
+.\.venv\Scripts\python.exe domains.py --data-dir "E:/GeoAtlasData" --synthetic
+```
+
+Downloads pinned Natural Earth admin-0 country polygons to raw/countries and assigns each 0.1-degree cell centre to one country or territory. Outputs processed/countries/manifest.json and countries.u16 (12.96 MB). The optional --synthetic flag creates processed/coverage-test/manifest.json and coverage.u8 (6.48 MB), a fictional checker pattern for testing three-state eligibility. It does NOT describe Google or other imagery. Import each pair separately using the Exploration domain picker, not the scientific dataset picker. Country selection is a union; empty selection is unrestricted. Country centre assignment is approximate and uses Natural Earth's de facto boundary representation. Zero means unassigned, not confirmed ocean. No imagery APIs are called.
