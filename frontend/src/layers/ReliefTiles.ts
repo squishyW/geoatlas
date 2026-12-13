@@ -1,4 +1,5 @@
 import { GLOBAL_GRID } from '../grid/GridDefinition.ts';
+import type { SmoothRaster } from './SmoothTiles.ts';
 
 export const TILE_SIZE = 256;
 export const RELIEF_MAX_ZOOM = 6;
@@ -6,6 +7,7 @@ export type RasterColor = readonly [number, number, number, number];
 export interface RasterOverlay {
   readonly colorAt: (index: number) => RasterColor;
   readonly attribution: string;
+  readonly smooth?: SmoothRaster;
   readonly detail?: { readonly minZoom: number; readonly maxZoom: number; loadTile(z: number, x: number, y: number, signal: AbortSignal): Promise<ArrayBuffer> };
 }
 export const RELIEF_PALETTE = [
