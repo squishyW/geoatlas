@@ -43,3 +43,9 @@ button:disabled { opacity:.5; cursor:default; }
 }
 
 .elevation-filter select { width:100%; padding:10px; margin:6px 0; border:1px solid #52636c; border-radius:6px; background:#101b23; color:inherit; }
+
+.view-switch { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.observation-summary { border-bottom:1px solid #35444d; padding:6px 0 10px; }
+.observation-summary .check-label { margin:4px 0; }
+.observation-summary small { display:block; padding-left:22px; font-size:11px; }
+.observation-summary + .muted { margin-bottom:18px; }
