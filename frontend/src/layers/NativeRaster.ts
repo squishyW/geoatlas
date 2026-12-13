@@ -23,8 +23,8 @@ export async function openNativeRaster(key:NativeKey,file:File):Promise<NativeRa
   const width=image.getWidth(),height=image.getHeight();
   const climate=key==='precipitation'||key==='temperature';
   const step=climate?1/120:1/60;
-  const keys=image.getGeoKeys();
-  if(image.getSamplesPerPixel()!==1 || keys?.GeographicTypeGeoKey!==4326 ||
+  const keys=image.getGeoKeys() as Record<string,unknown> | null;
+  if(![west,north,dx,dy].every(Number.isFinite) || image.getSamplesPerPixel()!==1 || keys?.GeographicTypeGeoKey!==4326 ||
      Math.abs(dx-step)>1e-8 || Math.abs(dy+step)>1e-8 ||
      Math.abs(west+180)>0.02 || width!==(climate?43200:21600) ||
      (climate?height!==20880:height!==10800) || !Number.isFinite(north) ||
