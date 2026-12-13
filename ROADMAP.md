@@ -21,3 +21,5 @@ Milestones are provisional. No fabricated geographical data in production layers
 - Then climate seasonality, vegetation, categorical climate, soil/geology and optional licensed camera/vehicle metas. Coastline distance is deferred. Ordering is provisional; source rights and actual dataset validation gate release.
 
 - STEP 14.1: country restriction and three-state coverage prototype implemented; verify locally. Synthetic fixture only. STEP 14.2: resolve authorized Google coverage sources. STEP 14.3: real coverage geometry/tile adapter and rasterization after permission. STEP 15 may proceed in parallel with source research.
+
+- STEP 15.1: on-demand local native raw tiles for ETOPO and CHELSA implemented; verify with real data. STEP 15.2: detail-aware numerical inspection, aligned fine inference and terrain-scale design; production static delivery to be evaluated separately.
