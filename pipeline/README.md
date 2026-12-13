@@ -49,3 +49,13 @@ Downloads CHELSA v2.1 BIO1 (1981–2010) to raw/climate, checks native grid, uin
 ```
 
 Downloads pinned Natural Earth admin-0 country polygons to raw/countries and assigns each 0.1-degree cell centre to one country or territory. Outputs processed/countries/manifest.json and countries.u16 (12.96 MB). The optional --synthetic flag creates processed/coverage-test/manifest.json and coverage.u8 (6.48 MB), a fictional checker pattern for testing three-state eligibility. It does NOT describe Google or other imagery. Import each pair separately using the Exploration domain picker, not the scientific dataset picker. Country selection is a union; empty selection is unrestricted. Country centre assignment is approximate and uses Natural Earth's de facto boundary representation. Zero means unassigned, not confirmed ocean. No imagery APIs are called.
+
+## Native zoom detail (STEP 15.1)
+
+No new source downloads or dependencies. In one PowerShell terminal in pipeline, start:
+
+```powershell
+.\.venv\Scripts\python.exe detail_server.py --data-dir "E:/GeoAtlasData"
+```
+
+The loopback-only service on 127.0.0.1:8765 lists available original GeoTIFFs from raw/elevation and raw/climate, and uses cached Natural Earth land geometry from raw/land for land-only samples. In a second terminal run the frontend with npm run dev (restart Vite after pulling the proxy config). Keep both terminals running. Import scientific bundles as usual and click Connect local detail service in Zoom detail, choose Raw values and select elevation, precipitation or temperature. Zoom from the world view to a regional view. Native tiles start at XYZ tile zoom 6, with maximum tile zoom 7 for ETOPO and 8 for CHELSA; MapLibre overzooms beyond those levels. The map's camera zoom may differ from tile zoom. Disconnect to return to the original coarse rendering. Std/range, Single, Combined and Evidence coverage are still 0.1 degrees. Location inspection remains the coarse analytical cell. The native samples are nearest source pixels, not finer-scale averages. Original input files must match the processed dataset release. Do not expose the development server or tile service publicly. No permanent tile cache is written; a 64-tile in-memory cache and two concurrent source reads bound the prototype's working set. Missing or excluded fine pixels are transparent. Native land geometry and coarse domain restrictions remain approximate.
