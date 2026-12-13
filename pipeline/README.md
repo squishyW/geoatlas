@@ -93,3 +93,7 @@ Downloads the pinned Copernicus LC100 v3.0.1 2019 tree and bare cover fraction f
 ```
 
 Grass is approximately 7.3 GB and crops 3.0 GB. Each file is verified against the publisher's MD5 and retained in raw/land-cover. An existing original file is reused and validated; if a download fails, download the named original TIFF from https://zenodo.org/records/3939050 and use --layers <one-layer> --source <original-file>. The pipeline does not resume incomplete downloads. GDAL averages valid percentages to the common 0.1-degree grid, retaining genuine zero and treating 255 as missing. Outputs one manifest and 25.92 MB Float32 raster per processed/tree-cover, bare-cover, grass-cover or crop-cover. No new Python or npm dependencies. Reopen the saved dataset library in GeoAtlas to load the new parameters automatically. No native detail TIFFs or runtime server required. Existing terrain and climate files are unchanged.
+
+### LC100 low-memory processing
+
+The land-cover pipeline now averages bounded, overlapping windows (default 32 × 32 target cells), with a 16 MiB GDAL warp memory setting, 32 MiB GDAL block cache and one worker thread. These are working-buffer limits, not an absolute process memory cap. If memory is still constrained, rerun with --tile-size 16 (or 8). Existing checksum-verified original files are reused; completed older processed layers remain compatible. Progress is reported after each target row band. The change does not alter the analytical grid, output format or intended overlap-weighted mean.
