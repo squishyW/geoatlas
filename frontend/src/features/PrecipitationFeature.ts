@@ -51,6 +51,7 @@ export const precipitationFeature: RangeFeature = {
     preset('very-humid','Very humid',2000,3000,300),
     preset('extremely-wet','Extremely wet',3000,10000,300),
   ],
+  compile: o => precipitationParameter.compile(o),
   validate: o => { precipitationParameter.compile(o); },
   bind(raster, observation) {
     if (raster.manifest.id !== PRECIPITATION_ID || raster.manifest.unit !== 'mm/year' ||
