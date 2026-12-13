@@ -53,6 +53,7 @@ export const temperatureFeature: RangeFeature = {
     preset('very-hot','Very hot',28,70,2),
     preset('temperate-range','Cool to mild',5,15,3),
   ],
+  compile: o => { const evaluate = temperatureParameter.compile(o); return v => v < -100 || v > 70 ? null : evaluate(v); },
   validate: o => { temperatureParameter.compile(o); },
   bind(raster, observation) {
     if (raster.manifest.id !== TEMPERATURE_ID || raster.manifest.unit !== '°C' ||
