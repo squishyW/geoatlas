@@ -64,7 +64,36 @@ def summarize(values, land, width, height):
     return mean.astype('<f4'), fraction.astype('<f4')
 
 
-def aggregate_land(source, polygons, width=WIDTH, height=HEIGHT, batch_rows=32):
+def summarize_terrain(values, land, width, height):
+    """Population standard deviation and range of finite land samples.
+
+    Require at least four valid samples and at least half the classified land
+    samples to be valid. This avoids treating a lone coastal sample as flat.
+    """
+    if values.shape != land.shape or values.ndim != 2 or width <= 0 or height <= 0:
+        raise ValueError('Invalid source block')
+    h, w = values.shape
+    if h % height or w % width:
+        raise ValueError('Source block must divide target dimensions')
+    fx, fy = w // width, h // height
+    v = values.astype(np.float64, copy=False).reshape(height, fy, width, fx)
+    mask = land.astype(bool).reshape(height, fy, width, fx)
+    valid = mask & np.isfinite(v)
+    axes = (1, 3)
+    counts = valid.sum(axis=axes)
+    eligible = (counts >= 4) & (2 * counts >= mask.sum(axis=axes))
+    sums = np.where(valid, v, 0).sum(axis=axes)
+    mean = np.divide(sums, counts, out=np.zeros_like(sums), where=counts > 0)
+    delta = np.where(valid, v - mean[:, None, :, None], 0)
+    variance = np.divide((delta * delta).sum(axis=axes), counts,
+                         out=np.full(mean.shape, np.nan), where=eligible)
+    low = np.where(valid, v, np.inf).min(axis=axes)
+    high = np.where(valid, v, -np.inf).max(axis=axes)
+    relief = np.where(eligible, high - low, np.nan)
+    return np.sqrt(variance).astype('<f4'), relief.astype('<f4')
+
+
+def aggregate_land(source, polygons, width=WIDTH, height=HEIGHT, batch_rows=32, include_terrain=False):
     if not is_supported_crs(source.crs) or not source.transform.almost_equals(
             from_bounds(*BOUNDS, source.width, source.height), precision=1e-10):
         raise ValueError('Expected aligned global WGS84 ETOPO raster')
@@ -78,6 +107,9 @@ def aggregate_land(source, polygons, width=WIDTH, height=HEIGHT, batch_rows=32):
         indexed.append((min(lats), max(lats), polygon))
     mean = np.empty((height, width), dtype='<f4')
     fraction = np.empty_like(mean)
+    if include_terrain:
+        variability = np.empty_like(mean)
+        local_relief = np.empty_like(mean)
     for row in range(0, height, batch_rows):
         n = min(batch_rows, height - row)
         window = Window(0, row * fy, source.width, n * fy)
@@ -90,7 +122,11 @@ def aggregate_land(source, polygons, width=WIDTH, height=HEIGHT, batch_rows=32):
                          skip_invalid=False) if shapes else np.zeros((n * fy, source.width), dtype='uint8')
         values = source.read(1, window=window, masked=True).astype(np.float64).filled(np.nan)
         mean[row:row+n], fraction[row:row+n] = summarize(values, mask, width, n)
+        if include_terrain:
+            variability[row:row+n], local_relief[row:row+n] = summarize_terrain(values, mask, width, n)
         print(f'Land aggregation: {row+n}/{height} rows', flush=True)
+    if include_terrain:
+        return mean, fraction, variability, local_relief
     return mean, fraction
 
 
@@ -112,6 +148,7 @@ def write_raster(out, name, data, identifier, unit, source, aggregation, limitat
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--data-dir', type=Path, default=Path(os.environ.get('GEOATLAS_DATA_DIR', 'data')))
+    parser.add_argument('--terrain', action='store_true', help='Also calculate terrain variability and local relief; write separate terrain bundle')
     args = parser.parse_args()
     source_path = args.data_dir / 'raw' / 'elevation' / FILENAME
     if not source_path.is_file():
@@ -121,9 +158,10 @@ def main():
     with rasterio.open(source_path) as source:
         if (source.width, source.height) != (21600, 10800):
             raise ValueError('Expected official ETOPO 60s raster')
-        mean, fraction = aggregate_land(source, polygons)
+        result = aggregate_land(source, polygons, include_terrain=args.terrain)
+        mean, fraction = result[:2]
         crs = source.crs.to_wkt()
-    out = args.data_dir / 'processed' / 'land'
+    out = args.data_dir / 'processed' / ('terrain' if args.terrain else 'land')
     out.mkdir(parents=True, exist_ok=True)
     land_source = {'name': 'Natural Earth 1:10m land polygons, v5.1.2 repository release',
                    'url': LAND_URL, 'sha256': sha256(land_path), 'license': 'Public domain'}
@@ -135,6 +173,18 @@ def main():
         'Arithmetic mean of finite land-classified samples', limitations)
     manifest['landFraction'] = write_raster(out, 'land-fraction.f32', fraction, 'natural-earth-land-fraction', '1',
         land_source, 'Fraction of source pixel centres classified as land', limitations)
+    if args.terrain:
+        terrain_limits = (limitations + ' Terrain metrics use original 60-second samples within one '
+                          '0.1-degree cell; physical width varies by latitude. At least four valid '
+                          'land samples and at least half the classified land samples must be valid.')
+        for key, name, data, identifier, aggregation in [
+            ('variability', 'terrain-std.f32', result[2], 'etopo-2022-v1-60s-land-std',
+             'Population standard deviation of finite land elevations within target cell'),
+            ('localRelief', 'terrain-range.f32', result[3], 'etopo-2022-v1-60s-land-range',
+             'Maximum minus minimum finite land elevation within target cell'),
+        ]:
+            manifest[key] = write_raster(out, name, data, identifier, 'm', manifest['source'],
+                                         aggregation, terrain_limits)
     tmp = out / 'manifest.json.part'
     tmp.write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
     tmp.replace(out / 'manifest.json')
