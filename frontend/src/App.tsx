@@ -100,7 +100,7 @@ export default function App() {
     try {
       const next = applyDrafts(drafts, settings, available, metric);
       setSettings(next);
-      setMode(mode === 'compatibility' ? 'compatibility' : 'combined');
+      setMode(mode === 'relief' ? 'combined' : mode);
       setVisible(true); setFilterError('');
     } catch (e) {
       setFilterError(e instanceof Error ? e.message : 'Invalid observation range');
@@ -161,7 +161,7 @@ export default function App() {
                 <label className="check-label"><input type="checkbox" checked={drafts[m].enabled} disabled={!available.includes(m)} onChange={e => updateDraft(m, { enabled: e.target.checked })}/>{METRIC_LABELS[m]}</label>
                 {available.includes(m) && <small>{settings[m].enabled ? 'Applied: ' + (matchingPreset(m, settings[m].observation)?.label ?? 'Custom') + ' · weight ' + settings[m].weight : 'Not active in combined view'}</small>}
               </div>)}
-              <p className="muted">Enable observations to combine. Select a parameter below to edit its range and weight. Apply commits changes together.</p>
+              <p className="muted">Enable observations to combine. Select a parameter below to edit its range and weight. Apply commits changes together. Single view uses the inspected parameter even if it is not enabled.</p>
               <h2>Edit / inspect parameter</h2>
               <label htmlFor="metric">Parameter</label>
               <select id="metric" value={metric} onChange={e => selectMetric(e.target.value as Metric)}>
@@ -186,13 +186,13 @@ export default function App() {
               <label htmlFor="elevation-tolerance">Tolerance (m)</label>
               <input id="elevation-tolerance" type="number" min="0" step="any" required value={draft.tolerance} onChange={e => updateDraft(metric, { tolerance: e.target.value })}/>
               <label htmlFor="observation-weight">Weight (relative importance)</label>
-              <input id="observation-weight" type="number" step="any" min="0" value={draft.weight} onChange={e => updateDraft(metric, { weight: e.target.value })}/>
+              <input id="observation-weight" type="number" step="any" min="0" disabled={!draft.enabled} value={draft.weight} onChange={e => updateDraft(metric, { weight: e.target.value })}/>
               <button type="submit">Apply observations</button>
               <button type="button" onClick={resetObservations}>Reset observations</button>
               <p className="muted">{combined.observationCount} active applied observation(s). Weighted mean; a strong match can offset a mismatch. Variability and local relief are related: avoid double-weighting terrain.</p>
               {combined.observationCount === 0 && <p className="muted">No active observations. Enable at least one and apply to see combined results.</p>}
               {filterError && <p className="error" role="alert">{filterError}</p>}
-              <p className="muted">Applied: {appliedPreset ? appliedPreset.label + ' · ' : 'Custom · '}{observation.min.toLocaleString()}–{observation.max.toLocaleString()} m; tolerance {observation.tolerance.toLocaleString()} m. Zero tolerance gives a strict range.</p>
+              <p className="muted">Applied: {appliedPreset ? appliedPreset.label + ' · ' : 'Custom · '}{observation.min.toLocaleString()}–{observation.max.toLocaleString()} m; tolerance {observation.tolerance.toLocaleString()} m. Zero tolerance gives a strict range for this parameter (not a hard constraint on combined inference).</p>
             </form>
             {mode === 'relief' ? (terrainMax === null ? <div className="legend">{RELIEF_PALETTE.filter(s => s.value !== -1).map(s => <div key={s.value}><span style={{background: 'rgb(' + s.color.join(',') + ')'}}/>{s.value.toLocaleString()} m</div>)}</div> :
               <div className="legend">{COMPATIBILITY_PALETTE.map(s => <div key={s.value}><span style={{background: 'rgb(' + s.color.join(',') + ')'}}/>{(s.value * terrainMax).toLocaleString()} m{s.value === 1 ? '+' : ''}</div>)}</div>) :
