@@ -19,3 +19,5 @@ Milestones are provisional. No fabricated geographical data in production layers
 - STEP 14: coverage-domain prototype and source/licensing audit; separate evidence coverage from panorama availability.
 - STEP 15: multiresolution visualization prototype and geographic benchmarks.
 - Then climate seasonality, vegetation, categorical climate, soil/geology and optional licensed camera/vehicle metas. Coastline distance is deferred. Ordering is provisional; source rights and actual dataset validation gate release.
+
+- STEP 14.1: country restriction and three-state coverage prototype implemented; verify locally. Synthetic fixture only. STEP 14.2: resolve authorized Google coverage sources. STEP 14.3: real coverage geometry/tile adapter and rasterization after permission. STEP 15 may proceed in parallel with source research.
