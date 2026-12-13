@@ -31,3 +31,13 @@ From the pipeline directory:
 ```
 
 This downloads CHELSA v2.1 BIO12 (1981–2010) once to raw/climate, checks native grid and scale/offset, averages valid samples by overlap onto the global grid, and writes processed/precipitation/manifest.json plus precipitation.f32. If the automatic download fails, obtain the original named GeoTIFF from the CHELSA-bioclim download portal and use --source. Source files are retained for future detail tiles. Import the two output files separately from the terrain bundle. Run existing Python and frontend tests. The original source is required; do not pass an already scaled or reprojected derivative.
+
+## Mean annual temperature (STEP 13)
+
+From the pipeline directory:
+
+```powershell
+.\.venv\Scripts\python.exe temperature.py --data-dir "E:/GeoAtlasData"
+```
+
+Downloads CHELSA v2.1 BIO1 (1981–2010) to raw/climate, checks native grid, uint16 encoding, scale 0.1 and offset -273.15, averages valid samples, and decodes once to °C. Explicit source nodata and masks are respected; only when neither is present, encoded zero is excluded because it would represent absolute zero. Negative Celsius values are valid. Outputs processed/temperature/manifest.json and temperature.f32. Import the pair separately alongside terrain and precipitation. The source can also be supplied via --source. Native source files remain available for future detail tiles.
