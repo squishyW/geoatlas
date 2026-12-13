@@ -26,3 +26,7 @@ The first basemap is a development-only external demo style. Select a production
 - ETOPO relief range evaluator uses inclusive bounds and optional linear falloff in metres. It includes bathymetry until land-only processing is implemented.
 - Zero-cost browser-first operation; local raw and processed data may live outside the repository via GEOATLAS_DATA_DIR. Python 3.12 is the pipeline development target.
 - Higher-resolution rendering, data pyramids and regional inference are future work.
+
+## First compatibility overlay (STEP 07)
+
+The applied elevation observation binds to the imported relief raster. The renderer accepts a generic colorAt(index) callback, shared by raw relief and compatibility views; no full compatibility raster is allocated. MapLibre requests tiles at the current zoom, which sample the aligned 0.1-degree analytical grid using nearest neighbour. An explicit Apply action invalidates the previous tile source so typing and opacity changes do not regenerate tiles. The compatibility palette uses visible low scores and transparent unknown values. This is a single-parameter preview of mean surface relief (including bathymetry), not a land-only or calibrated probability map. Multiresolution data and combined inference are later steps.
