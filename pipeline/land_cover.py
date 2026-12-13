@@ -85,7 +85,13 @@ def aggregate_cover(src, width=WIDTH, height=HEIGHT, bounds=BOUNDS, tile_size=32
         for row in range(0, height, tile_size):
             for col in range(0, width, tile_size):
                 tile = Window(col, row, min(tile_size, width-col), min(tile_size, height-row))
-                sw = source_window(*window_bounds(tile, target), transform=src.transform)
+                # A one-target-cell halo avoids GDAL's single-cell partial
+                # overlap edge case. Crop the halo after averaging.
+                work_left, work_top = max(0,col-1), max(0,row-1)
+                work = Window(work_left, work_top,
+                              min(width,col+tile.width+1)-work_left,
+                              min(height,row+tile.height+1)-work_top)
+                sw = source_window(*window_bounds(work, target), transform=src.transform)
                 # Round outward and add a one-source-pixel halo for fractional edges.
                 left = max(0, math.floor(sw.col_off)-1)
                 top = max(0, math.floor(sw.row_off)-1)
@@ -97,13 +103,15 @@ def aggregate_cover(src, width=WIDTH, height=HEIGHT, bounds=BOUNDS, tile_size=32
                 if window.width * window.height > 50_000_000:
                     raise ValueError('Source window too large; reduce --tile-size')
                 raw = src.read(1, window=window, masked=True).filled(255)
-                result = np.full((int(tile.height), int(tile.width)), np.nan, dtype='<f4')
+                result = np.full((int(work.height), int(work.width)), np.nan, dtype='<f4')
                 reproject(source=raw, destination=result, src_nodata=255,
                           src_transform=src.window_transform(window), src_crs=src.crs,
                           dst_nodata=np.nan, dst_crs=src.crs,
-                          dst_transform=window_transform(tile, target),
+                          dst_transform=window_transform(work, target),
                           resampling=Resampling.average, warp_mem_limit=16, num_threads=1)
-                data[row:row+result.shape[0], col:col+result.shape[1]] = result
+                r0, c0 = row-work_top, col-work_left
+                h, w = int(tile.height), int(tile.width)
+                data[row:row+h, col:col+w] = result[r0:r0+h, c0:c0+w]
             if progress:
                 print(f'Aggregated rows {min(row+tile_size,height)}/{height}', flush=True)
     finite = data[np.isfinite(data)]
@@ -157,7 +165,7 @@ def main():
     parser.add_argument('--layers', nargs='+', choices=LAYERS, default=['tree-cover', 'bare-cover'])
     parser.add_argument('--source', type=Path, help='Original local Zenodo TIFF; requires exactly one selected layer')
     parser.add_argument('--tile-size', type=int, default=32, choices=range(1,65), metavar='1–64',
-                        help='Target tile side in cells (default 32; use 16 for low memory)')
+                        help='Target tile side in cells (default 32; use 16 or 8 for low memory)')
     args = parser.parse_args()
     if args.source and len(args.layers) != 1:
         parser.error('--source requires one --layers value')
