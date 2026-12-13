@@ -6,6 +6,7 @@ export type RasterColor = readonly [number, number, number, number];
 export interface RasterOverlay {
   readonly colorAt: (index: number) => RasterColor;
   readonly attribution: string;
+  readonly detail?: { readonly minZoom: number; readonly maxZoom: number; loadTile(z: number, x: number, y: number, signal: AbortSignal): Promise<ArrayBuffer> };
 }
 export const RELIEF_PALETTE = [
   { value: -8000, color: [15, 33, 75] },
@@ -74,14 +75,18 @@ export function renderReliefTile(values: Float32Array, z: number, x: number, y: 
   return renderRasterTile(index => reliefColor(values[index]), z, x, y);
 }
 
-export async function encodeRasterTile(colorAt: RasterOverlay['colorAt'], z: number, x: number, y: number): Promise<ArrayBuffer> {
+export async function encodePixels(pixels: Uint8ClampedArray<ArrayBuffer>): Promise<ArrayBuffer> {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = TILE_SIZE;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas 2D is unavailable');
-  ctx.putImageData(new ImageData(renderRasterTile(colorAt, z, x, y), TILE_SIZE, TILE_SIZE), 0, 0);
+  ctx.putImageData(new ImageData(pixels, TILE_SIZE, TILE_SIZE), 0, 0);
   const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(b => b ? resolve(b) : reject(new Error('PNG encoding failed')), 'image/png'));
   return blob.arrayBuffer();
+}
+
+export function encodeRasterTile(colorAt: RasterOverlay['colorAt'], z: number, x: number, y: number): Promise<ArrayBuffer> {
+  return encodePixels(renderRasterTile(colorAt, z, x, y));
 }
 
 export function encodeReliefTile(values: Float32Array, z: number, x: number, y: number): Promise<ArrayBuffer> {
