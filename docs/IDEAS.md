@@ -9,3 +9,5 @@
 - Explain why a region matches; show provenance and uncertainty.
 - Geographic similarity search and information gain.
 - Distinguish world exploration from coverage-constrained post-round training.
+
+- Separate display interpolation from scientific detail; introduce on-demand multiresolution tiles and regional high-resolution inference when supported by the source datasets.
