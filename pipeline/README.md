@@ -79,3 +79,17 @@ Experimental terrain std: approximately 10 km by 10 km local square centred on e
 ## Normal application workflow (STEP 15.6)
 
 No new dataset generation is required for smooth maps. Run the frontend as usual. In Dataset library choose the existing GeoAtlasData directory (or processed). Supported existing scientific and country bundles load together; the terrain bundle supersedes land/elevation. The browser remembers the read-only folder handle where supported and may request permission on later visits. Individual imports remain under advanced controls. Test coverage is never loaded automatically. Smooth maps interpolate 0.1-degree data and preserve hard masks; they do not require prepared detail TIFFs. The optional native zoom path can load already prepared detail TIFFs directly from the saved directory and uses discrete mode. Keep original files for future development. No runtime Python server.
+
+## Vegetation and land cover (STEP 16)
+
+```powershell
+.\.venv\Scripts\python.exe land_cover.py --data-dir "E:/GeoAtlasData"
+```
+
+Downloads the pinned Copernicus LC100 v3.0.1 2019 tree and bare cover fraction files (about 5.7 GB and 3.2 GB respectively). Optional additional layers:
+
+```powershell
+.\.venv\Scripts\python.exe land_cover.py --data-dir "E:/GeoAtlasData" --layers grass-cover crop-cover
+```
+
+Grass is approximately 7.3 GB and crops 3.0 GB. Each file is verified against the publisher's MD5 and retained in raw/land-cover. An existing original file is reused and validated; if a download fails, download the named original TIFF from https://zenodo.org/records/3939050 and use --layers <one-layer> --source <original-file>. The pipeline does not resume incomplete downloads. GDAL averages valid percentages to the common 0.1-degree grid, retaining genuine zero and treating 255 as missing. Outputs one manifest and 25.92 MB Float32 raster per processed/tree-cover, bare-cover, grass-cover or crop-cover. No new Python or npm dependencies. Reopen the saved dataset library in GeoAtlas to load the new parameters automatically. No native detail TIFFs or runtime server required. Existing terrain and climate files are unchanged.
