@@ -23,3 +23,5 @@ Milestones are provisional. No fabricated geographical data in production layers
 - STEP 14.1: country restriction and three-state coverage prototype implemented; verify locally. Synthetic fixture only. STEP 14.2: resolve authorized Google coverage sources. STEP 14.3: real coverage geometry/tile adapter and rasterization after permission. STEP 15 may proceed in parallel with source research.
 
 - STEP 15.1: on-demand local native raw tiles for ETOPO and CHELSA implemented; verify with real data. STEP 15.2: detail-aware numerical inspection, aligned fine inference and terrain-scale design; production static delivery to be evaluated separately.
+
+- STEP 15.2–15.4: browser-side tiled GeoTIFF reads, automatic raw/single/combined/evidence detail, two-worker cache and cancellation implemented; verify locally. No Python runtime server. STEP 15.5: optional experimental fixed 10 km terrain std layer implemented, consistent overview and preset calibration pending. Detail-aware inspection and deployment remain future work.
