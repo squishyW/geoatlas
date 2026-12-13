@@ -3,18 +3,16 @@ import WorldMap, { type Location } from './map/WorldMap';
 import { loadLocalRaster, valueAt, type ScalarRaster } from './layers/ScalarRaster';
 import { RELIEF_PALETTE, reliefColor, type RasterOverlay } from './layers/ReliefTiles';
 import { COMPATIBILITY_PALETTE, compatibilityColor } from './layers/CompatibilityPalette';
-import { bindElevationRaster, elevationParameter, type ElevationObservation } from './features/ElevationParameter';
+import { bindElevationRaster } from './features/ElevationParameter';
 import { GLOBAL_GRID } from './grid/GridDefinition';
 import { domainAt, loadLandBundle } from './layers/LandBundle';
-import { bindTerrainRaster, terrainParameter, TERRAIN_METRICS } from './features/TerrainParameter';
+import { bindTerrainRaster, TERRAIN_METRICS } from './features/TerrainParameter';
 
 import { OBSERVATION_PRESETS, matchingPreset, type ObservationMetric } from './features/ObservationPresets';
+import { METRICS, METRIC_LABELS, defaultSettings, draftsFrom, applyDrafts, presetForDraft, selectPreset, type ObservationDraft } from './features/ObservationSettings';
+import { combineParameters } from './engine/CombinedInference';
 
 type Metric = ObservationMetric;
-const ELEVATION_DEFAULT = { min: 500, max: 1500, tolerance: 200 };
-function toDraft(o: ElevationObservation) {
-  return { min: String(o.min), max: String(o.max), tolerance: String(o.tolerance) };
-}
 
 const categories = ['Terrain', 'Climate', 'Hydrology', 'Soil & geology', 'Vegetation', 'Architecture', 'History & culture', 'Street View metas'];
 
@@ -28,9 +26,9 @@ export default function App() {
   const [localRelief, setLocalRelief] = useState<ScalarRaster | null>(null);
   const [metric, setMetric] = useState<Metric>('elevation');
   const [opacity, setOpacity] = useState(0.8);
-  const [mode, setMode] = useState<'relief' | 'compatibility'>('relief');
-  const [observation, setObservation] = useState<ElevationObservation>({ min: 500, max: 1500, tolerance: 200 });
-  const [draft, setDraft] = useState({ min: '500', max: '1500', tolerance: '200' });
+  const [mode, setMode] = useState<'relief' | 'compatibility' | 'combined' | 'coverage'>('relief');
+  const [settings, setSettings] = useState(defaultSettings);
+  const [drafts, setDrafts] = useState(() => draftsFrom(defaultSettings()));
   const [filterError, setFilterError] = useState('');
   const [visible, setVisible] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -38,26 +36,40 @@ export default function App() {
   const value = raster && location ? valueAt(raster, location.lat, location.lon) : null;
   const cell = location ? GLOBAL_GRID.coordinateToCell(location.lat, location.lon) : null;
 
-  const draftPreset = Object.values(draft).some(v => !v.trim()) ? undefined : matchingPreset(metric, {
-    min: Number(draft.min), max: Number(draft.max), tolerance: Number(draft.tolerance),
-  });
+  const available = METRICS.filter(m => m === 'elevation' ? Boolean(raster) : m === 'variability' ? Boolean(variability) : Boolean(localRelief));
+  const observation = settings[metric].observation;
+  const draft = drafts[metric];
+  const draftPreset = presetForDraft(metric, draft);
   const appliedPreset = matchingPreset(metric, observation);
   const activeRaster = metric === 'elevation' ? raster : metric === 'variability' ? variability : localRelief;
   const metricName = metric === 'elevation' ? (landFraction ? 'Mean land elevation' : 'Mean surface relief') : TERRAIN_METRICS[metric].name;
   const terrainMax = metric === 'elevation' ? null : TERRAIN_METRICS[metric].displayMax;
-  const parameter = useMemo(() => activeRaster ? (metric === 'elevation'
-    ? bindElevationRaster(activeRaster, observation)
-    : bindTerrainRaster(activeRaster, metric, observation)) : null, [activeRaster, observation, metric]);
+  const parameters = useMemo(() => ({
+    elevation: raster ? bindElevationRaster(raster, settings.elevation.observation) : null,
+    variability: variability ? bindTerrainRaster(variability, 'variability', settings.variability.observation) : null,
+    localRelief: localRelief ? bindTerrainRaster(localRelief, 'localRelief', settings.localRelief.observation) : null,
+  }), [raster, variability, localRelief, settings]);
+  const parameter = parameters[metric];
+  const combined = useMemo(() => combineParameters(GLOBAL_GRID, METRICS.flatMap(m => {
+    const p = parameters[m];
+    return p && settings[m].enabled ? [{ parameter: p, weight: settings[m].weight }] : [];
+  })), [parameters, settings]);
   const index = cell ? GLOBAL_GRID.cellToIndex(cell.row, cell.column) : null;
   const fraction = index !== null && landFraction ? landFraction.values[index] : null;
   const domain = fraction === null ? null : domainAt(fraction);
   const score = index !== null && parameter && domain !== 'outside' ? parameter.scoreAt(index) : null;
+  const result = index !== null && domain !== 'outside' && combined.observationCount > 0 ? combined.evaluateAt(index) : null;
   const overlay = useMemo<RasterOverlay | null>(() => {
-    if (!activeRaster || !visible) return null;
+    if (!activeRaster || !visible || ((mode === 'combined' || mode === 'coverage') && combined.observationCount === 0)) return null;
     return {
       attribution: landFraction ? 'NOAA NCEI ETOPO 2022 · Natural Earth' : 'NOAA NCEI ETOPO 2022',
       colorAt: index => {
         if (landFraction && domainAt(landFraction.values[index]) === 'outside') return [0, 0, 0, 0];
+        if (mode === 'combined' || mode === 'coverage') {
+          const result = combined.evaluateAt(index);
+          const s = mode === 'coverage' ? result.coverage : result.compatibility;
+          return s === null && landFraction ? [156, 156, 156, 255] : compatibilityColor(s);
+        }
         if (mode === 'compatibility' && parameter) {
           const s = parameter.scoreAt(index);
           return s === null && landFraction ? [156, 156, 156, 255] : compatibilityColor(s);
@@ -67,19 +79,29 @@ export default function App() {
         return terrainMax === null ? reliefColor(raw) : compatibilityColor(Math.min(1, Math.max(0, raw / terrainMax)));
       },
     };
-  }, [activeRaster, visible, mode, parameter, landFraction, terrainMax]);
+  }, [activeRaster, visible, mode, parameter, landFraction, terrainMax, combined]);
 
   function selectMetric(next: Metric) {
-    const defaults = next === 'elevation' ? ELEVATION_DEFAULT : TERRAIN_METRICS[next].defaultObservation;
-    setMetric(next); setObservation(defaults); setDraft(toDraft(defaults)); setFilterError('');
+    setMetric(next); setFilterError('');
+  }
+
+  function updateDraft(m: Metric, patch: Partial<ObservationDraft>) {
+    setDrafts(old => ({ ...old, [m]: { ...old[m], ...patch } }));
+    setFilterError('');
+  }
+
+  function resetObservations() {
+    const initial = defaultSettings();
+    setSettings(initial); setDrafts(draftsFrom(initial)); setMetric('elevation');
+    setMode('relief'); setFilterError('');
   }
 
   function applyObservation() {
     try {
-      if (Object.values(draft).some(value => !value.trim())) throw new Error('Enter all three values.');
-      const next = { min: Number(draft.min), max: Number(draft.max), tolerance: Number(draft.tolerance) };
-      (metric === 'elevation' ? elevationParameter : terrainParameter(metric)).compile(next);
-      setObservation(next); setMode('compatibility'); setVisible(true); setFilterError('');
+      const next = applyDrafts(drafts, settings, available, metric);
+      setSettings(next);
+      setMode(mode === 'compatibility' ? 'compatibility' : 'combined');
+      setVisible(true); setFilterError('');
     } catch (e) {
       setFilterError(e instanceof Error ? e.message : 'Invalid observation range');
     }
@@ -99,14 +121,14 @@ export default function App() {
         }
         setRaster(loaded); setLandFraction(null); setVariability(null); setLocalRelief(null);
       }
-      selectMetric('elevation'); setVisible(true);
+      resetObservations(); setVisible(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Dataset import failed');
     } finally { setLoading(false); }
   }
 
   return <div className="app">
-    <header><div><h1>GeoAtlas</h1><p>Geographic inference & exploration</p></div><span className="version">0.0.5 · terrain preview</span></header>
+    <header><div><h1>GeoAtlas</h1><p>Geographic inference & exploration</p></div><span className="version">0.0.6 · multi-parameter inference</span></header>
     <main>
       <aside>
         <h2>Feature catalogue</h2>
@@ -129,10 +151,18 @@ export default function App() {
             <input id="opacity" type="range" min="0" max="1" step="0.05" value={opacity} onChange={e => setOpacity(Number(e.target.value))}/>
             <div className="view-switch" role="group" aria-label="Map view">
               <button type="button" aria-pressed={mode === 'relief'} onClick={() => setMode('relief')}>Raw values</button>
-              <button type="button" aria-pressed={mode === 'compatibility'} onClick={() => setMode('compatibility')}>Compatibility</button>
+              <button type="button" aria-pressed={mode === 'compatibility'} onClick={() => setMode('compatibility')}>Single</button>
+              <button type="button" aria-pressed={mode === 'combined'} onClick={() => setMode('combined')}>Combined</button>
+              <button type="button" aria-pressed={mode === 'coverage'} onClick={() => setMode('coverage')}>Coverage</button>
             </div>
             <form className="elevation-filter" onSubmit={e => { e.preventDefault(); applyObservation(); }}>
-              <h2>Terrain observation</h2>
+              <h2>Active observations</h2>
+              {METRICS.map(m => <div className="observation-summary" key={m}>
+                <label className="check-label"><input type="checkbox" checked={drafts[m].enabled} disabled={!available.includes(m)} onChange={e => updateDraft(m, { enabled: e.target.checked })}/>{METRIC_LABELS[m]}</label>
+                {available.includes(m) && <small>{settings[m].enabled ? 'Applied: ' + (matchingPreset(m, settings[m].observation)?.label ?? 'Custom') + ' · weight ' + settings[m].weight : 'Not active in combined view'}</small>}
+              </div>)}
+              <p className="muted">Enable observations to combine. Select a parameter below to edit its range and weight. Apply commits changes together.</p>
+              <h2>Edit / inspect parameter</h2>
               <label htmlFor="metric">Parameter</label>
               <select id="metric" value={metric} onChange={e => selectMetric(e.target.value as Metric)}>
                 <option value="elevation">Elevation</option>
@@ -141,30 +171,35 @@ export default function App() {
               </select>
               <label htmlFor="observation-preset">Named preset</label>
               <select id="observation-preset" value={draftPreset?.id ?? ''} onChange={e => {
-                const preset = OBSERVATION_PRESETS[metric].find(p => p.id === e.target.value);
-                if (preset) { setDraft(toDraft(preset.observation)); setFilterError(''); }
+                const id = e.target.value;
+                setDrafts(old => ({ ...old, [metric]: selectPreset(metric, old[metric], id) })); setFilterError('');
               }}>
                 <option value="" disabled>Custom values</option>
                 {OBSERVATION_PRESETS[metric].map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
               </select>
-              <p className="muted">Presets fill the editable fields below. Click Apply filter to update the map. Ranges are approximate.</p>
+              <p className="muted">Presets fill the editable fields below. Click Apply observations to update the map. Ranges are approximate.</p>
               {metric !== 'elevation' && <p className="muted">Small values indicate flatter terrain within a cell. Larger values indicate greater vertical variation. Thresholds are exploratory, not universal.</p>}
               <label htmlFor="min-elevation">Minimum (m)</label>
-              <input id="min-elevation" type="number" step="any" required value={draft.min} onChange={e => setDraft(d => ({ ...d, min: e.target.value }))}/>
+              <input id="min-elevation" type="number" step="any" required value={draft.min} onChange={e => updateDraft(metric, { min: e.target.value })}/>
               <label htmlFor="max-elevation">Maximum (m)</label>
-              <input id="max-elevation" type="number" step="any" required value={draft.max} onChange={e => setDraft(d => ({ ...d, max: e.target.value }))}/>
+              <input id="max-elevation" type="number" step="any" required value={draft.max} onChange={e => updateDraft(metric, { max: e.target.value })}/>
               <label htmlFor="elevation-tolerance">Tolerance (m)</label>
-              <input id="elevation-tolerance" type="number" min="0" step="any" required value={draft.tolerance} onChange={e => setDraft(d => ({ ...d, tolerance: e.target.value }))}/>
-              <button type="submit">Apply filter</button>
+              <input id="elevation-tolerance" type="number" min="0" step="any" required value={draft.tolerance} onChange={e => updateDraft(metric, { tolerance: e.target.value })}/>
+              <label htmlFor="observation-weight">Weight (relative importance)</label>
+              <input id="observation-weight" type="number" step="any" min="0" value={draft.weight} onChange={e => updateDraft(metric, { weight: e.target.value })}/>
+              <button type="submit">Apply observations</button>
+              <button type="button" onClick={resetObservations}>Reset observations</button>
+              <p className="muted">{combined.observationCount} active applied observation(s). Weighted mean; a strong match can offset a mismatch. Variability and local relief are related: avoid double-weighting terrain.</p>
+              {combined.observationCount === 0 && <p className="muted">No active observations. Enable at least one and apply to see combined results.</p>}
               {filterError && <p className="error" role="alert">{filterError}</p>}
               <p className="muted">Applied: {appliedPreset ? appliedPreset.label + ' · ' : 'Custom · '}{observation.min.toLocaleString()}–{observation.max.toLocaleString()} m; tolerance {observation.tolerance.toLocaleString()} m. Zero tolerance gives a strict range.</p>
             </form>
             {mode === 'relief' ? (terrainMax === null ? <div className="legend">{RELIEF_PALETTE.filter(s => s.value !== -1).map(s => <div key={s.value}><span style={{background: 'rgb(' + s.color.join(',') + ')'}}/>{s.value.toLocaleString()} m</div>)}</div> :
               <div className="legend">{COMPATIBILITY_PALETTE.map(s => <div key={s.value}><span style={{background: 'rgb(' + s.color.join(',') + ')'}}/>{(s.value * terrainMax).toLocaleString()} m{s.value === 1 ? '+' : ''}</div>)}</div>) :
-              <><div className="legend">{COMPATIBILITY_PALETTE.map(s => <div key={s.value}><span style={{background: 'rgb(' + s.color.join(',') + ')'}}/>{s.value.toFixed(2)}</div>)}</div><p className="muted">0 = no match; 1 = full match. {landFraction ? 'Transparent = outside land domain; grey = unknown.' : 'Transparent = no data.'} Scores are not probabilities.</p></>}
+              <><div className="legend">{COMPATIBILITY_PALETTE.map(s => <div key={s.value}><span style={{background: 'rgb(' + s.color.join(',') + ')'}}/>{s.value.toFixed(2)}</div>)}</div><p className="muted">{mode === 'coverage' ? '0 = no known evidence; 1 = all active evidence known.' : '0 = no match; 1 = full match.'} {landFraction ? 'Transparent = outside land domain; grey = unknown.' : 'Transparent = no data.'} {mode !== 'coverage' && 'Scores are not probabilities.'}</p></>}
             <p className="muted">{landFraction ? 'Land-only elevation. Cells with any sampled land are included; offshore portions of coastal cells may still be coloured. Grey means missing elevation.' : 'Raw relief includes ocean depths. Load the land bundle to exclude ocean samples.'}</p>
             <p className="muted">{raster.manifest.sourceName}</p>
-            <button type="button" disabled={loading} onClick={() => {setRaster(null); setLandFraction(null); setVariability(null); setLocalRelief(null); selectMetric('elevation'); setError('');}}>Unload dataset</button>
+            <button type="button" disabled={loading} onClick={() => {setRaster(null); setLandFraction(null); setVariability(null); setLocalRelief(null); resetObservations(); setError('');}}>Unload dataset</button>
           </>}
         </section>
         <section><h2>Selected location</h2>
@@ -177,10 +212,18 @@ export default function App() {
             {variability && index !== null && domain !== 'outside' && <p>Elevation variability: <strong>{Number.isFinite(variability.values[index]) ? variability.values[index].toFixed(1) + ' m' : 'No data'}</strong></p>}
             {localRelief && index !== null && domain !== 'outside' && <p>Local relief: <strong>{Number.isFinite(localRelief.values[index]) ? localRelief.values[index].toFixed(1) + ' m' : 'No data'}</strong></p>}
             {raster && mode === 'compatibility' && domain !== 'outside' && <p>Compatibility: <strong>{score === null ? 'Unknown' : score.toFixed(3)}</strong></p>}
+            {result && (mode === 'combined' || mode === 'coverage') && <>
+              <p>Combined compatibility: <strong>{result.compatibility === null ? 'Unknown' : result.compatibility.toFixed(3)}</strong></p>
+              <p>Evidence coverage: <strong>{result.coverage === null ? 'Unknown' : (result.coverage * 100).toFixed(1) + '%'}</strong></p>
+              {METRICS.filter(m => settings[m].enabled && parameters[m]).map(m => {
+                const s = parameters[m]!.scoreAt(index!);
+                return <p className="muted" key={m}>{METRIC_LABELS[m]}: {s === null ? 'Unknown' : s.toFixed(3)} · weight {settings[m].weight}</p>;
+              })}
+            </>}
           </> : <p className="muted">Click the map to inspect a location.</p>}
         </section>
       </aside>
-      <div className="map-panel"><WorldMap onSelect={setLocation} onStatus={setStatus} overlay={overlay} opacity={opacity}/><div className="map-status" role="status">{status} · {overlay ? (mode === 'relief' ? metricName : metricName + ' compatibility') : 'No visible scientific layer'}</div></div>
+      <div className="map-panel"><WorldMap onSelect={setLocation} onStatus={setStatus} overlay={overlay} opacity={opacity}/><div className="map-status" role="status">{status} · {overlay ? (mode === 'relief' ? metricName : mode === 'combined' ? 'Combined compatibility' : mode === 'coverage' ? 'Evidence coverage' : metricName + ' compatibility') : 'No visible scientific layer'}</div></div>
     </main>
   </div>;
 }
