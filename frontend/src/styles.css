@@ -19,3 +19,12 @@ section { margin-top: 24px; }
 .map { position: absolute; inset: 0; }
 .map-status { position: absolute; top: 12px; left: 12px; padding: 8px 12px; background: #18252e; color: #e5e9ec; border-radius: 6px; font-size: 12px; max-width: 75%; }
 @media (max-width: 700px) { main { grid-template-columns: 1fr; } aside { border-right: 0; } .map-panel { min-height: 60dvh; } }
+
+.check-label { display:flex; align-items:center; gap:8px; margin:12px 0; }
+.check-label input { width:auto; margin:0; }
+.legend { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; font-size:11px; }
+.legend > div { display:flex; gap:6px; align-items:center; }
+.legend span { width:20px; height:12px; border-radius:2px; }
+.error { color:#ffaaa0; font-size:13px; overflow-wrap:anywhere; }
+button { color:inherit; background:#263b48; border:1px solid #52636c; border-radius:6px; padding:8px 12px; cursor:pointer; }
+button:disabled { opacity:.5; cursor:default; }
