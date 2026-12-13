@@ -15,3 +15,14 @@ Start with a weighted mean of known scores, accompanied by evidence coverage. Do
 Use a documented common grid, explicit CRS, cell registration, nodata and resampling rules. Categorical and continuous data need different resampling. Use physical distances for terrain calculations. Keep raw and generated datasets outside Git; publish reproducible recipes and manifests.
 
 The first basemap is a development-only external demo style. Select a production provider or self-hosted basemap before deployment.
+
+## Agreed analytical conventions
+
+- Global rectangular EPSG:4326 grid: 0.1 degrees, 3600 columns by 1800 rows, north-west origin, row-major indexing. Grid definitions are configurable. Cell areas use a spherical approximation; rendering uses Web Mercator separately.
+- Dataset-specific aggregation and typed raw values; do not confuse display interpolation with scientific resolution.
+- A ParameterSource reads typed raw values by cell index. A ParameterDefinition compiles a typed observation once into an evaluator. bindParameter produces a uniform scoreAt(index) interface returning [0,1] compatibility or null.
+- Scores are not calibrated probabilities. Missing evidence is excluded from compatibility and reported separately as weighted evidence coverage. All-unknown evidence produces unknown compatibility; no active weights produces unknown coverage too.
+- Weighted arithmetic is the default inference strategy; weighted geometric is available internally. No strategy selector in V1.
+- ETOPO relief range evaluator uses inclusive bounds and optional linear falloff in metres. It includes bathymetry until land-only processing is implemented.
+- Zero-cost browser-first operation; local raw and processed data may live outside the repository via GEOATLAS_DATA_DIR. Python 3.12 is the pipeline development target.
+- Higher-resolution rendering, data pyramids and regional inference are future work.
