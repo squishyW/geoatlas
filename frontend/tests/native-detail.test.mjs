@@ -1,0 +1,46 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {PIXELS,tileIndices,renderNativePixels} from '../src/layers/NativeTileModel.ts';
+import {compatibilityColor} from '../src/layers/CompatibilityPalette.ts';
+import {GLOBAL_GRID} from '../src/grid/GridDefinition.ts';
+import {tilePixelCoordinate} from '../src/layers/ReliefTiles.ts';
+
+const filled=v=>new Float32Array(PIXELS).fill(v);
+const field=(id,native,coarse,observation,weight=1)=>({id,native,coarse,observation,weight});
+const observation={min:500,max:1500,tolerance:0};
+const job={z:6,x:32,y:32,mode:'combined',eligibility:new Uint8Array(PIXELS).fill(1),maskLand:true,
+  fields:[field('elevation','elevation',filled(0),observation,2),
+          field('precipitation',undefined,filled(100),observation,1)]};
+const pixel=(array,i)=>[...array.slice(i*4,i*4+4)];
+
+test('native combined inference recomputes scores and retains coarse evidence',()=>{
+  const elevation=filled(1000);
+  elevation[1]=0;
+  elevation[2]=NaN;
+  const data=new Map([['elevation',elevation],['land',filled(1)]]);
+  const pixels=renderNativePixels(job,data);
+  assert.deepEqual(pixel(pixels,0),[...compatibilityColor(2/3)]);
+  assert.deepEqual(pixel(pixels,1),[...compatibilityColor(0)]);
+  assert.deepEqual(pixel(pixels,2),[...compatibilityColor(0)]);
+  const coverage=renderNativePixels({...job,mode:'coverage'},data);
+  assert.deepEqual(pixel(coverage,2),[...compatibilityColor(1/3)]);
+});
+
+test('native no data stays unknown; land and domain masks dominate',()=>{
+  const land=filled(1);land[0]=0;
+  const eligibility=new Uint8Array(PIXELS).fill(1);eligibility[1]=2;eligibility[2]=0;
+  const data=new Map([['elevation',filled(NaN)],['land',land]]);
+  const pixels=renderNativePixels({...job,mode:'compatibility',fields:[job.fields[0]],eligibility},data);
+  assert.deepEqual(pixel(pixels,0),[0,0,0,0]);
+  assert.deepEqual(pixel(pixels,1),[190,160,90,180]);
+  assert.deepEqual(pixel(pixels,2),[0,0,0,0]);
+  assert.deepEqual(pixel(pixels,3),[156,156,156,255]);
+});
+
+test('detail grid lookup follows the existing analytical grid',()=>{
+  const indices=tileIndices(8,128,128);
+  const p=tilePixelCoordinate(8,128,128,20,30);
+  const c=GLOBAL_GRID.coordinateToCell(p.lat,p.lon);
+  assert.equal(indices[30*256+20],GLOBAL_GRID.cellToIndex(c.row,c.column));
+  assert.throws(()=>tileIndices(9,0,0),RangeError);
+});
