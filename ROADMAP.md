@@ -25,3 +25,5 @@ Milestones are provisional. No fabricated geographical data in production layers
 - STEP 15.1: on-demand local native raw tiles for ETOPO and CHELSA implemented; verify with real data. STEP 15.2: detail-aware numerical inspection, aligned fine inference and terrain-scale design; production static delivery to be evaluated separately.
 
 - STEP 15.2–15.4: browser-side tiled GeoTIFF reads, automatic raw/single/combined/evidence detail, two-worker cache and cancellation implemented; verify locally. No Python runtime server. STEP 15.5: optional experimental fixed 10 km terrain std layer implemented, consistent overview and preset calibration pending. Detail-aware inspection and deployment remain future work.
+
+- STEP 15.6: smooth mask-aware scalar visualization by default; single remembered local dataset library, advanced manual imports retained; native detail optional. Verify actual browser behaviour. Next prioritize post-round study workflow and convenient observation entry, then further geographical features and a versioned public static data catalogue. Real Google coverage remains pending authorized data.
