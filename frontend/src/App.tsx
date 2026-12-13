@@ -6,9 +6,11 @@ import { COMPATIBILITY_PALETTE, compatibilityColor } from './layers/Compatibilit
 import { bindElevationRaster, elevationParameter, type ElevationObservation } from './features/ElevationParameter';
 import { GLOBAL_GRID } from './grid/GridDefinition';
 import { domainAt, loadLandBundle } from './layers/LandBundle';
-import { bindTerrainRaster, terrainParameter, TERRAIN_METRICS, type TerrainMetric } from './features/TerrainParameter';
+import { bindTerrainRaster, terrainParameter, TERRAIN_METRICS } from './features/TerrainParameter';
 
-type Metric = 'elevation' | TerrainMetric;
+import { OBSERVATION_PRESETS, matchingPreset, type ObservationMetric } from './features/ObservationPresets';
+
+type Metric = ObservationMetric;
 const ELEVATION_DEFAULT = { min: 500, max: 1500, tolerance: 200 };
 function toDraft(o: ElevationObservation) {
   return { min: String(o.min), max: String(o.max), tolerance: String(o.tolerance) };
@@ -36,6 +38,10 @@ export default function App() {
   const value = raster && location ? valueAt(raster, location.lat, location.lon) : null;
   const cell = location ? GLOBAL_GRID.coordinateToCell(location.lat, location.lon) : null;
 
+  const draftPreset = Object.values(draft).some(v => !v.trim()) ? undefined : matchingPreset(metric, {
+    min: Number(draft.min), max: Number(draft.max), tolerance: Number(draft.tolerance),
+  });
+  const appliedPreset = matchingPreset(metric, observation);
   const activeRaster = metric === 'elevation' ? raster : metric === 'variability' ? variability : localRelief;
   const metricName = metric === 'elevation' ? (landFraction ? 'Mean land elevation' : 'Mean surface relief') : TERRAIN_METRICS[metric].name;
   const terrainMax = metric === 'elevation' ? null : TERRAIN_METRICS[metric].displayMax;
@@ -133,6 +139,15 @@ export default function App() {
                 <option value="variability" disabled={!variability}>Elevation variability (std)</option>
                 <option value="localRelief" disabled={!localRelief}>Local relief (max − min)</option>
               </select>
+              <label htmlFor="observation-preset">Named preset</label>
+              <select id="observation-preset" value={draftPreset?.id ?? ''} onChange={e => {
+                const preset = OBSERVATION_PRESETS[metric].find(p => p.id === e.target.value);
+                if (preset) { setDraft(toDraft(preset.observation)); setFilterError(''); }
+              }}>
+                <option value="" disabled>Custom values</option>
+                {OBSERVATION_PRESETS[metric].map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
+              </select>
+              <p className="muted">Presets fill the editable fields below. Click Apply filter to update the map. Ranges are approximate.</p>
               {metric !== 'elevation' && <p className="muted">Small values indicate flatter terrain within a cell. Larger values indicate greater vertical variation. Thresholds are exploratory, not universal.</p>}
               <label htmlFor="min-elevation">Minimum (m)</label>
               <input id="min-elevation" type="number" step="any" required value={draft.min} onChange={e => setDraft(d => ({ ...d, min: e.target.value }))}/>
@@ -142,7 +157,7 @@ export default function App() {
               <input id="elevation-tolerance" type="number" min="0" step="any" required value={draft.tolerance} onChange={e => setDraft(d => ({ ...d, tolerance: e.target.value }))}/>
               <button type="submit">Apply filter</button>
               {filterError && <p className="error" role="alert">{filterError}</p>}
-              <p className="muted">Applied: {observation.min.toLocaleString()}–{observation.max.toLocaleString()} m; tolerance {observation.tolerance.toLocaleString()} m. Zero tolerance gives a strict range.</p>
+              <p className="muted">Applied: {appliedPreset ? appliedPreset.label + ' · ' : 'Custom · '}{observation.min.toLocaleString()}–{observation.max.toLocaleString()} m; tolerance {observation.tolerance.toLocaleString()} m. Zero tolerance gives a strict range.</p>
             </form>
             {mode === 'relief' ? (terrainMax === null ? <div className="legend">{RELIEF_PALETTE.filter(s => s.value !== -1).map(s => <div key={s.value}><span style={{background: 'rgb(' + s.color.join(',') + ')'}}/>{s.value.toLocaleString()} m</div>)}</div> :
               <div className="legend">{COMPATIBILITY_PALETTE.map(s => <div key={s.value}><span style={{background: 'rgb(' + s.color.join(',') + ')'}}/>{(s.value * terrainMax).toLocaleString()} m{s.value === 1 ? '+' : ''}</div>)}</div>) :
