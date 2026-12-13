@@ -17,7 +17,7 @@ function preset(id: string, label: string, min: number, max: number, tolerance: 
 // These are observation shortcuts, not calibrated or mutually exclusive classes.
 export const OBSERVATION_PRESETS: Readonly<Record<ObservationMetric, readonly ObservationPreset[]>> = Object.freeze({
   elevation: Object.freeze([
-    preset('below-sea-level', 'Below sea level', -500, 0, 0),
+    preset('below-sea-level', 'At or below sea level', -500, 0, 0),
     preset('low-lying', 'Low-lying terrain', 0, 100, 25),
     preset('low-altitude', 'Low altitude', 0, 500, 100),
     preset('mid-altitude', 'Medium altitude', 500, 1500, 200),
