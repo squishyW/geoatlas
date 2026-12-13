@@ -16,3 +16,5 @@
 
 - Prioritize a versioned coverage-domain prototype (separate from evidence coverage) after precipitation and temperature. Camera/vehicle metas follow as optional dated categorical observations when licensing and provenance are resolved; support unknown coverage and local user-supplied data.
 - Prioritize native-resolution/LOD rendering after the first climate variables, rather than waiting until every scientific feature is added. Distinguish visual smoothing from genuine higher-resolution inference.
+
+- After raw native detail prototype: consider region-scoped aligned fine grids, fixed physical-scale terrain neighbourhoods, detail-aware location inspection and bounded static tile storage; keep analytical and display resolution explicitly labelled. Never imply fine compatibility from upsampled coarse scores.
