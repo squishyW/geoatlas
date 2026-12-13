@@ -1,0 +1,85 @@
+import { GLOBAL_GRID } from '../grid/GridDefinition.ts';
+import { feature, type FeatureId } from '../features/FeatureRegistry.ts';
+import type { ElevationObservation } from '../features/ElevationParameter.ts';
+import { defaultInferenceStrategy } from '../engine/Inference.ts';
+import { compatibilityColor } from './CompatibilityPalette.ts';
+import { TILE_SIZE, tilePixelCoordinate, type RasterColor } from './ReliefTiles.ts';
+
+export const DETAIL_MIN_ZOOM = 6;
+export const DETAIL_MAX_ZOOM = 8;
+export const PIXELS = TILE_SIZE * TILE_SIZE;
+export const NATIVE_FILES = {
+  elevation: 'detail-elevation.tif',
+  precipitation: 'detail-precipitation.tif',
+  temperature: 'detail-temperature.tif',
+  variability: 'detail-variability-10km.tif',
+  land: 'detail-land.tif',
+} as const;
+export type NativeKey = keyof typeof NATIVE_FILES;
+export type NativeFeature = Exclude<NativeKey,'land'>;
+export type DetailMode = 'relief'|'compatibility'|'combined'|'coverage';
+
+export interface TileField {
+  readonly id: FeatureId;
+  readonly weight: number;
+  readonly observation: ElevationObservation;
+  readonly coarse: Float32Array;
+  readonly native?: NativeFeature;
+}
+export interface NativeTileJob {
+  readonly z:number; readonly x:number; readonly y:number;
+  readonly mode:DetailMode;
+  readonly fields:readonly TileField[];
+  readonly eligibility:Uint8Array; // 0 excluded, 1 eligible, 2 unknown
+  readonly maskLand:boolean;
+}
+export function tileIndices(z:number,x:number,y:number):Int32Array {
+  const n=2**z;
+  if (![z,x,y].every(Number.isInteger) || z<DETAIL_MIN_ZOOM || z>DETAIL_MAX_ZOOM || x<0 || y<0 || x>=n || y>=n)
+    throw new RangeError('Invalid detail tile coordinates');
+  const indices=new Int32Array(PIXELS);
+  const cols=new Int32Array(TILE_SIZE);
+  for(let col=0;col<TILE_SIZE;col++) cols[col]=GLOBAL_GRID.coordinateToCell(0,tilePixelCoordinate(z,x,y,col,0).lon)!.column;
+  for(let row=0;row<TILE_SIZE;row++){
+    const offset=GLOBAL_GRID.coordinateToCell(tilePixelCoordinate(z,x,y,0,row).lat,0)!.row*GLOBAL_GRID.definition.width;
+    for(let col=0;col<TILE_SIZE;col++) indices[row*TILE_SIZE+col]=offset+cols[col];
+  }
+  return indices;
+}
+
+export function renderNativePixels(job:NativeTileJob, data:ReadonlyMap<NativeKey,Float32Array>):Uint8ClampedArray<ArrayBuffer> {
+  if(job.eligibility.length!==PIXELS || job.fields.some(f=>f.coarse.length!==PIXELS) ||
+      (job.mode==='relief'||job.mode==='compatibility') && job.fields.length!==1)
+    throw new Error('Invalid detail job');
+  const land=job.maskLand?data.get('land'):undefined;
+  if(job.maskLand && land?.length!==PIXELS) throw new Error('Native land mask required');
+  const fields=job.fields.map(f=>{
+    const values=f.native?data.get(f.native):f.coarse;
+    if(values?.length!==PIXELS) throw new Error('Missing native field: '+f.id);
+    return {values,evaluate:feature(f.id).compile(f.observation),weight:f.weight,color:feature(f.id).rawColor};
+  });
+  const result=new Uint8ClampedArray(PIXELS*4);
+  const unknown:RasterColor=[156,156,156,255];
+  const evidence=fields.map(f=>({score:null as number|null,weight:f.weight}));
+  for(let i=0;i<PIXELS;i++){
+    if(job.eligibility[i]===0 || (land && land[i]===0)) continue;
+    if(job.eligibility[i]===2 || (land && land[i]!==1)){
+      result.set([190,160,90,180],i*4); continue;
+    }
+    let color:RasterColor;
+    if(job.mode==='relief'){
+      const v=fields[0].values[i];
+      color=Number.isFinite(v)?fields[0].color(v):unknown;
+    }else if(job.mode==='compatibility'){
+      const score=fields[0].evaluate(fields[0].values[i]);
+      color=score===null?unknown:compatibilityColor(score);
+    }else{
+      for(let j=0;j<fields.length;j++) evidence[j].score=fields[j].evaluate(fields[j].values[i]);
+      const combined=defaultInferenceStrategy(evidence);
+      const score=job.mode==='coverage'?combined.coverage:combined.compatibility;
+      color=score===null?unknown:compatibilityColor(score);
+    }
+    result.set(color,i*4);
+  }
+  return result;
+}
