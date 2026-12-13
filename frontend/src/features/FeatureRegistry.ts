@@ -1,0 +1,64 @@
+import type { ScalarRaster } from '../layers/ScalarRaster.ts';
+import { RELIEF_PALETTE, reliefColor, type RasterColor } from '../layers/ReliefTiles.ts';
+import { COMPATIBILITY_PALETTE, compatibilityColor } from '../layers/CompatibilityPalette.ts';
+import { bindElevationRaster, elevationParameter, type ElevationObservation } from './ElevationParameter.ts';
+import { bindTerrainRaster, terrainParameter, TERRAIN_METRICS } from './TerrainParameter.ts';
+import { OBSERVATION_PRESETS, type ObservationPreset } from './ObservationPresets.ts';
+import type { EvaluatedParameter } from './Parameter.ts';
+
+export interface RangeFeature {
+  readonly label: string;
+  readonly category: string;
+  readonly description: string;
+  readonly unit: string;
+  // Preferred dataset first. Land-only elevation takes priority over raw relief.
+  readonly datasetIds: readonly string[];
+  readonly defaultObservation: ElevationObservation;
+  readonly defaultEnabled: boolean;
+  readonly presets: readonly ObservationPreset[];
+  readonly validate: (observation: ElevationObservation) => void;
+  readonly bind: (raster: ScalarRaster, observation: ElevationObservation) => EvaluatedParameter;
+  readonly rawColor: (value: number) => RasterColor;
+  readonly legend: readonly { value: number; color: readonly number[]; suffix?: string }[];
+  readonly formatValue: (value: number) => string;
+}
+
+export const CATEGORIES = ['Terrain', 'Climate', 'Hydrology', 'Soil & geology', 'Vegetation', 'Architecture', 'History & culture', 'Street View metas'] as const;
+
+function terrainFeature(metric: 'variability' | 'localRelief', label: string): RangeFeature {
+  const definition = TERRAIN_METRICS[metric];
+  return {
+    label, category: 'Terrain', description: 'Small values indicate flatter terrain within a cell; thresholds are exploratory.',
+    unit: 'm', datasetIds: [definition.rasterId], defaultObservation: definition.defaultObservation,
+    defaultEnabled: false, presets: OBSERVATION_PRESETS[metric],
+    validate: observation => { terrainParameter(metric).compile(observation); },
+    bind: (raster, observation) => bindTerrainRaster(raster, metric, observation),
+    rawColor: value => compatibilityColor(Math.min(1, Math.max(0, value / definition.displayMax))),
+    legend: COMPATIBILITY_PALETTE.map(s => ({ value: s.value * definition.displayMax, color: s.color, suffix: s.value === 1 ? '+' : '' })),
+    formatValue: value => value.toFixed(1) + ' m',
+  };
+}
+
+export const FEATURE_REGISTRY = {
+  elevation: {
+    label: 'Elevation', category: 'Terrain', description: 'Mean elevation within the analytical cell. Raw relief includes bathymetry.',
+    unit: 'm', datasetIds: ['etopo-2022-v1-60s-land-mean', 'etopo-2022-v1-60s-surface-mean'],
+    defaultObservation: { min: 500, max: 1500, tolerance: 200 }, defaultEnabled: true,
+    presets: OBSERVATION_PRESETS.elevation,
+    validate: observation => { elevationParameter.compile(observation); },
+    bind: bindElevationRaster, rawColor: reliefColor,
+    legend: RELIEF_PALETTE.filter(s => s.value !== -1),
+    formatValue: value => Math.round(value).toLocaleString() + ' m',
+  },
+  variability: terrainFeature('variability', 'Elevation variability (std)'),
+  localRelief: terrainFeature('localRelief', 'Local relief (max − min)'),
+} satisfies Record<string, RangeFeature>;
+
+export type FeatureId = keyof typeof FEATURE_REGISTRY;
+export const FEATURES = Object.keys(FEATURE_REGISTRY) as FeatureId[];
+export function feature(id: FeatureId): RangeFeature { return FEATURE_REGISTRY[id]; }
+
+export function findPreset(id: FeatureId, observation: ElevationObservation): ObservationPreset | undefined {
+  return feature(id).presets.find(p => p.observation.min === observation.min &&
+    p.observation.max === observation.max && p.observation.tolerance === observation.tolerance);
+}
