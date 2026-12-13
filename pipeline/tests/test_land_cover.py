@@ -3,6 +3,8 @@ import unittest
 import numpy as np
 from rasterio.io import MemoryFile
 from rasterio.transform import from_bounds
+import rasterio
+from rasterio.warp import reproject, Resampling
 from land_cover import aggregate_cover
 
 
@@ -34,3 +36,22 @@ class CoverTests(unittest.TestCase):
                 src.scales=(0.1,)
                 with self.assertRaisesRegex(ValueError,'scale'):
                     aggregate_cover(src,1,1,bounds)
+
+    def test_tiled_matches_original_fractional_alignment_and_partial_extent(self):
+        bounds = (-2, -2, 2, 2)
+        raw = np.random.default_rng(42).integers(0, 101, (11, 17), dtype='uint8')
+        raw[2:4, 3:5] = 255
+        with MemoryFile() as mem:
+            with mem.open(driver='GTiff', width=17, height=11, count=1,
+                          dtype='uint8', nodata=255, crs='EPSG:4326',
+                          transform=from_bounds(-1.7,-0.9,1.7,1.3,17,11)) as src:
+                src.write(raw, 1)
+                expected = np.full((7, 9), np.nan, dtype='<f4')
+                reproject(source=rasterio.band(src,1), destination=expected,
+                          src_nodata=255, dst_nodata=np.nan, dst_crs=src.crs,
+                          dst_transform=from_bounds(*bounds,9,7),
+                          resampling=Resampling.average)
+                for size in (1, 2, 3, 32):
+                    with self.subTest(tile_size=size):
+                        actual = aggregate_cover(src,9,7,bounds,tile_size=size)
+                        np.testing.assert_allclose(actual,expected,atol=1e-4,equal_nan=True)
