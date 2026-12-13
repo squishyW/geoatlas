@@ -1,11 +1,23 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
+import type { ScalarRaster } from '../layers/ScalarRaster';
+import { encodeReliefTile, RELIEF_MAX_ZOOM, TILE_SIZE } from '../layers/ReliefTiles';
 
 export interface Location { lat: number; lon: number }
-interface Props { onSelect: (location: Location) => void; onStatus: (status: string) => void }
+interface Props {
+  onSelect: (location: Location) => void;
+  onStatus: (status: string) => void;
+  raster: ScalarRaster | null;
+  opacity: number;
+}
+const LAYER = 'geoatlas-relief';
+let protocolCounter = 0;
 
-export default function WorldMap({ onSelect, onStatus }: Props) {
+export default function WorldMap({ onSelect, onStatus, raster, opacity }: Props) {
   const container = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<maplibregl.Map | null>(null);
+  const [readyMap, setReadyMap] = useState<maplibregl.Map | null>(null);
+
   useEffect(() => {
     if (!container.current) return;
     let map: maplibregl.Map;
@@ -20,11 +32,57 @@ export default function WorldMap({ onSelect, onStatus }: Props) {
       onStatus('Map initialization failed. Check WebGL support.');
       return;
     }
+    mapRef.current = map;
     map.addControl(new maplibregl.NavigationControl(), 'top-right');
-    map.on('load', () => onStatus('Basemap ready'));
-    map.on('error', () => onStatus('Map resource failed to load; check your connection.'));
+    map.on('load', () => { setReadyMap(map); onStatus('Basemap ready'); });
+    map.on('error', event => onStatus('Map error: ' + event.error.message));
     map.on('click', event => onSelect({ lat: event.lngLat.lat, lon: event.lngLat.wrap().lng }));
-    return () => map.remove();
+    return () => { mapRef.current = null; map.remove(); };
   }, [onSelect, onStatus]);
+
+  useEffect(() => {
+    const map = readyMap;
+    if (!map || mapRef.current !== map || !raster) return;
+    const protocol = 'geoatlasrelief' + (++protocolCounter);
+    maplibregl.addProtocol(protocol, async (params, abortController) => {
+      const match = params.url.match(/\/([0-9]+)\/([0-9]+)\/([0-9]+)$/);
+      if (!match) throw new Error('Invalid GeoAtlas tile URL');
+      abortController.signal.throwIfAborted();
+      const data = await encodeReliefTile(raster.values, Number(match[1]), Number(match[2]), Number(match[3]));
+      abortController.signal.throwIfAborted();
+      return { data };
+    });
+    const dispose = () => {
+      if (mapRef.current === map) {
+        if (map.getLayer(LAYER)) map.removeLayer(LAYER);
+        if (map.getSource(LAYER)) map.removeSource(LAYER);
+      }
+      maplibregl.removeProtocol(protocol);
+    };
+    try {
+      map.addSource(LAYER, {
+        type: 'raster', tiles: [protocol + '://tiles/{z}/{x}/{y}'],
+        tileSize: TILE_SIZE, maxzoom: RELIEF_MAX_ZOOM,
+        attribution: 'NOAA NCEI ETOPO 2022',
+      });
+      const firstSymbol = map.getStyle().layers.find(layer => layer.type === 'symbol');
+      map.addLayer({
+        id: LAYER, type: 'raster', source: LAYER,
+        paint: { 'raster-opacity': 0.8, 'raster-resampling': 'nearest', 'raster-fade-duration': 0 },
+      }, firstSymbol?.id);
+    } catch (error) {
+      dispose();
+      onStatus(error instanceof Error ? error.message : 'Relief overlay failed');
+      return;
+    }
+    return dispose;
+  }, [readyMap, raster, onStatus]);
+
+  useEffect(() => {
+    if (readyMap && mapRef.current === readyMap && readyMap.getLayer(LAYER)) {
+      readyMap.setPaintProperty(LAYER, 'raster-opacity', opacity);
+    }
+  }, [readyMap, raster, opacity]);
+
   return <div ref={container} className="map" aria-label="Interactive world map" />;
 }
