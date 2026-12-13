@@ -1,5 +1,6 @@
 import { emptyStore, importDatasets, type DatasetStore } from './DatasetStore.ts';
 import { loadExplorationDomain, type CountryDomain } from './ExplorationDomain.ts';
+import { NATIVE_FILES } from './NativeTileModel.ts';
 
 export interface LibraryHandle extends FileSystemDirectoryHandle {
   queryPermission(options:{mode:'read'}):Promise<PermissionState>;
@@ -85,4 +86,17 @@ export async function loadLibrary(root:FileSystemDirectoryHandle):Promise<Loaded
   }
   // Test imagery and experimental native detail are deliberately not auto-imported.
   return {store,countries,folders};
+}
+
+export async function loadLibraryNativeFiles(root:FileSystemDirectoryHandle):Promise<File[]>{
+  const processed=await directory(root,'processed')??root;
+  const detail=await directory(processed,'detail');
+  if(!detail)throw new Error('No prepared detail directory. Smooth maps do not require it.');
+  const files:File[]=[];
+  for(const name of Object.values(NATIVE_FILES)){
+    try{files.push(await (await detail.getFileHandle(name)).getFile());}
+    catch(error){if(!(error instanceof DOMException&&error.name==='NotFoundError'))throw error;}
+  }
+  if(!files.length)throw new Error('No prepared native detail TIFFs found.');
+  return files;
 }
