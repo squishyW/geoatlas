@@ -9,4 +9,11 @@
 | [Plonk It](https://www.plonkit.net/) | Optional community knowledge | Licensing review required |
 | [Cartometa](https://www.cartometa.com/) | Optional spatial metas | Licensing review required |
 
-No scientific or community data has been imported. Before ingestion record exact dataset release, download URL, checksum, license, attribution, spatial resolution, coverage, processing and limitations. Third-party imagery has separate rights. Do not scrape Google Street View.
+ETOPO and Natural Earth have been integrated into the pipeline; CHELSA annual precipitation ingestion is implemented, pending a real-data run. No community meta data has been ingested. Before ingestion record exact dataset release, download URL, checksum, license, attribution, spatial resolution, coverage, processing and limitations. Third-party imagery has separate rights. Do not scrape Google Street View.
+
+## CHELSA BIO12
+
+- Source: [CHELSA-bioclim](https://www.chelsa-climate.org/datasets/chelsa_bioclim), v2.1, 1981–2010, 30 arc-seconds, annual precipitation in kg/m²/year (equivalent to mm/year of water).
+- Provider lists CC0-1.0; retain attribution and data citation [CHELSA-BIOCLIM+](https://doi.org/10.16904/envidat.332). Download URL and SHA-256 are recorded in output manifest.
+- Native encoded scale 0.1, offset 0; source nodata excluded. Aggregation to 0.1 degrees uses GDAL overlap-weighted mean in angular space, not exact area weights. Source gaps remain unknown. Extreme wet values may be limited by encoding; climatology is modelled, historical and includes snow water equivalent.
+- Community coverage/metas remain separate, versioned data with explicit redistribution rights; no bulk extraction from Google Street View or unlicensed community maps.
