@@ -47,7 +47,10 @@ export default function WorldMap({ onSelect, onStatus, overlay, opacity }: Props
       const match = params.url.match(/\/([0-9]+)\/([0-9]+)\/([0-9]+)$/);
       if (!match) throw new Error('Invalid GeoAtlas tile URL');
       abortController.signal.throwIfAborted();
-      const data = await encodeRasterTile(overlay.colorAt, Number(match[1]), Number(match[2]), Number(match[3]));
+      const [z,x,y] = match.slice(1).map(Number);
+      const data = overlay.detail && z >= overlay.detail.minZoom
+        ? await overlay.detail.loadTile(z,x,y,abortController.signal)
+        : await encodeRasterTile(overlay.colorAt,z,x,y);
       abortController.signal.throwIfAborted();
       return { data };
     });
@@ -61,7 +64,7 @@ export default function WorldMap({ onSelect, onStatus, overlay, opacity }: Props
     try {
       map.addSource(LAYER, {
         type: 'raster', tiles: [protocol + '://tiles/{z}/{x}/{y}'],
-        tileSize: TILE_SIZE, maxzoom: RELIEF_MAX_ZOOM,
+        tileSize: TILE_SIZE, maxzoom: overlay.detail?.maxZoom ?? RELIEF_MAX_ZOOM,
         attribution: overlay.attribution,
       });
       const firstSymbol = map.getStyle().layers.find(layer => layer.type === 'symbol');
