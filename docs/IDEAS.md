@@ -13,3 +13,6 @@
 - Separate display interpolation from scientific detail; introduce on-demand multiresolution tiles and regional high-resolution inference when supported by the source datasets.
 
 - Geographic benchmark suite: fixed representative coordinates and tolerances for raw dataset values, domain classification, parameter scores and combined inference; use for preset calibration. Do not equate illustrative region examples with verified ground truth.
+
+- Prioritize a versioned coverage-domain prototype (separate from evidence coverage) after precipitation and temperature. Camera/vehicle metas follow as optional dated categorical observations when licensing and provenance are resolved; support unknown coverage and local user-supplied data.
+- Prioritize native-resolution/LOD rendering after the first climate variables, rather than waiting until every scientific feature is added. Distinguish visual smoothing from genuine higher-resolution inference.
