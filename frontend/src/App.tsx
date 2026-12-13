@@ -13,7 +13,8 @@ import { combineParameters } from './engine/CombinedInference';
 type Metric = FeatureId;
 const initialMetric = FEATURES[0];
 function escapeAttribution(value: string) {
-  return value.replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c] ?? c));
+  const entities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  return value.replace(/[&<>"']/g, c => entities[c]);
 }
 
 export default function App() {
