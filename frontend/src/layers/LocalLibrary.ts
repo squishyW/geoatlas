@@ -1,6 +1,7 @@
 import { emptyStore, importDatasets, type DatasetStore } from './DatasetStore.ts';
 import { loadExplorationDomain, type CountryDomain } from './ExplorationDomain.ts';
 import { NATIVE_FILES } from './NativeTileModel.ts';
+import { COVER_FOLDERS } from '../features/LandCoverFeatures.ts';
 
 export interface LibraryHandle extends FileSystemDirectoryHandle {
   queryPermission(options:{mode:'read'}):Promise<PermissionState>;
@@ -72,7 +73,7 @@ export async function loadLibrary(root:FileSystemDirectoryHandle):Promise<Loaded
     store=await importDatasets(store,base);
     folders.push(terrain?'terrain':land?'land':'elevation');
   }
-  for(const name of ['precipitation','temperature']){
+  for(const name of ['precipitation','temperature',...COVER_FOLDERS]){
     const files=await bundle(processed,name,[name+'.f32']);
     if(files){store=await importDatasets(store,files);folders.push(name);}
   }
