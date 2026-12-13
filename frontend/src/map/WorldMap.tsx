@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
+import { encodeSmoothTile, SMOOTH_MAX_ZOOM } from '../layers/SmoothTiles';
 import { encodeRasterTile, RELIEF_MAX_ZOOM, TILE_SIZE, type RasterOverlay } from '../layers/ReliefTiles';
 
 export interface Location { lat: number; lon: number }
@@ -50,7 +51,9 @@ export default function WorldMap({ onSelect, onStatus, overlay, opacity }: Props
       const [z,x,y] = match.slice(1).map(Number);
       const data = overlay.detail && z >= overlay.detail.minZoom
         ? await overlay.detail.loadTile(z,x,y,abortController.signal)
-        : await encodeRasterTile(overlay.colorAt,z,x,y);
+        : overlay.smooth
+          ? await encodeSmoothTile(overlay.smooth,overlay.colorAt,z,x,y)
+          : await encodeRasterTile(overlay.colorAt,z,x,y);
       abortController.signal.throwIfAborted();
       return { data };
     });
@@ -64,7 +67,7 @@ export default function WorldMap({ onSelect, onStatus, overlay, opacity }: Props
     try {
       map.addSource(LAYER, {
         type: 'raster', tiles: [protocol + '://tiles/{z}/{x}/{y}'],
-        tileSize: TILE_SIZE, maxzoom: overlay.detail?.maxZoom ?? RELIEF_MAX_ZOOM,
+        tileSize: TILE_SIZE, maxzoom: overlay.detail?.maxZoom ?? (overlay.smooth ? SMOOTH_MAX_ZOOM : RELIEF_MAX_ZOOM),
         attribution: overlay.attribution,
       });
       const firstSymbol = map.getStyle().layers.find(layer => layer.type === 'symbol');
