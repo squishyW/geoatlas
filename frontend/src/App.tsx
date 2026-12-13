@@ -9,6 +9,7 @@ import { emptyStore, importDatasets, datasetFor, availableFeatures, landFraction
 import type { EvaluatedParameter } from './features/Parameter';
 import { METRICS, METRIC_LABELS, defaultSettings, draftsFrom, applyDrafts, presetForDraft, selectPreset, type ObservationDraft } from './features/ObservationSettings';
 import { combineParameters } from './engine/CombinedInference';
+import { countryStatus, imageryStatus, imageryColor, intersectDomains, loadExplorationDomain, type CountryDomain, type ImageryDomain } from './layers/ExplorationDomain';
 
 type Metric = FeatureId;
 const initialMetric = FEATURES[0];
@@ -22,6 +23,14 @@ export default function App() {
   const [status, setStatus] = useState('Loading basemap…');
   const [query, setQuery] = useState('');
   const [store, setStore] = useState(emptyStore);
+  const [countries, setCountries] = useState<CountryDomain | null>(null);
+  const [imagery, setImagery] = useState<ImageryDomain | null>(null);
+  const [selectedCountries, setSelectedCountries] = useState<ReadonlySet<number>>(() => new Set());
+  const [countryQuery, setCountryQuery] = useState('');
+  const [restrictImagery, setRestrictImagery] = useState(false);
+  const [showImagery, setShowImagery] = useState(false);
+  const [domainLoading, setDomainLoading] = useState(false);
+  const [domainError, setDomainError] = useState('');
   const [metric, setMetric] = useState<Metric>(initialMetric);
   const [opacity, setOpacity] = useState(0.8);
   const [mode, setMode] = useState<'relief' | 'compatibility' | 'combined' | 'coverage'>('relief');
@@ -55,16 +64,37 @@ export default function App() {
   const index = cell ? GLOBAL_GRID.cellToIndex(cell.row, cell.column) : null;
   const fraction = index !== null && landFraction ? landFraction.values[index] : null;
   const domain = index === null ? null : domainFor(store, index);
-  const score = index !== null && parameter && domain !== 'outside' ? parameter.scoreAt(index) : null;
-  const result = index !== null && domain !== 'outside' && combined.observationCount > 0 ? combined.evaluateAt(index) : null;
+  const countryValue = index === null ? undefined : countries?.values[index];
+  const selectedCountry = countries?.countries.find(c => c.value === countryValue);
+  const eligibility = useMemo(() => (i: number, includeImagery = true) => intersectDomains(
+    domainFor(store, i), countryStatus(countries, selectedCountries, i),
+    includeImagery && restrictImagery ? imageryStatus(imagery, i) : null,
+  ), [store, countries, selectedCountries, imagery, restrictImagery]);
+  const eligible = index === null ? null : eligibility(index);
+  const imageryAtLocation = index === null || !imagery ? null : imageryStatus(imagery, index);
+  const score = index !== null && parameter && eligible === 'inside' ? parameter.scoreAt(index) : null;
+  const result = index !== null && eligible === 'inside' && combined.observationCount > 0 ? combined.evaluateAt(index) : null;
   const overlay = useMemo<RasterOverlay | null>(() => {
-    if (!visible || ((mode === 'combined' || mode === 'coverage') ? combined.observationCount === 0 : !activeRaster)) return null;
+    if (!visible) return null;
+    const domainSources = [
+      ...(landFraction ? [landFraction.manifest.sourceName] : []),
+      ...(countries && selectedCountries.size ? [countries.sourceName] : []),
+      ...(imagery && restrictImagery ? [imagery.sourceName] : []),
+    ];
+    if (showImagery && imagery) return {
+      attribution: [...new Set([imagery.sourceName, ...domainSources])].map(escapeAttribution).join(' · '),
+      colorAt: i => eligibility(i, false) === 'outside' ? [0,0,0,0] :
+        eligibility(i, false) === 'unknown' ? imageryColor('unknown') : imageryColor(imageryStatus(imagery, i)),
+    };
+    if (((mode === 'combined' || mode === 'coverage') ? combined.observationCount === 0 : !activeRaster)) return null;
     return {
       attribution: Array.from(new Set((mode === 'combined' || mode === 'coverage'
         ? METRICS.filter(m => settings[m].enabled).map(m => datasetFor(store, m))
-        : [activeRaster]).filter(r => r !== undefined).map(r => r.manifest.sourceName).concat(landFraction ? [landFraction.manifest.sourceName] : []))).map(escapeAttribution).join(' · '),
+        : [activeRaster]).filter(r => r !== undefined).map(r => r.manifest.sourceName).concat(domainSources))).map(escapeAttribution).join(' · '),
       colorAt: index => {
-        if (domainFor(store, index) === 'outside') return [0, 0, 0, 0];
+        const status = eligibility(index);
+        if (status === 'outside') return [0, 0, 0, 0];
+        if (status === 'unknown') return [190, 160, 90, 180];
         if (mode === 'combined' || mode === 'coverage') {
           const result = combined.evaluateAt(index);
           const s = mode === 'coverage' ? result.coverage : result.compatibility;
@@ -79,7 +109,7 @@ export default function App() {
         return activeFeature.rawColor(raw);
       },
     };
-  }, [activeRaster, visible, mode, parameter, landFraction, activeFeature, combined, store, settings]);
+  }, [activeRaster, visible, mode, parameter, landFraction, activeFeature, combined, store, settings, countries, selectedCountries, imagery, restrictImagery, showImagery, eligibility]);
 
   function selectMetric(next: Metric) {
     setMetric(next); setFilterError('');
@@ -93,7 +123,7 @@ export default function App() {
   function resetObservations(nextMetric = available[0] ?? initialMetric) {
     const initial = defaultSettings();
     setSettings(initial); setDrafts(draftsFrom(initial)); setMetric(nextMetric);
-    setMode('relief'); setFilterError('');
+    setMode('relief'); setShowImagery(false); setFilterError('');
   }
 
   function applyObservation() {
@@ -101,7 +131,7 @@ export default function App() {
       const next = applyDrafts(drafts, settings, available, metric);
       setSettings(next);
       setMode(mode === 'relief' ? 'combined' : mode);
-      setVisible(true); setFilterError('');
+      setVisible(true); setShowImagery(false); setFilterError('');
     } catch (e) {
       setFilterError(e instanceof Error ? e.message : 'Invalid observation range');
     }
@@ -121,8 +151,22 @@ export default function App() {
     } finally { setLoading(false); }
   }
 
+  async function importDomain(files: File[]) {
+    setDomainLoading(true); setDomainError('');
+    try {
+      const loaded = await loadExplorationDomain(files);
+      if (loaded.kind === 'countries') {
+        setCountries(loaded); setSelectedCountries(new Set()); setCountryQuery('');
+      } else {
+        setImagery(loaded); setRestrictImagery(false); setShowImagery(true); setVisible(true);
+      }
+    } catch (e) {
+      setDomainError(e instanceof Error ? e.message : 'Domain import failed');
+    } finally { setDomainLoading(false); }
+  }
+
   return <div className="app">
-    <header><div><h1>GeoAtlas</h1><p>Geographic inference & exploration</p></div><span className="version">0.0.7 · feature registry</span></header>
+    <header><div><h1>GeoAtlas</h1><p>Geographic inference & exploration</p></div><span className="version">0.0.8 · exploration domains</span></header>
     <main>
       <aside>
         <h2>Feature catalogue</h2>
@@ -144,10 +188,10 @@ export default function App() {
             <label htmlFor="opacity">Opacity: {Math.round(opacity * 100)}%</label>
             <input id="opacity" type="range" min="0" max="1" step="0.05" value={opacity} onChange={e => setOpacity(Number(e.target.value))}/>
             <div className="view-switch" role="group" aria-label="Map view">
-              <button type="button" aria-pressed={mode === 'relief'} onClick={() => setMode('relief')}>Raw values</button>
-              <button type="button" aria-pressed={mode === 'compatibility'} onClick={() => setMode('compatibility')}>Single</button>
-              <button type="button" aria-pressed={mode === 'combined'} onClick={() => setMode('combined')}>Combined</button>
-              <button type="button" aria-pressed={mode === 'coverage'} onClick={() => setMode('coverage')}>Coverage</button>
+              <button type="button" aria-pressed={!showImagery && mode === 'relief'} onClick={() => {setShowImagery(false); setMode('relief'); setVisible(true);}}>Raw values</button>
+              <button type="button" aria-pressed={!showImagery && mode === 'compatibility'} onClick={() => {setShowImagery(false); setMode('compatibility'); setVisible(true);}}>Single</button>
+              <button type="button" aria-pressed={!showImagery && mode === 'combined'} onClick={() => {setShowImagery(false); setMode('combined'); setVisible(true);}}>Combined</button>
+              <button type="button" aria-pressed={!showImagery && mode === 'coverage'} onClick={() => {setShowImagery(false); setMode('coverage'); setVisible(true);}}>Evidence coverage</button>
             </div>
             <form className="elevation-filter" onSubmit={e => { e.preventDefault(); applyObservation(); }}>
               <h2>Active observations</h2>
@@ -186,25 +230,70 @@ export default function App() {
               {filterError && <p className="error" role="alert">{filterError}</p>}
               <p className="muted">Applied: {appliedPreset ? appliedPreset.label + ' · ' : 'Custom · '}{observation.min.toLocaleString()}–{observation.max.toLocaleString()} {activeFeature.unit}; tolerance {observation.tolerance.toLocaleString()} {activeFeature.unit}. Zero tolerance gives a strict range for this parameter (not a hard constraint on combined inference).</p>
             </form>
-            {mode === 'relief' ? <div className="legend">{activeFeature.legend.map(s => <div key={s.value}><span style={{background: 'rgb(' + s.color.join(',') + ')'}}/>{s.value.toLocaleString()} {activeFeature.unit}{s.suffix ?? ''}</div>)}</div> :
+            {showImagery ? null : mode === 'relief' ? <div className="legend">{activeFeature.legend.map(s => <div key={s.value}><span style={{background: 'rgb(' + s.color.join(',') + ')'}}/>{s.value.toLocaleString()} {activeFeature.unit}{s.suffix ?? ''}</div>)}</div> :
               <><div className="legend">{COMPATIBILITY_PALETTE.map(s => <div key={s.value}><span style={{background: 'rgb(' + s.color.join(',') + ')'}}/>{s.value.toFixed(2)}</div>)}</div><p className="muted">{mode === 'coverage' ? '0 = no known evidence; 1 = all active evidence known.' : '0 = no match; 1 = full match.'} {landFraction ? 'Transparent = outside land domain; grey = unknown.' : 'Transparent = no data.'} {mode !== 'coverage' && 'Scores are not probabilities.'}</p></>}
             <p className="muted">{landFraction ? 'Land domain active. Cells with any sampled land are included; offshore portions of coastal cells may still be coloured. Grey means missing data.' : 'No land domain loaded. Load the land bundle to exclude ocean cells.'}</p>
             <div className="dataset-list">{Array.from(store.rasters.values()).map(r => <div key={r.manifest.id}><strong>{r.manifest.id}</strong><p className="muted">{r.manifest.sourceName} · {(r.manifest.bytes / 1e6).toFixed(2)} MB</p><p className="muted">{r.manifest.limitations}</p></div>)}</div>
             <button type="button" disabled={loading} onClick={() => {setStore(emptyStore()); resetObservations(initialMetric); setError('');}}>Unload all datasets</button>
           </>}
         </section>
+        <section className="exploration-domain">
+          <h2>Exploration domain</h2>
+          <label htmlFor="domain-files">Import country or synthetic coverage manifest + binary raster</label>
+          <input id="domain-files" type="file" accept=".json,.u16,.u8" multiple disabled={domainLoading} onChange={e => {
+            const files = Array.from(e.currentTarget.files ?? []);
+            e.currentTarget.value = '';
+            if (files.length) void importDomain(files);
+          }}/>
+          {domainLoading && <p className="muted" role="status">Validating domain…</p>}
+          {domainError && <p className="error" role="alert">{domainError}</p>}
+          <p className="muted">Country and imagery restrictions intersect with the land domain. They do not change geographical scores or evidence coverage.</p>
+          {countries && <>
+            <h3>Country restrictions</h3>
+            <p className="muted">{selectedCountries.size ? selectedCountries.size + ' selected' : 'All countries (unrestricted)'}</p>
+            <label htmlFor="country-search">Find countries / territories</label>
+            <input id="country-search" value={countryQuery} onChange={e => setCountryQuery(e.target.value)} placeholder="e.g. Poland"/>
+            <div className="country-options">
+              {countries.countries.filter(c => (c.name + ' ' + c.code).toLowerCase().includes(countryQuery.toLowerCase())).map(c => <label key={c.value} className="check-label">
+                <input type="checkbox" checked={selectedCountries.has(c.value)} onChange={e => setSelectedCountries(old => {
+                  const next = new Set(old); if (e.target.checked) next.add(c.value); else next.delete(c.value); return next;
+                })}/>{c.name} ({c.code})
+              </label>)}
+            </div>
+            <button type="button" onClick={() => setSelectedCountries(new Set())}>Clear country restrictions</button>
+            <p className="muted">{countries.sourceName}. {countries.limitations}</p>
+            <button type="button" disabled={domainLoading} onClick={() => {setCountries(null); setSelectedCountries(new Set());}}>Unload countries</button>
+          </>}
+          {imagery && <>
+            <h3>Synthetic imagery — TEST ONLY</h3>
+            <p className="error">Artificial data. This is not Google Street View coverage.</p>
+            <label className="check-label"><input type="checkbox" checked={restrictImagery} onChange={e => {setRestrictImagery(e.target.checked); setShowImagery(false); setVisible(true);}}/> Restrict scientific overlays to test coverage</label>
+            <label className="check-label"><input type="checkbox" checked={showImagery} onChange={e => {setShowImagery(e.target.checked); setVisible(true);}}/> Show test coverage map</label>
+            {showImagery && <div className="legend">
+              <div><span style={{background:'rgb(50,140,219)'}}/> Known coverage (test)</div>
+              <div><span style={{background:'rgb(85,85,85)'}}/> Outside coverage (test)</div>
+              <div><span style={{background:'rgb(190,160,90)'}}/> Unknown coverage (test)</div>
+            </div>}
+            <p className="muted">{imagery.snapshot} · {imagery.limitations}</p>
+            <button type="button" disabled={domainLoading} onClick={() => {setImagery(null); setRestrictImagery(false); setShowImagery(false);}}>Unload test coverage</button>
+          </>}
+          {(selectedCountries.size > 0 || restrictImagery) && <p className="muted">Excluded cells are transparent; amber cells have unknown eligibility and are not scored.</p>}
+        </section>
         <section><h2>Selected location</h2>
           {location ? <>
             <p>{location.lat.toFixed(4)}°, {location.lon.toFixed(4)}°</p>
             {cell && <p className="muted">Cell {cell.row}, {cell.column}</p>}
             {fraction !== null && <p>Sampled land fraction: <strong>{(fraction * 100).toFixed(1)}%</strong></p>}
+            {countries && <p>Country / territory: <strong>{selectedCountry?.name ?? 'Unknown / unassigned'}</strong></p>}
+            {imageryAtLocation && <p>TEST imagery: <strong>{imageryAtLocation}</strong></p>}
             {domain === 'outside' && <p>Outside land domain</p>}
+            {eligible && (selectedCountries.size > 0 || restrictImagery) && <p>Eligibility: <strong>{eligible}</strong></p>}
             {index !== null && domain !== 'outside' && available.map(id => {
               const raw = datasetFor(store, id)!.values[index];
               return <p key={id}>{feature(id).label}: <strong>{Number.isFinite(raw) ? feature(id).formatValue(raw) : 'No data'}</strong></p>;
             })}
-            {hasData && mode === 'compatibility' && domain !== 'outside' && <p>Compatibility: <strong>{score === null ? 'Unknown' : score.toFixed(3)}</strong></p>}
-            {result && (mode === 'combined' || mode === 'coverage') && <>
+            {hasData && !showImagery && mode === 'compatibility' && eligible === 'inside' && <p>Compatibility: <strong>{score === null ? 'Unknown' : score.toFixed(3)}</strong></p>}
+            {result && !showImagery && (mode === 'combined' || mode === 'coverage') && <>
               <p>Combined compatibility: <strong>{result.compatibility === null ? 'Unknown' : result.compatibility.toFixed(3)}</strong></p>
               <p>Evidence coverage: <strong>{result.coverage === null ? 'Unknown' : (result.coverage * 100).toFixed(1) + '%'}</strong></p>
               {METRICS.filter(m => settings[m].enabled && parameters[m]).map(m => {
@@ -215,7 +304,7 @@ export default function App() {
           </> : <p className="muted">Click the map to inspect a location.</p>}
         </section>
       </aside>
-      <div className="map-panel"><WorldMap onSelect={setLocation} onStatus={setStatus} overlay={overlay} opacity={opacity}/><div className="map-status" role="status">{status} · {overlay ? (mode === 'relief' ? metricName : mode === 'combined' ? 'Combined compatibility' : mode === 'coverage' ? 'Evidence coverage' : metricName + ' compatibility') : 'No visible scientific layer'}</div></div>
+      <div className="map-panel"><WorldMap onSelect={setLocation} onStatus={setStatus} overlay={overlay} opacity={opacity}/><div className="map-status" role="status">{status} · {overlay ? (showImagery ? 'SYNTHETIC coverage — TEST ONLY' : mode === 'relief' ? metricName : mode === 'combined' ? 'Combined compatibility' : mode === 'coverage' ? 'Evidence coverage' : metricName + ' compatibility') : 'No visible scientific layer'}</div></div>
     </main>
   </div>;
 }
