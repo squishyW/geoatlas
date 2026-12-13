@@ -7,6 +7,7 @@ import { OBSERVATION_PRESETS, type ObservationPreset } from './ObservationPreset
 import type { EvaluatedParameter } from './Parameter.ts';
 import { precipitationFeature } from './PrecipitationFeature.ts';
 import { temperatureFeature } from './TemperatureFeature.ts';
+import { coverFeature } from './LandCoverFeatures.ts';
 
 export interface RangeFeature {
   readonly label: string;
@@ -59,6 +60,10 @@ export const FEATURE_REGISTRY = {
   localRelief: terrainFeature('localRelief', 'Local relief (max − min)'),
   precipitation: precipitationFeature,
   temperature: temperatureFeature,
+  treeCover: coverFeature('treeCover'),
+  bareCover: coverFeature('bareCover'),
+  grassCover: coverFeature('grassCover'),
+  cropCover: coverFeature('cropCover'),
 } satisfies Record<string, RangeFeature>;
 
 export type FeatureId = keyof typeof FEATURE_REGISTRY;
