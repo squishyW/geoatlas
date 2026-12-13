@@ -20,3 +20,5 @@
 - After raw native detail prototype: consider region-scoped aligned fine grids, fixed physical-scale terrain neighbourhoods, detail-aware location inspection and bounded static tile storage; keep analytical and display resolution explicitly labelled. Never imply fine compatibility from upsampled coarse scores.
 
 - Browser detail uses local tiled GeoTIFFs and workers; future work: match source hashes, cache file handles where supported, build a consistent fixed-physical-scale overview and calibrated std presets, improve detail inspection, evaluate static range-request hosting and production storage costs.
+
+- Study workflow: record manual landscape observations and a compatibility map before revealing a practice/post-round location, then compare the known cell's score, rank and contributing evidence. Avoid treating scores as calibrated probabilities or using outside assistance in live competitive rounds. Future: reusable observation sessions and compact clue cards, a static versioned data catalogue, and evidence-aware geographical benchmarks.
