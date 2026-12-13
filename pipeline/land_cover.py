@@ -1,0 +1,140 @@
+"""Download pinned Copernicus LC100 2019 cover fractions and aggregate them."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+from urllib.request import urlopen
+
+import numpy as np
+import rasterio
+from rasterio.crs import CRS
+from rasterio.transform import from_bounds
+from rasterio.warp import reproject, Resampling
+
+from elevation import BOUNDS, WIDTH, HEIGHT, sha256
+from land import write_raster
+
+BASE = 'https://zenodo.org/records/3939050/files/'
+LAYERS = {
+    'tree-cover': ('Tree', '37b7914dd88503a41b88f6445700e425'),
+    'bare-cover': ('Bare', 'f2c9432c37ced7af02b6d9207036c2dc'),
+    'grass-cover': ('Grass', '129da8d091706d52e98e4d253a49a1ba'),
+    'crop-cover': ('Crops', '70fbae5079a9af854025abe33a4aecde'),
+}
+
+
+def filename(layer):
+    return f'PROBAV_LC100_global_v3.0.1_2019-nrt_{LAYERS[layer][0]}-CoverFraction-layer_EPSG-4326.tif'
+
+
+def dataset_id(layer):
+    return 'copernicus-lc100-v3.0.1-2019-' + layer
+
+
+def verify(path, expected):
+    with path.open('rb') as f:
+        digest = hashlib.file_digest(f, 'md5').hexdigest()
+    if digest != expected:
+        raise ValueError(f'Published MD5 does not match {path}; replace with original Zenodo file')
+
+
+def download(path, url, expected):
+    if path.exists():
+        verify(path, expected)
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix('.part')
+    digest = hashlib.md5()
+    try:
+        with urlopen(url, timeout=180) as response, tmp.open('wb') as out:
+            done = 0
+            next_report = 256 * 1024**2
+            while chunk := response.read(4 * 1024**2):
+                out.write(chunk)
+                digest.update(chunk)
+                done += len(chunk)
+                if done >= next_report:
+                    print(f'Downloaded {done / 1e9:.2f} GB', flush=True)
+                    next_report += 256 * 1024**2
+        if digest.hexdigest() != expected:
+            raise ValueError('Downloaded file failed published MD5 validation')
+        tmp.replace(path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def aggregate_cover(src, width=WIDTH, height=HEIGHT, bounds=BOUNDS):
+    if src.crs != CRS.from_epsg(4326) or src.count != 1 or src.dtypes[0] != 'uint8':
+        raise ValueError('Expected single-band uint8 EPSG:4326 cover fraction')
+    if src.nodata not in (None, 255):
+        raise ValueError(f'Unexpected cover-fraction nodata {src.nodata}; expected 255 or no tag')
+    if not np.isclose(src.scales[0], 1) or not np.isclose(src.offsets[0], 0):
+        raise ValueError('Unexpected cover-fraction scale or offset')
+    if width <= 0 or height <= 0:
+        raise ValueError('Invalid target dimensions')
+    data = np.full((height, width), np.nan, dtype='<f4')
+    # 0 is valid. The pinned fraction product uses 255 for missing/outside data.
+    reproject(source=rasterio.band(src, 1), destination=data, src_nodata=255,
+              dst_nodata=np.nan, dst_crs=CRS.from_epsg(4326),
+              dst_transform=from_bounds(*bounds, width, height),
+              resampling=Resampling.average, warp_mem_limit=128, num_threads=2)
+    finite = data[np.isfinite(data)]
+    if np.isinf(data).any() or np.any((finite < 0) | (finite > 100.00001)):
+        raise ValueError('Unexpected cover fraction outside 0–100 percent')
+    np.minimum(data, 100, out=data)
+    return data
+
+
+def process(layer, data_dir, source_path=None):
+    name = filename(layer)
+    url = BASE + name + '?download=1'
+    expected = LAYERS[layer][1]
+    path = source_path or data_dir / 'raw' / 'land-cover' / name
+    print(f'Obtaining {path}', flush=True)
+    if source_path is None:
+        download(path, url, expected)
+    else:
+        verify(path, expected)
+    with rasterio.open(path) as src:
+        if (abs(src.bounds.left + 180) > 0.02 or abs(src.bounds.right - 180) > 0.02
+                or src.bounds.top < 78 or src.bounds.bottom > -59
+                or not all(0.0007 < v < 0.0012 for v in src.res)):
+            raise ValueError('Expected original near-global LC100 grid')
+        print(f'{src.width} x {src.height}; nodata {src.nodata}; aggregating {layer}', flush=True)
+        data = aggregate_cover(src)
+        source = {'name': f'Copernicus LC100 v3.0.1 (2019), {LAYERS[layer][0]} cover fraction, adapted by GeoAtlas; CC BY 4.0',
+                  'url': url, 'sha256': sha256(path), 'publishedMD5': expected,
+                  'doi': '10.5281/zenodo.3939050', 'license': 'CC-BY-4.0',
+                  'licenseUrl': 'https://creativecommons.org/licenses/by/4.0/',
+                  'year': 2019, 'resolution': '100 m', 'nodata': 255,
+                  'citation': 'Buchhorn et al. (2020), Copernicus Global Land Service: Land Cover 100m: collection 3: epoch 2019: Globe, V3.0.1'}
+    if not np.isfinite(data).any():
+        raise ValueError('No valid cover fraction cells')
+    out = data_dir / 'processed' / layer
+    out.mkdir(parents=True, exist_ok=True)
+    manifest = write_raster(out, layer + '.f32', data, dataset_id(layer), '%', source,
+        'GDAL overlap-weighted mean of valid source cover percentages in angular space',
+        '2019 satellite-derived regional land cover estimate; not roadside visibility or present-day vegetation. '
+        'Source footprint and missing samples remain unknown; zero is a valid observation. '
+        'Coastal and mixed cells average available samples; not exact area-weighted coverage.')
+    tmp = out / 'manifest.json.part'
+    tmp.write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
+    tmp.replace(out / 'manifest.json')
+    print(f'Wrote {out}; valid cells: {manifest["validCells"]:,}; range: {np.nanmin(data):.2f}–{np.nanmax(data):.2f} %', flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--data-dir', type=Path, default=Path(os.environ.get('GEOATLAS_DATA_DIR', 'data')))
+    parser.add_argument('--layers', nargs='+', choices=LAYERS, default=['tree-cover', 'bare-cover'])
+    parser.add_argument('--source', type=Path, help='Original local Zenodo TIFF; requires exactly one selected layer')
+    args = parser.parse_args()
+    if args.source and len(args.layers) != 1:
+        parser.error('--source requires one --layers value')
+    for layer in dict.fromkeys(args.layers):
+        process(layer, args.data_dir, args.source)
+
+
+if __name__ == '__main__':
+    main()
