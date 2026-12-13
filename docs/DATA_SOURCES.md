@@ -23,3 +23,8 @@ ETOPO and Natural Earth have been integrated into the pipeline; CHELSA annual pr
 - Same provider, version, reference period, native resolution, license and data citation as BIO12; variable: mean annual near-surface air temperature (°C).
 - Decode encoded value as raw × 0.1 − 273.15. Source validity metadata is retained; when no numeric nodata or validity mask exists, zero encoding is excluded as physically invalid. Celsius zero and negative temperatures are valid.
 - Angular overlap-weighted mean on the common grid, not a local weather forecast or seasonal extreme. Original native GeoTIFF is retained. Exact source metadata and checksum are recorded during processing. Real-file validation remains pending.
+
+## Natural Earth country domains
+
+- [Admin-0 countries](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-0-countries/), 1:10m, pinned repository release v5.1.2, public domain; exact source URL and SHA-256 recorded. Uses ADM0_A3 and ADMIN labels, not necessarily ISO sovereign-state codes. Generalized de facto boundaries and centre assignment mean small territories and boundary cells may be missed.
+- Synthetic coverage fixture is generated locally and has no real-world significance. Google Street View is the desired imagery provider; actual imagery coverage and metadata remain pending a documented authorized source. No Google API ingestion is implemented.
