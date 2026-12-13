@@ -49,3 +49,7 @@ button:disabled { opacity:.5; cursor:default; }
 .observation-summary .check-label { margin:4px 0; }
 .observation-summary small { display:block; padding-left:22px; font-size:11px; }
 .observation-summary + .muted { margin-bottom:18px; }
+
+.dataset-list > div { border-top:1px solid #35444d; padding:8px 0; overflow-wrap:anywhere; }
+.dataset-list strong { font-size:12px; }
+.dataset-list p { margin:4px 0; }
