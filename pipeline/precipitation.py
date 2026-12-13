@@ -9,6 +9,7 @@ from urllib.request import urlopen
 import numpy as np
 import rasterio
 from rasterio.crs import CRS
+from rasterio.enums import MaskFlags
 from rasterio.transform import from_bounds
 from rasterio.warp import reproject, Resampling
 
@@ -38,8 +39,12 @@ def aggregate_precipitation(source, width=WIDTH, height=HEIGHT, bounds=BOUNDS):
     """Average encoded valid pixels by overlap, then decode to mm/year."""
     if source.crs != CRS.from_epsg(4326) or source.count != 1:
         raise ValueError('Expected single-band EPSG:4326 CHELSA raster')
-    if source.nodata is None:
-        raise ValueError('Expected explicit source nodata')
+    # A GeoTIFF can declare all samples valid or supply a separate validity mask
+    # without a numeric nodata tag. Do not invent a sentinel (0 and 65535
+    # can be legitimate encoded BIO12 values).
+    if source.nodata is None and MaskFlags.all_valid in source.mask_flag_enums[0]:
+        if source.dtypes[0] != 'uint16':
+            raise ValueError('Expected uint16 BIO12 when no nodata or validity mask is declared')
     if not np.isclose(source.scales[0], 0.1) or not np.isclose(source.offsets[0], 0):
         raise ValueError(f'Unexpected BIO12 scale/offset: {source.scales[0]}, {source.offsets[0]}; expected 0.1, 0')
     if width <= 0 or height <= 0:
@@ -70,12 +75,16 @@ def main():
                 and src.bounds.top > 80 and src.bounds.bottom < -55):
             raise ValueError('Expected near-global original CHELSA 30 arc-second grid')
         print(f'Source: {src.width} x {src.height}; scale {src.scales[0]}; aggregating...', flush=True)
+        print(f'Dtype: {src.dtypes[0]}; nodata: {src.nodata}; '
+              f'mask flags: {[flag.name for flag in src.mask_flag_enums[0]]}', flush=True)
         data = aggregate_precipitation(src)
         source = {'name': 'CHELSA v2.1 BIO12 (1981–2010)', 'url': URL,
                   'sha256': sha256(path), 'license': 'CC0-1.0',
                   'reference': 'https://www.chelsa-climate.org/datasets/chelsa_bioclim',
                   'doi': '10.16904/envidat.332', 'baseline': '1981–2010',
-                  'resolution': '30 arc-seconds', 'scale': src.scales[0], 'offset': src.offsets[0]}
+                  'resolution': '30 arc-seconds', 'scale': src.scales[0], 'offset': src.offsets[0],
+                  'dtype': src.dtypes[0], 'nodata': src.nodata,
+                  'maskFlags': [flag.name for flag in src.mask_flag_enums[0]]}
     if not np.isfinite(data).any():
         raise ValueError('No valid precipitation cells')
     out = args.data_dir / 'processed' / 'precipitation'
@@ -83,7 +92,7 @@ def main():
     manifest = write_raster(out, 'precipitation.f32', data, DATASET_ID, 'mm/year', source,
         'GDAL overlap-weighted mean of valid source samples in angular grid; scale applied once',
         'Modelled 1981–2010 climate normal, including snow water equivalent; not current rainfall. '
-        'Source gaps remain unknown. Coastal means depend on available source samples. '
+        'Source-declared gaps remain unknown; unmarked samples are treated as valid. Coastal means depend on available source samples. '
         'Very high precipitation may be limited by source encoding; aggregation smooths local extremes.')
     tmp = out / 'manifest.json.part'
     tmp.write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
