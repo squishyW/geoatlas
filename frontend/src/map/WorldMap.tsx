@@ -1,19 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
-import type { ScalarRaster } from '../layers/ScalarRaster';
-import { encodeReliefTile, RELIEF_MAX_ZOOM, TILE_SIZE } from '../layers/ReliefTiles';
+import { encodeRasterTile, RELIEF_MAX_ZOOM, TILE_SIZE, type RasterOverlay } from '../layers/ReliefTiles';
 
 export interface Location { lat: number; lon: number }
 interface Props {
   onSelect: (location: Location) => void;
   onStatus: (status: string) => void;
-  raster: ScalarRaster | null;
+  overlay: RasterOverlay | null;
   opacity: number;
 }
 const LAYER = 'geoatlas-relief';
 let protocolCounter = 0;
 
-export default function WorldMap({ onSelect, onStatus, raster, opacity }: Props) {
+export default function WorldMap({ onSelect, onStatus, overlay, opacity }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const [readyMap, setReadyMap] = useState<maplibregl.Map | null>(null);
@@ -42,13 +41,13 @@ export default function WorldMap({ onSelect, onStatus, raster, opacity }: Props)
 
   useEffect(() => {
     const map = readyMap;
-    if (!map || mapRef.current !== map || !raster) return;
+    if (!map || mapRef.current !== map || !overlay) return;
     const protocol = 'geoatlasrelief' + (++protocolCounter);
     maplibregl.addProtocol(protocol, async (params, abortController) => {
       const match = params.url.match(/\/([0-9]+)\/([0-9]+)\/([0-9]+)$/);
       if (!match) throw new Error('Invalid GeoAtlas tile URL');
       abortController.signal.throwIfAborted();
-      const data = await encodeReliefTile(raster.values, Number(match[1]), Number(match[2]), Number(match[3]));
+      const data = await encodeRasterTile(overlay.colorAt, Number(match[1]), Number(match[2]), Number(match[3]));
       abortController.signal.throwIfAborted();
       return { data };
     });
@@ -63,7 +62,7 @@ export default function WorldMap({ onSelect, onStatus, raster, opacity }: Props)
       map.addSource(LAYER, {
         type: 'raster', tiles: [protocol + '://tiles/{z}/{x}/{y}'],
         tileSize: TILE_SIZE, maxzoom: RELIEF_MAX_ZOOM,
-        attribution: 'NOAA NCEI ETOPO 2022',
+        attribution: overlay.attribution,
       });
       const firstSymbol = map.getStyle().layers.find(layer => layer.type === 'symbol');
       map.addLayer({
@@ -72,17 +71,17 @@ export default function WorldMap({ onSelect, onStatus, raster, opacity }: Props)
       }, firstSymbol?.id);
     } catch (error) {
       dispose();
-      onStatus(error instanceof Error ? error.message : 'Relief overlay failed');
+      onStatus(error instanceof Error ? error.message : 'Raster overlay failed');
       return;
     }
     return dispose;
-  }, [readyMap, raster, onStatus]);
+  }, [readyMap, overlay, onStatus]);
 
   useEffect(() => {
     if (readyMap && mapRef.current === readyMap && readyMap.getLayer(LAYER)) {
       readyMap.setPaintProperty(LAYER, 'raster-opacity', opacity);
     }
-  }, [readyMap, raster, opacity]);
+  }, [readyMap, overlay, opacity]);
 
   return <div ref={container} className="map" aria-label="Interactive world map" />;
 }
