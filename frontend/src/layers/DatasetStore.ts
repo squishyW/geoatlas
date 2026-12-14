@@ -1,3 +1,4 @@
+import { isExtraRaster,validateExtraRaster } from '../features/ExtraFeatures.ts';
 import { FEATURES, feature, type FeatureId } from '../features/FeatureRegistry.ts';
 import { loadLandBundle, domainAt, type DomainStatus } from './LandBundle.ts';
 import { loadLocalRaster, type ScalarRaster } from './ScalarRaster.ts';
@@ -15,7 +16,7 @@ export function emptyStore(): DatasetStore {
 }
 
 export function isRegisteredRaster(raster: ScalarRaster): boolean {
-  return FEATURES.some(id => {
+  return isExtraRaster(raster)||FEATURES.some(id => {
     const f = feature(id);
     return f.datasetIds.includes(raster.manifest.id) && f.unit === raster.manifest.unit;
   });
@@ -57,6 +58,7 @@ export async function importDatasets(current: DatasetStore, files: readonly File
     return { rasters: next };
   }
   const raster = await loadLocalRaster(files);
+  if(isExtraRaster(raster))validateExtraRaster(raster);
   if (!isRegisteredRaster(raster)) throw new Error('No registered feature accepts this dataset ID and unit');
   if (raster.manifest.id === RAW_RELIEF_ID) {
     const next = new Map(current.rasters);
