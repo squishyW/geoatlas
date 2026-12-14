@@ -1,7 +1,7 @@
 import { GLOBAL_GRID, type GeographicGrid } from '../grid/GridDefinition.ts';
 import { TILE_SIZE, tilePixelCoordinate, encodePixels, type RasterColor } from './ReliefTiles.ts';
 
-export const SMOOTH_MAX_ZOOM = 11;
+export const SMOOTH_MAX_ZOOM = 12;
 export type NumericSample = (index:number)=>number|null;
 export interface SmoothRaster {
   readonly sample: NumericSample;
