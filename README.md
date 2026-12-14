@@ -17,7 +17,7 @@ Open the URL printed by Vite. Run `npm test` for the frontend tests and `npm run
 ## Explore a map
 
 1. Choose **Load demo datasets** to try artificial landscapes. A browser worker prepares elevation and a land mask. Applying or inspecting another clue generates the additional rasters on demand.
-2. For real geography, prepare a library using the [Python pipeline](pipeline/README.md). Choose its folder in **Data & map**, or import a manifest and its associated files individually. Scientific files stay on your machine. A public scientific catalogue is proposed.
+2. For real geography, prepare a library using the [Python pipeline](pipeline/README.md). Choose its folder in **Data & map**. GeoAtlas discovers supported manifests and loads selected raster bundles on demand, retaining the validated terrain bundle and country domain. Individual manifest/raster imports remain available. Scientific files stay on your machine. A public scientific catalogue is proposed.
 3. Use **Raw layer** to explore a numerical property, or select observations, set ranges or weights and choose **Apply**. **Evidence** shows the fraction of active weight supported at each cell. Compatibility is a weighted mean over the known observations. A high score can have very little supporting evidence.
 4. Click the map and open **Location** for the 0.1° analytical cell. With suitable local GeoTIFFs, zooming can display finer source values while the inspector continues to report the overview cell.
 
