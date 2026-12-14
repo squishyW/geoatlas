@@ -1,0 +1,106 @@
+"""Create positive-only plant evidence from a DOI-cited GBIF Simple CSV export."""
+import argparse
+import csv
+import io
+import json
+import math
+import os
+import re
+import zipfile
+from contextlib import contextmanager
+from pathlib import Path
+
+import numpy as np
+
+from elevation import WIDTH,HEIGHT,sha256
+from land import write_raster
+
+TAXA={
+    'palms':('family','Arecaceae'),
+    'eucalyptus':('genus','Eucalyptus'),
+    'birch':('genus','Betula'),
+    'baobab':('genus','Adansonia'),
+    'olive':('species','Olea europaea'),
+    'cactus':('family','Cactaceae'),
+}
+FIELDS={'kingdom','family','genus','species','occurrenceStatus','decimalLatitude','decimalLongitude',
+        'coordinateUncertaintyInMeters','license','datasetKey','issue'}
+BAD_ISSUES={'ZERO_COORDINATE','COORDINATE_INVALID','COORDINATE_OUT_OF_RANGE','COUNTRY_COORDINATE_MISMATCH',
+            'COORDINATE_REPROJECTION_FAILED','COORDINATE_REPROJECTION_SUSPICIOUS','PRESUMED_SWAPPED_COORDINATE',
+            'PRESUMED_NEGATED_LATITUDE','PRESUMED_NEGATED_LONGITUDE','COUNTRY_MISMATCH',
+            'TAXON_MATCH_NONE','TAXON_MATCH_HIGHERRANK','TAXON_MATCH_FUZZY'}
+def allowed_license(value):
+    value=value.strip().lower()
+    return value in {'cc0_1_0','cc_by_4_0','cc0 1.0','cc by 4.0','cc0-1.0','cc-by-4.0'} or bool(
+        re.fullmatch(r'https?://creativecommons\.org/(?:publicdomain/zero/1\.0|licenses/by/4\.0)/?(?:legalcode/?|deed(?:\.en)?/?)?',value))
+
+@contextmanager
+def open_export(path):
+    if zipfile.is_zipfile(path):
+        with zipfile.ZipFile(path) as archive:
+            names=[n for n in archive.namelist() if n.lower().endswith(('.csv','.tsv')) and '/' not in n]
+            if len(names)!=1:raise ValueError('Expected one GBIF Simple CSV file in the ZIP')
+            with archive.open(names[0]) as raw,io.TextIOWrapper(raw,encoding='utf-8-sig',newline='') as stream:
+                yield stream
+    else:
+        with path.open(encoding='utf-8-sig',newline='') as stream:yield stream
+
+def aggregate_records(stream,keys,max_uncertainty=1000,width=WIDTH,height=HEIGHT):
+    if not math.isfinite(max_uncertainty) or max_uncertainty<=0 or width<=0 or height<=0:
+        raise ValueError('Invalid coordinate uncertainty or grid')
+    reader=csv.DictReader(stream,delimiter='\t')
+    if not FIELDS.issubset(reader.fieldnames or []):
+        raise ValueError('Expected GBIF Simple CSV (tab-separated) with required taxonomy, licence, coordinates and issue fields')
+    arrays={k:np.full((height,width),np.nan,dtype='<f4') for k in keys}
+    counts={k:0 for k in keys};datasets={k:set() for k in keys}
+    for record in reader:
+        if record['kingdom']!='Plantae' or record['occurrenceStatus'].upper()!='PRESENT' or not allowed_license(record['license']):
+            continue
+        if not record['datasetKey'].strip() or BAD_ISSUES.intersection(record['issue'].replace(',',';').split(';')):
+            continue
+        try:
+            lat,lon,uncertainty=(float(record[key]) for key in ('decimalLatitude','decimalLongitude','coordinateUncertaintyInMeters'))
+        except (ValueError,TypeError):continue
+        if not (math.isfinite(lat) and math.isfinite(lon) and math.isfinite(uncertainty)
+                and -90<=lat<=90 and -180<=lon<=180 and 0<uncertainty<=max_uncertainty) or (lat==0 and lon==0):
+            continue
+        row=min(height-1,math.floor((90-lat)*height/180))
+        col=math.floor((((lon+180)%360)/360)*width)
+        for k in keys:
+            field,name=TAXA[k]
+            if record[field]==name:
+                arrays[k][row,col]=1
+                counts[k]+=1;datasets[k].add(record['datasetKey'])
+    return arrays,counts,datasets
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--data-dir',type=Path,default=Path(os.environ.get('GEOATLAS_DATA_DIR','data')))
+    parser.add_argument('--source',type=Path,required=True,help='GBIF Simple CSV ZIP or extracted tab-separated file')
+    parser.add_argument('--doi',required=True,help='DOI issued by GBIF for this exact download')
+    parser.add_argument('--taxa',nargs='+',choices=TAXA,default=list(TAXA))
+    parser.add_argument('--max-uncertainty',type=float,default=1000)
+    args=parser.parse_args()
+    doi=args.doi.removeprefix('https://doi.org/')
+    if not re.fullmatch(r'10\.15468/dl\.[a-zA-Z0-9]+',doi):
+        parser.error('Provide the DOI issued for the exact GBIF download (10.15468/dl.… )')
+    keys=list(dict.fromkeys(args.taxa))
+    with open_export(args.source) as stream:
+        arrays,counts,datasets=aggregate_records(stream,keys,args.max_uncertainty)
+    digest=sha256(args.source)
+    for k,data in arrays.items():
+        if not counts[k]:
+            print(f'{k}: no qualifying records; no output written (existing file unchanged)')
+            continue
+        out=args.data_dir/'processed'/k;out.mkdir(parents=True,exist_ok=True)
+        source={'name':f'GBIF occurrence download {doi}, {TAXA[k][1]}; adapted by GeoAtlas',
+                'doi':doi,'url':'https://doi.org/'+doi,'license':'CC0 or CC BY 4.0 (per-record filtering; cite contributing datasets)',
+                'datasetKeys':sorted(datasets[k]),'sourceSHA256':digest,'qualifyingRecords':counts[k],
+                'maxCoordinateUncertaintyMetres':args.max_uncertainty,'taxon':TAXA[k][1]}
+        manifest=write_raster(out,k+'.f32',data,'gbif-presence-'+k+'-v1','presence',source,
+            'At least one qualifying recorded presence in a 0.1-degree cell; all other cells NaN',
+            'Presence-only observations, potentially historic, cultivated or introduced. Sampling bias and coordinate uncertainty apply. '
+            'Unrecorded cells are unknown, not absence, and records are not an abundance or probability model.')
+        tmp=out/'manifest.json.part';tmp.write_text(json.dumps(manifest,indent=2)+'\n',encoding='utf-8');tmp.replace(out/'manifest.json')
+        print(f'{k}: {counts[k]:,} qualifying records, {manifest["validCells"]:,} cells')
+if __name__=='__main__':main()
