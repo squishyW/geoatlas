@@ -70,7 +70,7 @@ export class NativeDetailClient {
       while((work=this.queue.shift())&&work.signal.aborted){work.cleanup();work.reject(abortError());}
       if(!work)return;
       slot.active=work;
-      const transfer:Transferable[]=[work.job.eligibility.buffer as ArrayBuffer,...work.job.fields.map(f=>f.coarse.buffer as ArrayBuffer)];
+      const transfer:Transferable[]=[work.job.eligibility.buffer as ArrayBuffer,...work.job.fields.map(f=>f.coarse.buffer as ArrayBuffer),...(work.job.extraScores??[]).map(f=>f.values.buffer as ArrayBuffer)];
       try{slot.worker.postMessage({type:'tile',id:work.id,job:work.job},transfer);}
       catch(error){slot.active=null;work.cleanup();work.reject(error);this.pump();}
     }
