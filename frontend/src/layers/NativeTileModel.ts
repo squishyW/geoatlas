@@ -8,7 +8,14 @@ import { TILE_SIZE, tilePixelCoordinate, type RasterColor } from './ReliefTiles.
 export const DETAIL_MIN_ZOOM = 6;
 export const DETAIL_MAX_ZOOM = 12;
 export const PIXELS = TILE_SIZE * TILE_SIZE;
+export const COVER_NATIVE_FILES = {
+  treeCover:'PROBAV_LC100_global_v3.0.1_2019-nrt_Tree-CoverFraction-layer_EPSG-4326.tif',
+  bareCover:'PROBAV_LC100_global_v3.0.1_2019-nrt_Bare-CoverFraction-layer_EPSG-4326.tif',
+  grassCover:'PROBAV_LC100_global_v3.0.1_2019-nrt_Grass-CoverFraction-layer_EPSG-4326.tif',
+  cropCover:'PROBAV_LC100_global_v3.0.1_2019-nrt_Crops-CoverFraction-layer_EPSG-4326.tif',
+} as const;
 export const NATIVE_FILES = {
+  ...COVER_NATIVE_FILES,
   elevation: 'detail-elevation.tif',
   precipitation: 'detail-precipitation.tif',
   temperature: 'detail-temperature.tif',
@@ -17,6 +24,8 @@ export const NATIVE_FILES = {
 } as const;
 export type NativeKey = keyof typeof NATIVE_FILES;
 export type NativeFeature = Exclude<NativeKey,'land'>;
+export function isNativeCover(key:NativeKey):boolean{return Object.hasOwn(COVER_NATIVE_FILES,key);}
+export function nativeMinZoom(key:NativeKey):number{return isNativeCover(key)?9:DETAIL_MIN_ZOOM;}
 export type DetailMode = 'relief'|'compatibility'|'combined'|'coverage';
 
 export interface TileField {
@@ -33,6 +42,7 @@ export interface NativeTileJob {
   readonly fields:readonly TileField[];
   readonly eligibility:Uint8Array; // 0 excluded, 1 eligible, 2 unknown
   readonly maskLand:boolean;
+  readonly hasLandDomain?:boolean;
   readonly smooth?:boolean;
 }
 export function tileIndices(z:number,x:number,y:number):Int32Array {
@@ -61,7 +71,7 @@ export function renderNativePixels(job:NativeTileJob, data:ReadonlyMap<NativeKey
     return {values,evaluate:f.coarseIsScore&&!f.native?(v:number)=>Number.isFinite(v)&&v>=0&&v<=1?v:null:feature(f.id).compile(f.observation),weight:f.weight,color:feature(f.id).rawColor};
   });
   const result=new Uint8ClampedArray(PIXELS*4);
-  const unknown:RasterColor=job.maskLand?[156,156,156,255]:[0,0,0,0];
+  const unknown:RasterColor=(job.hasLandDomain??job.maskLand)?[156,156,156,255]:[0,0,0,0];
   const evidence=fields.map(f=>({score:null as number|null,weight:f.weight}));
   for(let i=0;i<PIXELS;i++){
     if(job.eligibility[i]===0 || (land && land[i]===0)) continue;
