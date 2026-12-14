@@ -38,7 +38,7 @@ function preset(id: string, label: string, min: number, max: number, tolerance: 
   return {id,label,observation:{min,max,tolerance}};
 }
 export const temperatureFeature: RangeFeature = {
-  label: 'Mean annual temperature', category: 'Climate', unit: '°C',
+  kind: 'range', label: 'Mean annual temperature', category: 'Climate', unit: '°C',
   description: 'CHELSA 1981–2010 mean annual near-surface air temperature. Not current weather or seasonal extremes. Presets are exploratory, not formal climate zones.',
   datasetIds: [TEMPERATURE_ID],
   defaultEnabled: false, defaultObservation: {min:5,max:15,tolerance:3},
