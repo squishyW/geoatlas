@@ -6,7 +6,7 @@ import { compatibilityColor } from './CompatibilityPalette.ts';
 import { TILE_SIZE, tilePixelCoordinate, type RasterColor } from './ReliefTiles.ts';
 
 export const DETAIL_MIN_ZOOM = 6;
-export const DETAIL_MAX_ZOOM = 8;
+export const DETAIL_MAX_ZOOM = 12;
 export const PIXELS = TILE_SIZE * TILE_SIZE;
 export const NATIVE_FILES = {
   elevation: 'detail-elevation.tif',
@@ -32,6 +32,7 @@ export interface NativeTileJob {
   readonly fields:readonly TileField[];
   readonly eligibility:Uint8Array; // 0 excluded, 1 eligible, 2 unknown
   readonly maskLand:boolean;
+  readonly smooth?:boolean;
 }
 export function tileIndices(z:number,x:number,y:number):Int32Array {
   const n=2**z;
