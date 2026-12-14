@@ -79,7 +79,7 @@ export default function ObservationPanel({available,drafts,settings,inspected,on
   const applied=available.filter(id=>settings[id].enabled);
   const effectiveCategory=categories.includes(category)?category:'All';
   const matching=FEATURES.filter(id=>available.includes(id)&&(effectiveCategory==='All'||feature(id).category===effectiveCategory)&&
-    (feature(id).label+' '+feature(id).category).toLowerCase().includes(query.trim().toLowerCase()));
+    (feature(id).label+' '+feature(id).category+' '+(feature(id).subcategory??'')).toLowerCase().includes(query.trim().toLowerCase()));
   const dirty=available.some(id=>drafts[id].enabled!==settings[id].enabled||
     drafts[id].enabled&&(['min','max','tolerance'] as const).some(k=>Number(drafts[id][k])!==settings[id].observation[k])||
     drafts[id].enabled&&Number(drafts[id].weight)!==settings[id].weight);
@@ -99,8 +99,16 @@ export default function ObservationPanel({available,drafts,settings,inspected,on
     {active.length>0&&<div className="selected-clues">{active.map(id=><button type="button" key={id} disabled={disabled}
       onClick={()=>onPatch(id,{enabled:false})} aria-label={'Remove '+feature(id).label}>{feature(id).label} ×</button>)}</div>}
     {!matching.length&&<p className="muted">No matching loaded parameters.</p>}
-    {matching.map(id=><RangeCard key={id} id={id} draft={drafts[id]} applied={settings[id]} selected={id===inspected}
+    {matching.filter(id=>!feature(id).subcategory).map(id=><RangeCard key={id} id={id} draft={drafts[id]} applied={settings[id]} selected={id===inspected}
       disabled={disabled} onPatch={patch=>onPatch(id,patch)} onInspect={mode=>onInspect(id,mode)}/>)}
+    {[...new Set(matching.flatMap(id=>feature(id).subcategory?[feature(id).subcategory!]:[]))].map(group=>{
+      const ids=matching.filter(id=>feature(id).subcategory===group);
+      return <details key={group} className="clue-subcategory" open={query.trim()!==''||undefined}>
+        <summary>{group} <small>{ids.filter(id=>drafts[id].enabled).length} selected / {ids.length}</small></summary>
+        {ids.map(id=><RangeCard key={id} id={id} draft={drafts[id]} applied={settings[id]} selected={id===inspected}
+          disabled={disabled} onPatch={patch=>onPatch(id,patch)} onInspect={mode=>onInspect(id,mode)}/>)}
+      </details>;
+    })}
     <p className="muted">Compatibility is a weighted mean, not a probability. Avoid double-weighting closely related clues (e.g. needleleaf and evergreen needleleaf).</p>
   </section>;
 }
