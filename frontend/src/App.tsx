@@ -277,6 +277,7 @@ export default function App() {
     const demo=createDemoLibrary();
     applyLoadedLibrary({store:demo,countries:null,folders:[]});
     setLibraryMessage('Demo loaded: synthetic data only.');
+    setMode('combined');
     setSidebar('observations');
   }
 
@@ -506,7 +507,14 @@ export default function App() {
           </> : <p className="muted">Click the map to inspect a location.</p>}
         </section></div>
       </aside>
-      <div className="map-panel"><WorldMap onSelect={setLocation} onStatus={setStatus} overlay={overlay} opacity={opacity}/><div className="map-status" role="status">{isDemo?'SYNTHETIC DEMO · ':''}{status} · {overlay ? (showImagery ? 'SYNTHETIC coverage — TEST ONLY' : (mode === 'relief' ? metricName : mode === 'combined' ? 'Combined compatibility' : mode === 'coverage' ? 'Evidence coverage' : metricName + ' compatibility') + (useDetail ? ' · native detail on zoom' : overlay.smooth ? ' · smooth / 0.1° data' : ' · 0.1° cells')) : 'No visible scientific layer'}</div></div>
+      <div className="map-panel"><WorldMap onSelect={setLocation} onStatus={setStatus} overlay={overlay} opacity={opacity}/><div className="map-status" role="status">{isDemo?'SYNTHETIC DEMO · ':''}{status} · {overlay ? (showImagery ? 'SYNTHETIC coverage — TEST ONLY' : (mode === 'relief' ? metricName : mode === 'combined' ? 'Combined compatibility' : mode === 'coverage' ? 'Evidence coverage' : metricName + ' compatibility') + (useDetail ? ' · native detail on zoom' : overlay.smooth ? ' · smooth / 0.1° data' : ' · 0.1° cells')) : 'No visible scientific layer'}</div>
+      {overlay&&!showImagery&&<div className="map-key" aria-label="Map legend">
+        <strong>{mode==='relief'?metricName:mode==='coverage'?'Evidence coverage':'Compatibility'}</strong>
+        <div className="map-key-gradient" style={{background:'linear-gradient(90deg, '+(mode==='relief'?activeFeature.legend:COMPATIBILITY_PALETTE).map(s=>'rgb('+s.color.join(',')+')').join(', ')+')'}}/>
+        <div className="map-key-labels"><span>{mode==='relief'?activeFeature.legend[0].value+' '+activeFeature.unit:mode==='coverage'?'0%':'0 · No match'}</span><span>{mode==='relief'?activeFeature.legend[activeFeature.legend.length-1].value+' '+activeFeature.unit:mode==='coverage'?'100%':'1 · Full match'}</span></div>
+        {mode!=='relief'&&mode!=='coverage'&&<small>Compatibility, not probability</small>}
+      </div>}
+      </div>
     </main>
   </div>;
 }
