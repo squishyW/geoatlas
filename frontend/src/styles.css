@@ -120,3 +120,10 @@ button:disabled { opacity:.5; cursor:default; }
 .quick-opacity{display:flex;align-items:center;gap:8px;margin:6px 0;}
 .quick-opacity input[type=range]{flex:1;min-width:0;width:auto;padding:0;accent-color:#79b2bb;}
 .quick-opacity label{white-space:nowrap;}
+
+.soil-swatches{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:9px 0;}
+.soil-swatches button{font-size:10px;padding:4px;display:grid;gap:4px;line-height:1.2;overflow-wrap:anywhere;}
+.soil-swatches button span{height:31px;border-radius:4px;}
+.soil-swatches button[aria-pressed=true]{border:2px solid #a9c5d0;background:#41677a;}
+.soil-custom{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.soil-custom input{width:52px;height:32px;padding:2px;}
