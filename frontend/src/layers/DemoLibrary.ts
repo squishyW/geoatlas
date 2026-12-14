@@ -1,4 +1,5 @@
 import {GLOBAL_GRID} from '../grid/GridDefinition.ts';
+import {EXTRA_IDS,EXTRA_FEATURES,type ExtraId} from '../features/ExtraFeatures.ts';
 import {FEATURES,feature,type FeatureId} from '../features/FeatureRegistry.ts';
 import {LAND_FRACTION_ID,type DatasetStore} from './DatasetStore.ts';
 import type {ScalarRaster} from './ScalarRaster.ts';
@@ -40,9 +41,12 @@ function generatedRaster(id:string,unit:string,values:Float32Array,validCells:nu
 }
 export function createDemoLibrary():DatasetStore{
   const arrays=Object.fromEntries(FEATURES.map(id=>[id,new Float32Array(GLOBAL_GRID.cellCount)])) as Record<FeatureId,Float32Array>;
+  const extras=Object.fromEntries(EXTRA_IDS.map(id=>[id,new Float32Array(GLOBAL_GRID.cellCount).fill(NaN)])) as Record<ExtraId,Float32Array>;
+  const extraCounts=Object.fromEntries(EXTRA_IDS.map(id=>[id,0])) as Record<ExtraId,number>;
   const land=new Float32Array(GLOBAL_GRID.cellCount);
   const {width,height,north,west}=GLOBAL_GRID.definition;
   let landCount=0,climateCount=0;
+  const plants=EXTRA_IDS.filter(id=>id!=='soilColour');
   for(let row=0;row<height;row++){
     const lat=north-(row+0.5)*GLOBAL_GRID.latitudeStep;
     for(let col=0;col<width;col++){
@@ -54,6 +58,20 @@ export function createDemoLibrary():DatasetStore{
       const climateKnown=v.land===1&&!(lon>20&&lon<40&&lat>10&&lat<30);
       if(climateKnown)climateCount++;
       for(const id of FEATURES) arrays[id][i]=v.land&&((id!=='precipitation'&&id!=='temperature')||climateKnown)?v[id]:NaN;
+      if(v.land){
+        // Artificial colours and occurrence patterns deliberately unrelated to geography.
+        const red=Math.round(85+125*(1-v.precipitation/3000));
+        const green=Math.round(55+120*v.treeCover/100);
+        const blue=Math.round(35+90*v.variability/400);
+        extras.soilColour[i]=(red<<16)|(green<<8)|blue;
+        extraCounts.soilColour++;
+        for(let j=0;j<plants.length;j++){
+          const id=plants[j];
+          if(Math.sin((j+2)*lon*Math.PI/180+(j+1)*lat*Math.PI/180)>0.88){
+            extras[id][i]=1;extraCounts[id]++;
+          }
+        }
+      }
     }
   }
   const rasters=new Map<string,ScalarRaster>();
@@ -62,6 +80,7 @@ export function createDemoLibrary():DatasetStore{
     const raster=generatedRaster(f.datasetIds[0],f.unit,arrays[id],id==='precipitation'||id==='temperature'?climateCount:landCount);
     rasters.set(raster.manifest.id,raster);
   }
+  for(const id of EXTRA_IDS){const f=EXTRA_FEATURES[id];rasters.set(f.id,generatedRaster(f.id,f.unit,extras[id],extraCounts[id]));}
   rasters.set(LAND_FRACTION_ID,generatedRaster(LAND_FRACTION_ID,'1',land,GLOBAL_GRID.cellCount));
   return {rasters,kind:'demo'};
 }
