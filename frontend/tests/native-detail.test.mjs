@@ -63,3 +63,16 @@ test('mixed-resolution renderer consumes interpolated coarse compatibility witho
   fields[1].coarse[0]=NaN;
   assert.deepEqual(pixel(renderNativePixels({...job,fields},data),0),[...compatibilityColor(1)]);
 });
+
+test('native combined mode retains colour and occurrence evidence without treating unknown as zero',()=>{
+  const data=new Map([['elevation',filled(1000)],['land',filled(1)]]);
+  const soil=filled(0.5),plants=filled(NaN);
+  plants[1]=1;
+  const mixed={...job,fields:[job.fields[0]],extraScores:[{values:soil,weight:1},{values:plants,weight:1}]};
+  const pixels=renderNativePixels(mixed,data);
+  assert.deepEqual(pixel(pixels,0),[...compatibilityColor(2.5/3)]);
+  assert.deepEqual(pixel(pixels,1),[...compatibilityColor(3.5/4)]);
+  const coverage=renderNativePixels({...mixed,mode:'coverage'},data);
+  assert.deepEqual(pixel(coverage,0),[...compatibilityColor(0.75)]);
+  assert.deepEqual(pixel(coverage,1),[...compatibilityColor(1)]);
+});
