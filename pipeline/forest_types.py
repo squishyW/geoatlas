@@ -88,7 +88,7 @@ def aggregate_forest(src, width=WIDTH, height=HEIGHT, bounds=BOUNDS, tile_size=1
                     np.divide(counts[:,:,i]*100.0,denominator,out=result,where=valid)
                     output[key][row:row+h,col:col+w]=result
                 for key,(a,b) in GROUPS.items():
-                    output[key][row:row+h,col:col+w]=output[a][row:row+h,col:col+w]+output[b][row:row+h,col:col+w]
+                    output[key][row:row+h,col:col+w]=np.minimum(100,output[a][row:row+h,col:col+w]+output[b][row:row+h,col:col+w])
             if progress:
                 print(f'Aggregated rows {min(row+tile_size,height)}/{height}',flush=True)
     return output
