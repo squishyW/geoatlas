@@ -42,5 +42,6 @@ test('detail grid lookup follows the existing analytical grid',()=>{
   const p=tilePixelCoordinate(8,128,128,20,30);
   const c=GLOBAL_GRID.coordinateToCell(p.lat,p.lon);
   assert.equal(indices[30*256+20],GLOBAL_GRID.cellToIndex(c.row,c.column));
-  assert.throws(()=>tileIndices(9,0,0),RangeError);
+  assert.equal(tileIndices(12,2048,2048).length,PIXELS);
+  assert.throws(()=>tileIndices(13,0,0),RangeError);
 });
