@@ -33,25 +33,45 @@ export async function openNativeRaster(key:NativeKey,file:File):Promise<NativeRa
   return {image,west,north,dx,dy,width,height};
 }
 
-export async function readNativeTile(source:NativeRaster,z:number,x:number,y:number,signal:AbortSignal):Promise<Float32Array>{
+// Read the enclosing source window, including a one-sample halo for
+// interpolation. Never invent values where the containing sample is missing.
+export async function readNativeTile(source:NativeRaster,z:number,x:number,y:number,signal:AbortSignal,smooth=false):Promise<Float32Array>{
   signal.throwIfAborted();
   const {image,west,north,dx,dy,width,height}=source;
-  const cols=Array.from({length:TILE_SIZE},(_,i)=>Math.floor((tilePixelCoordinate(z,x,y,i,0).lon-west)/dx));
-  const rows=Array.from({length:TILE_SIZE},(_,i)=>Math.floor((tilePixelCoordinate(z,x,y,0,i).lat-north)/dy));
+  const xs=Array.from({length:TILE_SIZE},(_,i)=>(tilePixelCoordinate(z,x,y,i,0).lon-west)/dx);
+  const ys=Array.from({length:TILE_SIZE},(_,i)=>(tilePixelCoordinate(z,x,y,0,i).lat-north)/dy);
+  const cols=xs.map(Math.floor), rows=ys.map(Math.floor);
   const cc=cols.filter(v=>v>=0&&v<width),rr=rows.filter(v=>v>=0&&v<height);
   const result=new Float32Array(PIXELS).fill(NaN);
   if(!cc.length||!rr.length)return result;
-  const left=Math.min(...cc),right=Math.max(...cc)+1,top=Math.min(...rr),bottom=Math.max(...rr)+1;
+  const halo=smooth?1:0;
+  const left=Math.max(0,Math.min(...cc)-halo),right=Math.min(width,Math.max(...cc)+1+halo);
+  const top=Math.max(0,Math.min(...rr)-halo),bottom=Math.min(height,Math.max(...rr)+1+halo);
   if((right-left)*(bottom-top)>4_000_000)throw new Error('Detail read window too large');
   const raw=await image.readRasters({window:[left,top,right,bottom],samples:[0],interleave:true,signal}) as unknown as ArrayLike<number>;
   if(raw.length!==(right-left)*(bottom-top))throw new Error('Incorrect native window size');
   signal.throwIfAborted();
+  const value=(r:number,c:number)=>{
+    const rr=Math.max(0,Math.min(height-1,r)),cc=Math.max(0,Math.min(width-1,c));
+    if(rr<top||rr>=bottom||cc<left||cc>=right)return NaN;
+    return raw[(rr-top)*(right-left)+cc-left];
+  };
   for(let r=0;r<TILE_SIZE;r++){
-    if(rows[r]<top||rows[r]>=bottom)continue;
+    if(rows[r]<0||rows[r]>=height)continue;
     for(let c=0;c<TILE_SIZE;c++){
-      if(cols[c]<left||cols[c]>=right)continue;
-      const v=raw[(rows[r]-top)*(right-left)+cols[c]-left];
-      result[r*TILE_SIZE+c]=Number.isFinite(v)?v:NaN;
+      if(cols[c]<0||cols[c]>=width)continue;
+      const central=value(rows[r],cols[c]);
+      if(!Number.isFinite(central))continue;
+      if(!smooth){result[r*TILE_SIZE+c]=central;continue;}
+      const xx=xs[c]-0.5,yy=ys[r]-0.5;
+      const c0=Math.floor(xx),r0=Math.floor(yy),u=xx-c0,v=yy-r0;
+      let sum=0,total=0;
+      for(let j=0;j<=1;j++)for(let k=0;k<=1;k++){
+        const w=(k?u:1-u)*(j?v:1-v);
+        const n=value(r0+j,c0+k);
+        if(Number.isFinite(n)&&w>0){sum+=w*n;total+=w;}
+      }
+      result[r*TILE_SIZE+c]=total>0?sum/total:central;
     }
   }
   return result;
