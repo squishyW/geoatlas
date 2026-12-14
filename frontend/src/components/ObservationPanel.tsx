@@ -27,15 +27,15 @@ function RangeCard({id,draft,applied,selected,onPatch,onInspect,disabled}:{
   const changed=draft.enabled!==applied.enabled || (draft.enabled &&
     (Number(draft.min)!==applied.observation.min||Number(draft.max)!==applied.observation.max||
     Number(draft.tolerance)!==applied.observation.tolerance||Number(draft.weight)!==applied.weight));
-  const open=expanded||draft.enabled;
+  const open=expanded;
   const pos=(n:number)=>100*(n-control.min)/(control.max-control.min);
   return <article className={'clue-card'+(draft.enabled?' clue-active':'')}>
     <div className="clue-heading">
       <label className="check-label"><input type="checkbox" checked={draft.enabled} disabled={disabled}
         onChange={e=>{onPatch({enabled:e.target.checked});setExpanded(e.target.checked);}}/><strong>{f.label}</strong></label>
       <button type="button" className="quiet-button" aria-expanded={open} disabled={disabled}
-        onClick={()=>{if(draft.enabled){onPatch({enabled:false});setExpanded(false);}else setExpanded(!expanded);}}>
-        {draft.enabled?'Remove':open?'Close':'Edit'}
+        onClick={()=>setExpanded(!expanded)}>
+        {open?'Collapse':'Edit'}
       </button>
     </div>
     <div className="clue-subtitle">{draft.enabled?(preset?.label??'Custom')+' · '+draft.min+'–'+draft.max+' '+f.unit:'Not selected'}{changed?' · unapplied':''}</div>
