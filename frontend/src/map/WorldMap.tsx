@@ -49,11 +49,18 @@ export default function WorldMap({ onSelect, onStatus, overlay, opacity }: Props
       if (!match) throw new Error('Invalid GeoAtlas tile URL');
       abortController.signal.throwIfAborted();
       const [z,x,y] = match.slice(1).map(Number);
-      const data = overlay.detail && z >= overlay.detail.minZoom && z <= overlay.detail.maxZoom
-        ? await overlay.detail.loadTile(z,x,y,abortController.signal)
-        : overlay.smooth
-          ? await encodeSmoothTile(overlay.smooth,overlay.colorAt,z,x,y)
-          : await encodeRasterTile(overlay.colorAt,z,x,y);
+      const coarse = () => overlay.smooth
+        ? encodeSmoothTile(overlay.smooth,overlay.colorAt,z,x,y)
+        : encodeRasterTile(overlay.colorAt,z,x,y,Math.max(RELIEF_MAX_ZOOM,overlay.detail?.maxZoom??0));
+      let data:ArrayBuffer;
+      if(overlay.detail && z>=overlay.detail.minZoom && z<=overlay.detail.maxZoom){
+        try{data=await overlay.detail.loadTile(z,x,y,abortController.signal);}
+        catch(error){
+          abortController.signal.throwIfAborted();
+          onStatus('Native tile unavailable; coarse fallback: '+(error instanceof Error?error.message:String(error)));
+          data=await coarse();
+        }
+      }else data=await coarse();
       abortController.signal.throwIfAborted();
       return { data };
     });
