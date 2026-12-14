@@ -65,32 +65,11 @@ export interface LoadedLibrary {
   readonly countries:CountryDomain|null;
   readonly folders:readonly string[];
 }
+// Explicit eager import remains available to callers and legacy regression tests.
 export async function loadLibrary(root:FileSystemDirectoryHandle):Promise<LoadedLibrary>{
-  const processed=await directory(root,'processed')??root;
-  const folders:string[]=[];
-  let store=emptyStore();
-  const terrain=await bundle(processed,'terrain',['land-relief.f32','land-fraction.f32','terrain-std.f32','terrain-range.f32']);
-  const land=terrain?null:await bundle(processed,'land',['land-relief.f32','land-fraction.f32']);
-  const elevation=terrain||land?null:await bundle(processed,'elevation',['relief.f32']);
-  const base=terrain??land??elevation;
-  if(base){
-    store=await importDatasets(store,base);
-    folders.push(terrain?'terrain':land?'land':'elevation');
-  }
-  for(const name of ['precipitation','temperature',...COVER_FOLDERS,...Object.values(EXTRA_FEATURES).map(f=>f.folder)]){
-    const files=await bundle(processed,name,[name+'.f32']);
-    if(files){store=await importDatasets(store,files);folders.push(name);}
-  }
-  if(!store.rasters.size)throw new Error('No supported scientific datasets found. Select GeoAtlasData or its processed directory.');
-  const countryFiles=await bundle(processed,'countries',['countries.u16']);
-  let countries:CountryDomain|null=null;
-  if(countryFiles){
-    const domain=await loadExplorationDomain(countryFiles);
-    if(domain.kind!=='countries')throw new Error('Expected country domain in countries folder');
-    countries=domain;folders.push('countries');
-  }
-  // Test imagery and experimental native detail are deliberately not auto-imported.
-  return {store,countries,folders};
+  const catalogue=await discoverLibrary(root);
+  const store=await prepareLocalSelection(catalogue,emptyStore(),[...catalogue.features,...catalogue.extras]);
+  return {store,countries:catalogue.countries,folders:catalogue.folders};
 }
 
 // Metadata inventory is independent of decoded scientific arrays. Keep the
