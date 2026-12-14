@@ -89,15 +89,15 @@ export async function loadLibrary(root:FileSystemDirectoryHandle):Promise<Loaded
   return {store,countries,folders};
 }
 
-export async function loadLibraryNativeFiles(root:FileSystemDirectoryHandle):Promise<File[]>{
+export async function loadLibraryNativeFiles(root:FileSystemDirectoryHandle,optional=false):Promise<File[]>{
   const processed=await directory(root,'processed')??root;
   const detail=await directory(processed,'detail');
-  if(!detail)throw new Error('No prepared detail directory. Smooth maps do not require it.');
+  if(!detail){if(optional)return [];throw new Error('No prepared detail directory. Smooth maps do not require it.');}
   const files:File[]=[];
   for(const name of Object.values(NATIVE_FILES)){
     try{files.push(await (await detail.getFileHandle(name)).getFile());}
     catch(error){if(!(error instanceof DOMException&&error.name==='NotFoundError'))throw error;}
   }
-  if(!files.length)throw new Error('No prepared native detail TIFFs found.');
+  if(!files.length&&!optional)throw new Error('No prepared native detail TIFFs found.');
   return files;
 }
