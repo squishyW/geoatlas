@@ -1,19 +1,20 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import WorldMap, { type Location } from './map/WorldMap';
 import ObservationPanel from './components/ObservationPanel';
-import {EXTRA_IDS,EXTRA_FEATURES,defaultExtras,extraRaster,bindExtra,validateExtras,unpackRGB,type ExtraId,type ExtraSetting} from './features/ExtraFeatures';
-import { createDemoLibrary } from './layers/DemoLibrary';
+import {EXTRA_IDS,EXTRA_FEATURES,defaultExtras,extraRaster,bindExtra,validateExtras,unpackRGB,isOccurrence,type ExtraId,type ExtraSetting} from './features/ExtraFeatures';
+import { demoPoint, prepareDemoSelection, type DemoKey } from './layers/DemoLibrary';
+import { requestDemoRasters } from './layers/DemoWorker';
 import { tilePixelCoordinate, TILE_SIZE, type RasterOverlay } from './layers/ReliefTiles';
 import { COMPATIBILITY_PALETTE, compatibilityColor } from './layers/CompatibilityPalette';
 import { GLOBAL_GRID } from './grid/GridDefinition';
 
 import { FEATURES, feature, type FeatureId } from './features/FeatureRegistry';
-import { emptyStore, importDatasets, datasetFor, availableFeatures, landFractionFor, domainFor } from './layers/DatasetStore';
+import { emptyStore, importDatasets, datasetFor, availableFeatures, landFractionFor, domainFor, type DatasetStore } from './layers/DatasetStore';
 import type { EvaluatedParameter } from './features/Parameter';
 import { METRICS, METRIC_LABELS, defaultSettings, draftsFrom, applyDrafts, type ObservationDraft } from './features/ObservationSettings';
 import { combineParameters } from './engine/CombinedInference';
 import { NativeDetailClient } from './layers/NativeDetailClient';
-import { interpolateScalar } from './layers/SmoothTiles';
+import { interpolateScalar, smoothSampler } from './layers/SmoothTiles';
 import { librarySupported, chooseLibrary, rememberedLibrary, rememberLibrary, loadLibrary, loadLibraryNativeFiles, type LibraryHandle, type LoadedLibrary } from './layers/LocalLibrary';
 import { DETAIL_MIN_ZOOM, DETAIL_MAX_ZOOM, tileIndices, nativeMinZoom, type NativeFeature, type TileField } from './layers/NativeTileModel';
 import { countryStatus, imageryStatus, imageryColor, intersectDomains, loadExplorationDomain, type CountryDomain, type ImageryDomain } from './layers/ExplorationDomain';
@@ -35,6 +36,8 @@ export default function App() {
   const [status, setStatus] = useState('Loading basemap…');
   const [sidebar, setSidebar] = useState<'observations'|'data'|'location'>('observations');
   const [store, setStore] = useState(emptyStore);
+  const demoRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => demoRequest.current?.abort(), []);
   const [smooth, setSmooth] = useState(true);
   const [libraryHandle, setLibraryHandle] = useState<LibraryHandle | null>(null);
   const [libraryLoading, setLibraryLoading] = useState(librarySupported);
@@ -96,14 +99,15 @@ export default function App() {
   const [error, setError] = useState('');
   const cell = location ? GLOBAL_GRID.coordinateToCell(location.lat, location.lon) : null;
 
-  const available = useMemo(() => availableFeatures(store), [store]);
+  const isDemo = store.kind === 'demo';
+  const available = useMemo(() => store.kind === 'demo' ? FEATURES : availableFeatures(store), [store]);
   const landFraction = landFractionFor(store);
   const activeFeature = feature(metric);
   const activeRaster = datasetFor(store, metric);
-  const extraAvailable=useMemo(()=>EXTRA_IDS.filter(id=>extraRaster(store.rasters,id)),[store]);
+  const extraAvailable=useMemo(()=>store.kind === 'demo' ? EXTRA_IDS : EXTRA_IDS.filter(id=>extraRaster(store.rasters,id)),[store]);
   const extraParameters=useMemo(()=>extraAvailable.flatMap(id=>extraApplied[id].enabled?[{id,parameter:bindExtra(id,extraRaster(store.rasters,id)!,extraApplied[id]),weight:extraApplied[id].weight}]:[]),[store,extraAvailable,extraApplied]);
   const hasData = available.length > 0 || extraAvailable.length>0;
-  const isDemo = store.kind === 'demo';
+  const syntheticPoint = isDemo && cell ? demoPoint(cell.row, cell.column) : null;
   const detailFields = useMemo(() => {
     const ids = mode === 'combined' || mode === 'coverage'
       ? available.filter(id => settings[id].enabled) : available.filter(id => id === metric);
@@ -156,8 +160,20 @@ export default function App() {
         eligibility(i, false) === 'unknown' ? imageryColor('unknown') : imageryColor(imageryStatus(imagery, i)),
     };
     if (((mode === 'combined' || mode === 'coverage') ? combined.observationCount === 0 : !activeRaster)) return null;
-    return {
-      smooth: smooth && mode !== 'coverage' ? {
+    const eligibleSample = (p: EvaluatedParameter) => (i: number) => eligibility(i) === 'inside' ? p.scoreAt(i) : null;
+    // Keep the existing continuous-only visualization. When occurrence evidence
+    // participates, combine after sampling so its spatial support stays discrete.
+    let smoothLayer: RasterOverlay['smooth'];
+    if (smooth && mode === 'combined' && extraParameters.some(p => isOccurrence(p.id))) {
+      smoothLayer = {
+        fields: [
+          ...detailFields.map(f => ({ sample: eligibleSample(parameters[f.id]!), weight: f.weight, discrete: false })),
+          ...extraParameters.map(p => ({ sample: eligibleSample(p.parameter), weight: p.weight, discrete: isOccurrence(p.id) })),
+        ],
+        palette: compatibilityColor,
+      };
+    } else if (smooth && mode !== 'coverage') {
+      smoothLayer = {
         sample: i => {
           if (eligibility(i) !== 'inside') return null;
           if (mode === 'combined') return combined.evaluateAt(i).compatibility;
@@ -166,7 +182,10 @@ export default function App() {
           return Number.isFinite(raw) ? raw : null;
         },
         palette: mode === 'relief' ? activeFeature.rawColor : compatibilityColor,
-      } : undefined,
+      };
+    }
+    return {
+      smooth: smoothLayer,
       detail: useDetail && nativeClient ? {
         minZoom: DETAIL_MIN_ZOOM, maxZoom: DETAIL_MAX_ZOOM,
         loadTile: (z,x,y,signal) => {
@@ -205,7 +224,7 @@ export default function App() {
               if(!cache.has(i))cache.set(i,eligibility(i)==='inside'?p.parameter.scoreAt(i):null);
               return cache.get(i)!;
             };
-            if(smooth&&mode==='combined'&&p.id==='soilColour'){
+            if(smooth&&mode==='combined'&&!isOccurrence(p.id)){
               const lats=Array.from({length:TILE_SIZE},(_,r)=>tilePixelCoordinate(z,x,y,0,r).lat);
               const lons=Array.from({length:TILE_SIZE},(_,c)=>tilePixelCoordinate(z,x,y,c,0).lon);
               for(let r=0;r<TILE_SIZE;r++)for(let c=0;c<TILE_SIZE;c++)
@@ -239,10 +258,39 @@ export default function App() {
     };
   }, [activeRaster, visible, mode, parameter, landFraction, activeFeature, combined, store, settings, countries, selectedCountries, imagery, restrictImagery, showImagery, eligibility, useDetail, nativeClient, detailFields, smooth, parameters,extraParameters]);
   const displayedValue = location && overlay?.smooth
-    ? interpolateScalar(GLOBAL_GRID, overlay.smooth.sample, location.lat, location.lon) : null;
+    ? smoothSampler(GLOBAL_GRID, overlay.smooth)(location.lat, location.lon) : null;
+
+  async function withDemoLayers(keys: readonly DemoKey[], apply: (next: DatasetStore) => void) {
+    demoRequest.current?.abort();
+    const request = new AbortController();
+    demoRequest.current = request;
+    setLoading(true);
+    setFilterError('');
+    setLibraryError('');
+    try {
+      const next = await prepareDemoSelection(store, keys, missing => requestDemoRasters(missing, request.signal));
+      request.signal.throwIfAborted();
+      apply(next);
+    } catch (e) {
+      if (!request.signal.aborted) {
+        const message = e instanceof Error ? e.message : 'Demo generation failed';
+        setFilterError(message);
+        setLibraryError(message);
+      }
+    } finally {
+      if (!request.signal.aborted) {
+        demoRequest.current = null;
+        setLoading(false);
+      }
+    }
+  }
 
   function inspectFeature(next:Metric, view:'relief'|'compatibility') {
-    setMetric(next); setMode(view); setShowImagery(false); setVisible(true);
+    const show = () => { setMetric(next); setMode(view); setShowImagery(false); setVisible(true); };
+    if (!isDemo) { show(); return; }
+    const active = FEATURES.filter(id => settings[id].enabled);
+    const extras = EXTRA_IDS.filter(id => extraApplied[id].enabled);
+    void withDemoLayers([next, ...active, ...extras], library => { setStore(library); show(); });
   }
 
   function updateDraft(m: Metric, patch: Partial<ObservationDraft>) {
@@ -262,10 +310,18 @@ export default function App() {
   function applyObservation() {
     try {
       const next = applyDrafts(drafts, settings, available, metric);
-      const extras=validateExtras(extraDrafts,store.rasters);
-      setSettings(next);setExtraApplied(extras);
-      setMode('combined');
-      setVisible(true); setShowImagery(false); setFilterError('');
+      const apply = (library: DatasetStore) => {
+        const extras = validateExtras(extraDrafts, library.rasters);
+        setStore(library);
+        setSettings(next); setExtraApplied(extras);
+        setMode('combined');
+        setVisible(true); setShowImagery(false); setFilterError('');
+      };
+      if (isDemo) {
+        const active = FEATURES.filter(id => next[id].enabled);
+        const extras = EXTRA_IDS.filter(id => extraDrafts[id].enabled);
+        void withDemoLayers([metric, ...active, ...extras], apply);
+      } else apply(store);
     } catch (e) {
       setFilterError(e instanceof Error ? e.message : 'Invalid observation range');
     }
@@ -333,11 +389,10 @@ export default function App() {
   }
 
   function loadDemo(){
-    const demo=createDemoLibrary();
-    applyLoadedLibrary({store:demo,countries:null,folders:[]});
-    setLibraryMessage('Demo loaded: synthetic data only.');
-    setMode('relief');
-    setSidebar('observations');
+    void withDemoLayers([initialMetric], demo => {
+      applyLoadedLibrary({store:demo,countries:null,folders:[]});
+      setLibraryMessage('Demo loaded. Additional synthetic layers are generated on demand.');
+    });
   }
 
   function clearObservations(){
@@ -345,6 +400,7 @@ export default function App() {
     const initial=blankSettings();
     setSettings(initial);setDrafts(draftsFrom(initial));
     setMode('combined');setShowImagery(false);setFilterError('');
+    if (isDemo) void withDemoLayers([metric], setStore);
   }
 
   async function importFiles(files: File[]) {
@@ -403,6 +459,7 @@ export default function App() {
             onClick={()=>setSidebar(tab)}>{tab==='observations'?'Observations':tab==='data'?'Data & map':'Location'}</button>)}
         </div>
         {isDemo&&<div className="demo-warning" role="status">DEMO · synthetic values, not real geography</div>}
+        {loading && demoRequest.current && <p role="status">Preparing synthetic layers…</p>}
         <div hidden={sidebar!=='observations'}>
           {!hasData?<section className="start-panel"><h2>Start exploring</h2>
             <p className="muted">Open your scientific dataset library, or load a synthetic demo to explore the interface without downloading data.</p>
@@ -479,9 +536,9 @@ export default function App() {
         {!isDemo&&<section>
           <details className="advanced-settings"><summary>Advanced native zoom detail</summary>
           <p className="muted">Prepared detail TIFFs and original Copernicus cover TIFFs are discovered automatically when the saved library opens. Smooth and discrete rendering both support native resolution; no Python runtime server.</p>
-          {libraryHandle && <button type="button" disabled={detailConnecting || libraryLoading} onClick={()=>void importNative([],true)}>Load native detail from saved library</button>}
+          {libraryHandle && <button type="button" disabled={detailConnecting || libraryLoading || loading} onClick={()=>void importNative([],true)}>Load native detail from saved library</button>}
           <label htmlFor="detail-files">Select detail .tif files together (including detail-land.tif)</label>
-          <input id="detail-files" type="file" accept=".tif,.tiff" multiple disabled={detailConnecting || libraryLoading} onChange={e=>{
+          <input id="detail-files" type="file" accept=".tif,.tiff" multiple disabled={detailConnecting || libraryLoading || loading} onChange={e=>{
             const files=Array.from(e.currentTarget.files??[]);
             e.currentTarget.value='';
             if(files.length)void importNative(files);
@@ -503,7 +560,7 @@ export default function App() {
           <h2>Exploration domain</h2>
           <details className="advanced-settings"><summary>Individual domain / test coverage import</summary>
           <label htmlFor="domain-files">Import country or synthetic coverage manifest + binary raster</label>
-          <input id="domain-files" type="file" accept=".json,.u16,.u8" multiple disabled={domainLoading || libraryLoading} onChange={e => {
+          <input id="domain-files" type="file" accept=".json,.u16,.u8" multiple disabled={domainLoading || libraryLoading || loading} onChange={e => {
             const files = Array.from(e.currentTarget.files ?? []);
             e.currentTarget.value = '';
             if (files.length) void importDomain(files);
@@ -554,11 +611,11 @@ export default function App() {
             {domain === 'outside' && <p>Outside land domain</p>}
             {eligible && (selectedCountries.size > 0 || restrictImagery) && <p>Eligibility: <strong>{eligible}</strong></p>}
             {index !== null && domain !== 'outside' && available.map(id => {
-              const raw = datasetFor(store, id)!.values[index];
+              const raw = syntheticPoint ? syntheticPoint(id) : datasetFor(store, id)!.values[index];
               return <p key={id}>{feature(id).label}: <strong>{Number.isFinite(raw) ? feature(id).formatValue(raw) : 'No data'}</strong></p>;
             })}
             {index!==null&&domain!=='outside'&&extraAvailable.map(id=>{
-              const v=extraRaster(store.rasters,id)!.values[index!];
+              const v=syntheticPoint ? syntheticPoint(id) : extraRaster(store.rasters,id)!.values[index!];
               const rgb=id==='soilColour'?unpackRGB(v):null;
               return <p key={id}>{EXTRA_FEATURES[id].label}: <strong>{id==='soilColour'?(rgb?'RGB '+rgb.join(', '):'Unknown'):v===1?'Recorded presence':'Unknown (no record)'}</strong></p>;
             })}

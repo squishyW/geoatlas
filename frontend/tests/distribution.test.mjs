@@ -1,0 +1,33 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {bundledStyle} from '../src/map/Basemap.ts';
+
+function json(relative) {
+  return JSON.parse(readFileSync(new URL(relative, import.meta.url), 'utf8'));
+}
+
+test('all declared direct dependencies have lockfile entries for clean installs', () => {
+  const manifest = json('../package.json');
+  const {packages} = json('../package-lock.json');
+  for (const kind of ['dependencies', 'devDependencies']) {
+    assert.deepEqual(packages[''][kind], manifest[kind]);
+    for (const name of Object.keys(manifest[kind])) assert.ok(packages['node_modules/' + name], name);
+  }
+  assert.equal(packages['node_modules/geotiff'].version, manifest.dependencies.geotiff);
+});
+
+test('fallback style uses the bundled world polygons without remote resources', () => {
+  const asset = '../src/map/ne_110m_land.geojson';
+  const style = bundledStyle(asset);
+  assert.equal(style.sources.land.data, asset);
+  assert.equal(style.layers.find(layer => layer.type === 'fill').source, 'land');
+  assert.doesNotMatch(JSON.stringify(style), /https?:\/\//);
+  const land = json(asset);
+  const digest = createHash('sha256').update(readFileSync(new URL(asset, import.meta.url))).digest('hex');
+  assert.equal(digest, '9e0729ee253ca7d7a5c4ae9395fb1902264c5377c52e224d13dd85010e2835d9');
+  assert.equal(land.type, 'FeatureCollection');
+  assert.ok(land.features.length > 50);
+  assert.ok(land.features.every(f => ['Polygon', 'MultiPolygon'].includes(f.geometry.type)));
+});

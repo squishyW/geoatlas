@@ -14,6 +14,7 @@ import numpy as np
 
 from elevation import WIDTH,HEIGHT,sha256
 from land import write_raster
+from grid import global_cell
 
 TAXA={
     'palms':('family','Arecaceae'),
@@ -65,8 +66,7 @@ def aggregate_records(stream,keys,max_uncertainty=1000,width=WIDTH,height=HEIGHT
         if not (math.isfinite(lat) and math.isfinite(lon) and math.isfinite(uncertainty)
                 and -90<=lat<=90 and -180<=lon<=180 and 0<uncertainty<=max_uncertainty) or (lat==0 and lon==0):
             continue
-        row=min(height-1,math.floor((90-lat)*height/180))
-        col=math.floor((((lon+180)%360)/360)*width)
+        row, col = global_cell(lat, lon, width, height)
         for k in keys:
             field,name=TAXA[k]
             if record[field]==name:

@@ -14,6 +14,10 @@ export const EXTRA_FEATURES = {
 } as const;
 export type ExtraId=keyof typeof EXTRA_FEATURES;
 export const EXTRA_IDS=Object.keys(EXTRA_FEATURES) as ExtraId[];
+// Colour compatibility is a scalar score. Occurrence evidence is cell-local.
+export function isOccurrence(id: ExtraId): boolean {
+  return EXTRA_FEATURES[id].unit === 'presence';
+}
 export const SOIL_SWATCHES=[
   {label:'Red',hex:'#ab5034'},{label:'Orange',hex:'#c48649'},
   {label:'Yellow',hex:'#d4b674'},{label:'Brown',hex:'#846249'},

@@ -1,11 +1,14 @@
-# Candidate data sources
+# Data sources
 
 | Source | Intended use | Status |
 | --- | --- | --- |
-| [Natural Earth](https://www.naturalearthdata.com/) | Land and water boundaries | Candidate |
-| [ETOPO 2022](https://www.ncei.noaa.gov/products/etopo-global-relief-model) | Elevation and derived terrain | Candidate |
+| [Natural Earth](https://www.naturalearthdata.com/) | Land, country boundaries and offline cartography | Integrated |
+| [ETOPO 2022](https://www.ncei.noaa.gov/products/etopo-global-relief-model) | Elevation and derived terrain | Pipeline implemented |
+| [CHELSA](https://www.chelsa-climate.org/datasets/chelsa_bioclim) | Temperature and precipitation | Pipeline implemented |
+| [Copernicus LC100](https://zenodo.org/records/3939050) | Cover fractions and mapped forest types | Pipeline implemented |
+| [Australian Soil and Landscape Grid](https://doi.org/10.25919/h5g4-qm95) | Regional dry topsoil colour | Adapter awaiting real-file verification |
 | [Köppen–Geiger](https://www.gloh2o.org/koppen/) | Climate | Candidate |
-| [GBIF](https://www.gbif.org/) | Species observations | Candidate |
+| [GBIF](https://www.gbif.org/) | Recorded plant occurrences | Simple CSV importer implemented |
 | [Plonk It](https://www.plonkit.net/) | Optional community knowledge | Licensing review required |
 | [Cartometa](https://www.cartometa.com/) | Optional spatial metas | Licensing review required |
 
@@ -25,6 +28,8 @@ ETOPO and Natural Earth have been integrated into the pipeline; CHELSA annual pr
 - Angular overlap-weighted mean on the common grid, not a local weather forecast or seasonal extreme. Original native GeoTIFF is retained. Exact source metadata and checksum are recorded during processing. Real-file validation remains pending.
 
 ## Natural Earth country domains
+
+The bundled cartographic fallback is the unmodified `ne_110m_land.geojson` from repository release v5.1.2 (138,160 bytes, SHA-256 `9e0729ee253ca7d7a5c4ae9395fb1902264c5377c52e224d13dd85010e2835d9`). It supplies a generalized world outline solely for display. The analytical land fraction uses a separate 1:10m source. [Pinned outline](https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_110m_land.geojson) · [Natural Earth public-domain terms](https://www.naturalearthdata.com/about/terms-of-use/)
 
 - [Admin-0 countries](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-0-countries/), 1:10m, pinned repository release v5.1.2, public domain; exact source URL and SHA-256 recorded. Uses ADM0_A3 and ADMIN labels, not necessarily ISO sovereign-state codes. Generalized de facto boundaries and centre assignment mean small territories and boundary cells may be missed.
 - Synthetic coverage fixture is generated locally and has no real-world significance. Google Street View is the desired imagery provider; actual imagery coverage and metadata remain pending a documented authorized source. No Google API ingestion is implemented.

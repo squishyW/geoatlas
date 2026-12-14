@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
+import { bundledStyle, demoStyle } from './Basemap';
 import { encodeSmoothTile, SMOOTH_MAX_ZOOM } from '../layers/SmoothTiles';
 import { encodeRasterTile, RELIEF_MAX_ZOOM, TILE_SIZE, type RasterOverlay } from '../layers/ReliefTiles';
 
@@ -17,6 +18,7 @@ export default function WorldMap({ onSelect, onStatus, overlay, opacity }: Props
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const [readyMap, setReadyMap] = useState<maplibregl.Map | null>(null);
+  const [bundled, setBundled] = useState(false);
 
   useEffect(() => {
     if (!container.current) return;
@@ -24,7 +26,7 @@ export default function WorldMap({ onSelect, onStatus, overlay, opacity }: Props
     try {
       map = new maplibregl.Map({
         container: container.current,
-        style: 'https://demotiles.maplibre.org/style.json',
+        style: bundled ? bundledStyle(new URL('./ne_110m_land.geojson', import.meta.url).href) : demoStyle,
         center: [0, 20], zoom: 1.4, minZoom: 0,
         renderWorldCopies: false,
       });
@@ -34,11 +36,26 @@ export default function WorldMap({ onSelect, onStatus, overlay, opacity }: Props
     }
     mapRef.current = map;
     map.addControl(new maplibregl.NavigationControl(), 'top-right');
-    map.on('load', () => { setReadyMap(map); onStatus('Basemap ready'); });
-    map.on('error', event => onStatus('Map error: ' + event.error.message));
+    let loaded = false;
+    const fallback = () => {
+      if (mapRef.current === map && !loaded && !bundled) setBundled(true);
+    };
+    const timer = bundled ? undefined : window.setTimeout(fallback, 4000);
+    map.on('load', () => {
+      if (mapRef.current !== map) return;
+      loaded = true;
+      window.clearTimeout(timer);
+      setReadyMap(map);
+      onStatus(bundled ? 'Bundled world outline' : 'Basemap ready');
+    });
+    map.on('error', event => {
+      if (mapRef.current !== map) return;
+      if (!bundled && !loaded) fallback();
+      else onStatus('Map error: ' + event.error.message);
+    });
     map.on('click', event => onSelect({ lat: event.lngLat.lat, lon: event.lngLat.wrap().lng }));
-    return () => { mapRef.current = null; map.remove(); };
-  }, [onSelect, onStatus]);
+    return () => { window.clearTimeout(timer); mapRef.current = null; map.remove(); };
+  }, [bundled, onSelect, onStatus]);
 
   useEffect(() => {
     const map = readyMap;
