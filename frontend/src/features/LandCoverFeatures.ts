@@ -4,11 +4,22 @@ import { bindParameter, type ParameterDefinition } from './Parameter.ts';
 import { elevationParameter, type ElevationObservation } from './ElevationParameter.ts';
 import type { RasterColor } from '../layers/ReliefTiles.ts';
 
+export const FOREST_LAYERS = {
+  needleleafForest: {folder:'needleleaf-forest',label:'Needleleaf forest',description:'Evergreen or deciduous needleleaf forest classes; excludes mixed forest.',color:[31,91,99]},
+  broadleafForest: {folder:'broadleaf-forest',label:'Broadleaf forest',description:'Evergreen or deciduous broadleaf forest classes; excludes mixed forest.',color:[62,145,67]},
+  evergreenNeedleleaf: {folder:'evergreen-needleleaf',label:'Evergreen needleleaf forest',description:'Mapped open or closed evergreen needleleaf forest, e.g. many pines and spruces.',color:[34,99,81]},
+  deciduousNeedleleaf: {folder:'deciduous-needleleaf',label:'Deciduous needleleaf forest',description:'Mapped open or closed deciduous needleleaf forest, e.g. larches.',color:[157,127,45]},
+  evergreenBroadleaf: {folder:'evergreen-broadleaf',label:'Evergreen broadleaf forest',description:'Mapped open or closed evergreen broadleaf forest.',color:[14,111,51]},
+  deciduousBroadleaf: {folder:'deciduous-broadleaf',label:'Deciduous broadleaf forest',description:'Mapped open or closed deciduous broadleaf forest.',color:[105,149,48]},
+  mixedForest: {folder:'mixed-forest',label:'Mixed forest',description:'Mapped open or closed mixed forest, not assigned to a single leaf type.',color:[98,112,59]},
+} as const;
+
 export const COVER_LAYERS = {
   treeCover: {folder:'tree-cover',label:'Tree cover',description:'Estimated tree / forest cover fraction, not tree species or roadside tree density.',color:[27,105,66]},
   bareCover: {folder:'bare-cover',label:'Bare / sparse ground cover',description:'Estimated bare or sparsely vegetated ground fraction, not soil colour or desert climate.',color:[181,113,51]},
   grassCover: {folder:'grass-cover',label:'Grass cover',description:'Estimated herbaceous vegetation cover fraction, not necessarily natural grassland.',color:[99,150,55]},
   cropCover: {folder:'crop-cover',label:'Cropland cover',description:'Estimated crop cover fraction, not crop species, field boundaries or planting season.',color:[170,139,49]},
+  ...FOREST_LAYERS,
 } as const;
 export type CoverFeatureId = keyof typeof COVER_LAYERS;
 export const COVER_FOLDERS = Object.values(COVER_LAYERS).map(layer=>layer.folder);
@@ -25,7 +36,9 @@ export function coverFeature(id:CoverFeatureId):RangeFeature {
       return value=>valid(value)?evaluate(value):null;
     },
   };
+  const forest=Object.hasOwn(FOREST_LAYERS,id);
   const presets=[
+    ...(forest?[{id:'present',label:'Present (5% or more)',observation:{min:5,max:100,tolerance:5}}]:[]),
     {id:'almost-none',label:'Almost none',observation:{min:0,max:5,tolerance:5}},
     {id:'sparse',label:'Sparse',observation:{min:5,max:20,tolerance:10}},
     {id:'moderate',label:'Moderate',observation:{min:20,max:50,tolerance:10}},
@@ -41,9 +54,9 @@ export function coverFeature(id:CoverFeatureId):RangeFeature {
       Math.round(start[2]+t*(layer.color[2]-start[2])),255];
   };
   return {
-    kind:'range',label:layer.label,category:'Vegetation',unit:'%',datasetIds:[datasetId],
-    description:layer.description+' Copernicus LC100, 2019; regional average. Presets are exploratory.',
-    defaultEnabled:false,defaultObservation:{...presets[2].observation},presets,
+    kind:'range',label:layer.label,category:forest?'Forest types':'Vegetation',unit:'%',datasetIds:[datasetId],
+    description:layer.description+(forest?' Share of classified terrestrial pixels, not canopy cover or species presence. Do not double-weight overlapping forest clues.':'')+' Copernicus LC100, 2019; regional average. Presets are exploratory.',
+    defaultEnabled:false,defaultObservation:{...presets[forest?0:2].observation},presets,
     compile:o=>parameter.compile(o),validate:o=>{parameter.compile(o);},
     bind(raster,observation){
       if(raster.manifest.id!==datasetId||raster.manifest.unit!=='%'||
