@@ -10,6 +10,7 @@ import { temperatureFeature } from './TemperatureFeature.ts';
 import { coverFeature } from './LandCoverFeatures.ts';
 
 export interface RangeFeature {
+  readonly kind: 'range';
   readonly label: string;
   readonly category: string;
   readonly description: string;
@@ -32,7 +33,7 @@ export const CATEGORIES = ['Terrain', 'Climate', 'Hydrology', 'Soil & geology', 
 function terrainFeature(metric: 'variability' | 'localRelief', label: string): RangeFeature {
   const definition = TERRAIN_METRICS[metric];
   return {
-    label, category: 'Terrain', description: 'Small values indicate flatter terrain within a cell; thresholds are exploratory.',
+    kind: 'range', label, category: 'Terrain', description: 'Small values indicate flatter terrain within a cell; thresholds are exploratory.',
     unit: 'm', datasetIds: [definition.rasterId], defaultObservation: definition.defaultObservation,
     defaultEnabled: false, presets: OBSERVATION_PRESETS[metric],
     compile: observation => terrainParameter(metric).compile(observation),
@@ -46,7 +47,7 @@ function terrainFeature(metric: 'variability' | 'localRelief', label: string): R
 
 export const FEATURE_REGISTRY = {
   elevation: {
-    label: 'Elevation', category: 'Terrain', description: 'Mean elevation within the analytical cell. Raw relief includes bathymetry.',
+    kind: 'range', label: 'Elevation', category: 'Terrain', description: 'Mean elevation within the analytical cell. Raw relief includes bathymetry.',
     unit: 'm', datasetIds: ['etopo-2022-v1-60s-land-mean', 'etopo-2022-v1-60s-surface-mean'],
     defaultObservation: { min: 500, max: 1500, tolerance: 200 }, defaultEnabled: true,
     presets: OBSERVATION_PRESETS.elevation,
