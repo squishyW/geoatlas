@@ -101,3 +101,11 @@ The land-cover pipeline now averages bounded, overlapping windows (default 32 ×
 ## Laptop development without data (STEP 17)
 
 Start the frontend and click Load demo datasets. No Python or scientific download is necessary. Nine synthetic fields and an artificial mask are generated in memory (~259 MB). The demo is visibly labelled and cannot be mixed with real libraries or native/domain files. Open a real saved library or import a real dataset to exit demo mode. The normal workflow is Observations (cards/presets/range sliders and Apply), Data & map (library and advanced display controls), Location (clicked cell and evidence). The basemap still uses its external provider.
+
+## Forest types (STEP 17.4a)
+
+```powershell
+.\.venv\Scripts\python.exe forest_types.py --data-dir "E:/GeoAtlasData"
+```
+
+Downloads one original LC100 2019 discrete classification TIFF (~1.7 GB, publisher MD5 verified), or reuses the saved original. Unlike the cover fraction pipeline, this counts source pixel centres by class, never averages category codes. Bounded windows with default 16 target cells per side; use --tile-size 8 if memory is constrained. Produces five subtype shares and two broad leaf-type shares (seven 25.92 MB raster/manifest pairs), automatically discovered from the saved dataset directory. Open and closed forest classes are grouped by leaf type and phenology. Known nonforest land contributes to the denominator; water, missing and unclassified forest type do not. Mixed remains separate, so the two broad groups do not include mixed forest. These are mapped forest-class area shares, not tree canopy or species frequency. No additional dependencies. The laptop demo already generates synthetic values for all seven layers; no download necessary for UI testing.
