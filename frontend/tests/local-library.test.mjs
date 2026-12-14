@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {GLOBAL_GRID} from '../src/grid/GridDefinition.ts';
 import {loadLibrary, loadLibraryNativeFiles} from '../src/layers/LocalLibrary.ts';
+import {extraRaster} from '../src/features/ExtraFeatures.ts';
 import {COVER_NATIVE_FILES} from '../src/layers/NativeTileModel.ts';
 import {availableFeatures, datasetFor} from '../src/layers/DatasetStore.ts';
 
@@ -84,4 +85,15 @@ test('remembered root discovers original cover TIFFs, while missing detail is op
   assert.deepEqual((await loadLibraryNativeFiles(root,true)).map(f=>f.name),[COVER_NATIVE_FILES.treeCover]);
   assert.deepEqual(await loadLibraryNativeFiles(root,true,false),[]);
   assert.deepEqual(await loadLibraryNativeFiles(folder('processed'),true),[]);
+});
+
+test('soil and plant raster pairs are automatically discovered as typed observations',async()=>{
+  const result=await loadLibrary(folder('processed',{
+    'soil-colour':scalar('soil-colour','soil-colour-srgb-v1','RGB24',new Float32Array(count).fill(0xab5034)),
+    palms:scalar('palms','gbif-presence-palms-v1','presence',new Float32Array(count).fill(1)),
+  }));
+  assert.deepEqual(result.folders,['soil-colour','palms']);
+  assert.equal(extraRaster(result.store.rasters,'soilColour').values[0],0xab5034);
+  assert.equal(extraRaster(result.store.rasters,'palms').values[0],1);
+  assert.deepEqual(availableFeatures(result.store),[]);
 });
