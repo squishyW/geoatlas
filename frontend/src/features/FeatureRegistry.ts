@@ -13,6 +13,7 @@ export interface RangeFeature {
   readonly kind: 'range';
   readonly label: string;
   readonly category: string;
+  readonly subcategory?: string;
   readonly description: string;
   readonly unit: string;
   // Preferred dataset first. Land-only elevation takes priority over raw relief.
@@ -28,7 +29,7 @@ export interface RangeFeature {
   readonly formatValue: (value: number) => string;
 }
 
-export const CATEGORIES = ['Terrain', 'Climate', 'Hydrology', 'Soil & geology', 'Vegetation', 'Forest types', 'Architecture', 'History & culture', 'Street View metas'] as const;
+export const CATEGORIES = ['Terrain', 'Climate', 'Hydrology', 'Soil & geology', 'Vegetation', 'Architecture', 'History & culture', 'Street View metas'] as const;
 
 function terrainFeature(metric: 'variability' | 'localRelief', label: string): RangeFeature {
   const definition = TERRAIN_METRICS[metric];
