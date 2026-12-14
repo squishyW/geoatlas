@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {GLOBAL_GRID} from '../src/grid/GridDefinition.ts';
 import {loadLibrary, loadLibraryNativeFiles} from '../src/layers/LocalLibrary.ts';
+import {COVER_NATIVE_FILES} from '../src/layers/NativeTileModel.ts';
 import {availableFeatures, datasetFor} from '../src/layers/DatasetStore.ts';
 
 function folder(name, children={}){
@@ -73,4 +74,14 @@ test('native detail files are optionally discovered from the same directory',asy
   const files=await loadLibraryNativeFiles(folder('processed',{detail}));
   assert.deepEqual(files.map(f=>f.name),['detail-elevation.tif','detail-land.tif']);
   await assert.rejects(loadLibraryNativeFiles(folder('processed')),/No prepared detail directory/);
+});
+
+test('remembered root discovers original cover TIFFs, while missing detail is optional',async()=>{
+  const raw=folder('raw',{'land-cover':folder('land-cover',{
+    [COVER_NATIVE_FILES.treeCover]:new File(['test'],COVER_NATIVE_FILES.treeCover)
+  })});
+  const root=folder('GeoAtlasData',{processed:folder('processed'),raw});
+  assert.deepEqual((await loadLibraryNativeFiles(root,true)).map(f=>f.name),[COVER_NATIVE_FILES.treeCover]);
+  assert.deepEqual(await loadLibraryNativeFiles(root,true,false),[]);
+  assert.deepEqual(await loadLibraryNativeFiles(folder('processed'),true),[]);
 });
