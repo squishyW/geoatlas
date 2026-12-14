@@ -54,7 +54,7 @@ export function coverFeature(id:CoverFeatureId):RangeFeature {
       Math.round(start[2]+t*(layer.color[2]-start[2])),255];
   };
   return {
-    kind:'range',label:layer.label,category:forest?'Forest types':'Vegetation',unit:'%',datasetIds:[datasetId],
+    kind:'range',label:layer.label,category:'Vegetation',subcategory:forest?'Forest types':undefined,unit:'%',datasetIds:[datasetId],
     description:layer.description+(forest?' Share of classified terrestrial pixels, not canopy cover or species presence. Do not double-weight overlapping forest clues.':'')+' Copernicus LC100, 2019; regional average. Presets are exploratory.',
     defaultEnabled:false,defaultObservation:{...presets[forest?0:2].observation},presets,
     compile:o=>parameter.compile(o),validate:o=>{parameter.compile(o);},
