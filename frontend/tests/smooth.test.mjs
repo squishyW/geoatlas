@@ -1,11 +1,23 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {GeographicGrid, GLOBAL_GRID} from '../src/grid/GridDefinition.ts';
-import {interpolateScalar, renderSmoothTile, SMOOTH_MAX_ZOOM} from '../src/layers/SmoothTiles.ts';
+import {interpolateScalar, renderSmoothTile, smoothSampler, SMOOTH_MAX_ZOOM} from '../src/layers/SmoothTiles.ts';
 import {tilePixelCoordinate, TILE_SIZE} from '../src/layers/ReliefTiles.ts';
 
 const grid = new GeographicGrid({id:'test',crs:'EPSG:4326',west:0,east:2,south:0,north:2,width:2,height:2});
 const near = (a,b) => assert.ok(Math.abs(a-b)<1e-10, a+' != '+b);
+
+test('a recorded occurrence influences only its own cell on a smooth combined map', () => {
+  const plant = {weight: 1, discrete: true, sample: i => i === 0 ? 1 : null};
+  const climate = {weight: 1, discrete: false, sample: () => 0};
+  const sample = fields => smoothSampler(grid, {fields, palette: () => [0,0,0,0]});
+  assert.equal(sample([climate, plant])(1.5, 0.99), 0.5);
+  assert.equal(sample([climate, plant])(1.5, 1.01), 0);
+  assert.equal(sample([plant])(1.5, 1.01), null);
+  const gradient = {...climate, sample: i => i % 2, weight: 3};
+  near(sample([gradient, plant])(1.5, 0.75), (0.25 * 3 + 1) / 4);
+  near(sample([gradient, plant])(1.5, 1.25), 0.75);
+});
 
 test('bilinear interpolation uses cell centres and preserves exact samples',()=>{
   const values=[0,0.5,0.5,1];

@@ -1,12 +1,28 @@
 import csv
 import io
+import json
 import unittest
+from pathlib import Path
 
 import numpy as np
 from plant_occurrences import FIELDS,aggregate_records,allowed_license
 
 
 class PlantTests(unittest.TestCase):
+    def test_records_and_inspector_agree_on_decimal_boundaries(self):
+        examples = json.loads((Path(__file__).parent / 'fixtures/grid-boundaries.json').read_text())
+        stream = io.StringIO()
+        writer = csv.DictWriter(stream, fieldnames=sorted(FIELDS), delimiter='\t')
+        writer.writeheader()
+        for lat, lon, _, _ in examples:
+            writer.writerow(dict(kingdom='Plantae', family='Arecaceae', occurrenceStatus='PRESENT',
+                                 license='CC0_1_0', datasetKey='fixture', decimalLatitude=lat,
+                                 decimalLongitude=lon, coordinateUncertaintyInMeters=10))
+        stream.seek(0)
+        rasters, _, _ = aggregate_records(stream, ['palms'])
+        cells = set(zip(*np.where(rasters['palms'] == 1)))
+        self.assertEqual(cells, {(row, col) for _, _, row, col in examples})
+
     def test_presence_only_with_license_and_coordinate_filters(self):
         fields=sorted(FIELDS)
         stream=io.StringIO()

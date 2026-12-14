@@ -1,6 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import { GeographicGrid, createGlobalGrid, GLOBAL_GRID as grid } from '../src/grid/GridDefinition.ts';
+
+test('inspector and occurrence importer agree on cell ownership', () => {
+  const examples = JSON.parse(readFileSync(new URL('../../pipeline/tests/fixtures/grid-boundaries.json', import.meta.url)));
+  for (const [lat, lon, row, column] of examples) {
+    assert.deepEqual(grid.coordinateToCell(lat, lon), {row, column});
+  }
+});
 
 const close = (actual, expected, tolerance = 1e-9) => assert.ok(Math.abs(actual - expected) <= tolerance, `${actual} != ${expected}`);
 

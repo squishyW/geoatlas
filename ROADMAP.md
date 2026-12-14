@@ -1,5 +1,9 @@
 # Roadmap
 
+The observation engine, local libraries and native detail rendering are implemented. The current reliability milestone covers grid agreement, cell-local occurrence evidence, worker-generated demo layers and a bundled fallback map. Before a public scientific release, verify representative values against publisher files and trial a small manifest-driven download within a measured bandwidth budget. See the [delivery proposal](data/catalogue/README.md) and [coastline design](docs/ARCHITECTURE.md#proposed-independent-coastline-clipping).
+
+## Original milestone sequence
+
 - 0.0.1 — Interactive map, application shell, documentation.
 - 0.0.2 — Reproducible elevation data pipeline and first raster overlay.
 - 0.0.3 — Feature registry, typed observations and evaluators.
@@ -12,7 +16,9 @@
 
 Milestones are provisional. No fabricated geographical data in production layers.
 
-## Near-term implementation order
+## Historical implementation notes
+
+The steps below record the state at each milestone. The [README](README.md) describes the current application.
 
 - STEP 12: annual precipitation (CHELSA BIO12).
 - STEP 13: mean annual temperature (CHELSA BIO1; implementation complete, real-data verification pending).

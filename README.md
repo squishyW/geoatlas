@@ -1,6 +1,6 @@
 # GeoAtlas
 
-Open-source geographic inference and exploration engine. Discover where landscapes occur and understand why, by combining geographical observations rather than memorizing locations.
+GeoAtlas is a browser-based world atlas for landscape study and post-round GeoGuessr practice. Explore a single property or combine observations such as low relief, high tree cover and cool annual temperatures. Click a location to see the underlying values, the contribution of each clue and how much evidence is available.
 
 ## Development
 
@@ -8,16 +8,29 @@ Requires Node.js 22.12+ (or a compatible newer LTS) and npm.
 
 ```sh
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. Run `npm run build` for a type check and production build.
+Open the URL printed by Vite. Run `npm test` for the frontend tests and `npm run build` for the type check and static production bundle. Serve `frontend/dist` over HTTPS or localhost. Map rendering requires WebGL. If the external MapLibre style fails or takes over four seconds to initialize, the app uses a bundled Natural Earth world outline.
 
-## Status
+## Explore a map
 
-Early prototype: interactive map and feature catalogue shell. No scientific layers or compatibility scores are implemented yet. Internet access is required for the demonstration basemap.
+1. Choose **Load demo datasets** to try artificial landscapes. A browser worker prepares elevation and a land mask. Applying or inspecting another clue generates the additional rasters on demand.
+2. For real geography, prepare a library using the [Python pipeline](pipeline/README.md). Choose its folder in **Data & map**, or import a manifest and its associated files individually. Scientific files stay on your machine. A public scientific catalogue is proposed.
+3. Use **Raw layer** to explore a numerical property, or select observations, set ranges or weights and choose **Apply**. **Evidence** shows the fraction of active weight supported at each cell. Compatibility is a weighted mean over the known observations. A high score can have very little supporting evidence.
+4. Click the map and open **Location** for the 0.1° analytical cell. With suitable local GeoTIFFs, zooming can display finer source values while the inspector continues to report the overview cell.
 
-See [roadmap](ROADMAP.md), [architecture](docs/ARCHITECTURE.md), [data sources](docs/DATA_SOURCES.md) and [ideas](docs/IDEAS.md).
+## Implemented observations
 
-Application code is intended to be MIT licensed; third-party data retains its own terms. For geography education and post-round practice, not live competitive assistance.
+| Observations | Data adapters and scope |
+| --- | --- |
+| Elevation, elevation variability and local relief | NOAA ETOPO 2022 and an optional Natural Earth land domain |
+| Mean annual temperature and annual precipitation | CHELSA 1981–2010 climate normals |
+| Tree, bare, grass and crop cover, plus seven forest-class shares | Copernicus LC100, 2019 |
+| Dry topsoil colour | Regional Australian CSIRO pilot with a user-supplied, confirmed source raster |
+| Six plant groups | DOI-cited GBIF exports. Recorded presence contributes within its cell. Unrecorded cells remain unknown. |
+
+Country filtering and a synthetic imagery-coverage fixture are available. Real Street View coverage, vehicle metas and licensed community clues are future work. Source adapters and fixture tests have different verification scope from a geographically benchmarked public dataset release.
+
+See the [architecture and coastline design](docs/ARCHITECTURE.md), [public delivery proposal](data/catalogue/README.md), [data sources and attribution](docs/DATA_SOURCES.md) and [roadmap](ROADMAP.md). Application code uses the [MIT licence](LICENSE). Each dataset retains its own licence.

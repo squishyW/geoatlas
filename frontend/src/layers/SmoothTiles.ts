@@ -1,12 +1,16 @@
 import { GLOBAL_GRID, type GeographicGrid } from '../grid/GridDefinition.ts';
 import { TILE_SIZE, tilePixelCoordinate, encodePixels, type RasterColor } from './ReliefTiles.ts';
+import { defaultInferenceStrategy } from '../engine/Inference.ts';
 
 export const SMOOTH_MAX_ZOOM = 12;
 export type NumericSample = (index:number)=>number|null;
-export interface SmoothRaster {
+interface SmoothField {
   readonly sample: NumericSample;
-  readonly palette: (value:number)=>RasterColor;
+  readonly weight: number;
+  readonly discrete: boolean;
 }
+export type SmoothRaster = ({ sample: NumericSample } | { fields: readonly SmoothField[] })
+  & { palette: (value:number)=>RasterColor };
 
 // Samples live at cell centres, not at cell corners. Wrap longitude only
 // for a global grid; clamp latitude at the poles. Missing neighbours are
@@ -36,23 +40,44 @@ export function interpolateScalar(grid:GeographicGrid, sample:NumericSample, lat
   return total>0?sum/total:central;
 }
 
+function cached(sample: NumericSample): NumericSample {
+  const cells = new Map<number, number | null>();
+  return index => {
+    if (!cells.has(index)) cells.set(index, sample(index));
+    return cells.get(index)!;
+  };
+}
+
+// Keep caches scoped to one tile or inspection. A presence record belongs
+// exclusively to its containing cell, even when other clues are smoothed.
+export function smoothSampler(grid: GeographicGrid, raster: SmoothRaster) {
+  if ('sample' in raster) {
+    const sample = cached(raster.sample);
+    return (lat: number, lon: number) => interpolateScalar(grid, sample, lat, lon);
+  }
+  const fields = raster.fields.map(f => ({ ...f, sample: cached(f.sample) }));
+  const evidence = fields.map(f => ({ score: null as number | null, weight: f.weight }));
+  return (lat: number, lon: number) => {
+    const cell = grid.coordinateToCell(lat, lon);
+    if (!cell) return null;
+    const index = grid.cellToIndex(cell.row, cell.column);
+    for (const [j, field] of fields.entries()) {
+      evidence[j].score = field.discrete ? field.sample(index) : interpolateScalar(grid, field.sample, lat, lon);
+    }
+    return defaultInferenceStrategy(evidence).compatibility;
+  };
+}
+
 export function renderSmoothTile(raster:SmoothRaster, fallback:(index:number)=>RasterColor,z:number,x:number,y:number):Uint8ClampedArray<ArrayBuffer>{
   const n=2**z;
   if(![z,x,y].every(Number.isInteger)||z<0||z>SMOOTH_MAX_ZOOM||x<0||y<0||x>=n||y>=n)throw new RangeError('Invalid smooth tile coordinates');
   const pixels=new Uint8ClampedArray(TILE_SIZE*TILE_SIZE*4);
-  // A local cache avoids recomputing inference for the same coarse cell.
-  const cache=new Map<number,number|null>();
-  const sample:NumericSample=index=>{
-    if(cache.has(index))return cache.get(index)!;
-    const value=raster.sample(index);
-    cache.set(index,value);
-    return value;
-  };
+  const sample = smoothSampler(GLOBAL_GRID, raster);
   const lons=Array.from({length:TILE_SIZE},(_,col)=>tilePixelCoordinate(z,x,y,col,0).lon);
   const lats=Array.from({length:TILE_SIZE},(_,row)=>tilePixelCoordinate(z,x,y,0,row).lat);
   for(let row=0;row<TILE_SIZE;row++)for(let col=0;col<TILE_SIZE;col++){
     const lat=lats[row],lon=lons[col];
-    const value=interpolateScalar(GLOBAL_GRID,sample,lat,lon);
+    const value=sample(lat,lon);
     const cell=GLOBAL_GRID.coordinateToCell(lat,lon)!;
     const index=GLOBAL_GRID.cellToIndex(cell.row,cell.column);
     pixels.set(value===null?fallback(index):raster.palette(value),(row*TILE_SIZE+col)*4);

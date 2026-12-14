@@ -1,6 +1,6 @@
 import {GLOBAL_GRID} from '../grid/GridDefinition.ts';
 import {EXTRA_IDS,EXTRA_FEATURES,type ExtraId} from '../features/ExtraFeatures.ts';
-import {FEATURES,feature,type FeatureId} from '../features/FeatureRegistry.ts';
+import {feature,type FeatureId} from '../features/FeatureRegistry.ts';
 import {LAND_FRACTION_ID,type DatasetStore} from './DatasetStore.ts';
 import type {ScalarRaster} from './ScalarRaster.ts';
 
@@ -39,48 +39,76 @@ function generatedRaster(id:string,unit:string,values:Float32Array,validCells:nu
     bytes:values.byteLength,sha256:'not-applicable-in-memory-demo',validCells,
     sourceName:DEMO_SOURCE,limitations:'Deterministic synthetic test values; never use for real geographical inference.'}};
 }
-export function createDemoLibrary():DatasetStore{
-  const arrays=Object.fromEntries(FEATURES.map(id=>[id,new Float32Array(GLOBAL_GRID.cellCount)])) as Record<FeatureId,Float32Array>;
-  const extras=Object.fromEntries(EXTRA_IDS.map(id=>[id,new Float32Array(GLOBAL_GRID.cellCount).fill(NaN)])) as Record<ExtraId,Float32Array>;
-  const extraCounts=Object.fromEntries(EXTRA_IDS.map(id=>[id,0])) as Record<ExtraId,number>;
-  const land=new Float32Array(GLOBAL_GRID.cellCount);
-  const {width,height,north,west}=GLOBAL_GRID.definition;
-  let landCount=0,climateCount=0;
-  const plants=EXTRA_IDS.filter(id=>id!=='soilColour');
-  for(let row=0;row<height;row++){
-    const lat=north-(row+0.5)*GLOBAL_GRID.latitudeStep;
-    for(let col=0;col<width;col++){
-      const lon=west+(col+0.5)*GLOBAL_GRID.longitudeStep;
-      const i=row*width+col,v=demoSample(lat,lon);
-      land[i]=v.land;
-      landCount+=v.land;
-      // A deliberately missing rectangle tests evidence coverage and unknown handling.
-      const climateKnown=v.land===1&&!(lon>20&&lon<40&&lat>10&&lat<30);
-      if(climateKnown)climateCount++;
-      for(const id of FEATURES) arrays[id][i]=v.land&&((id!=='precipitation'&&id!=='temperature')||climateKnown)?v[id]:NaN;
-      if(v.land){
-        // Artificial colours and occurrence patterns deliberately unrelated to geography.
-        const red=Math.round(85+125*(1-v.precipitation/3000));
-        const green=Math.round(55+120*v.treeCover/100);
-        const blue=Math.round(35+90*v.variability/400);
-        extras.soilColour[i]=(red<<16)|(green<<8)|blue;
-        extraCounts.soilColour++;
-        for(let j=0;j<plants.length;j++){
-          const id=plants[j];
-          if(Math.sin((j+2)*lon*Math.PI/180+(j+1)*lat*Math.PI/180)>0.88){
-            extras[id][i]=1;extraCounts[id]++;
-          }
-        }
+export type DemoKey = FeatureId | ExtraId | 'land';
+const plants = EXTRA_IDS.filter(id => id !== 'soilColour');
+type DemoSample = ReturnType<typeof demoSample>;
+
+function isExtraKey(key: FeatureId | ExtraId): key is ExtraId {
+  return Object.hasOwn(EXTRA_FEATURES, key);
+}
+
+function field(key: DemoKey): { id: string; unit: string; read: (s: DemoSample, lat: number, lon: number) => number } {
+  if (key === 'land') return { id: LAND_FRACTION_ID, unit: '1', read: s => s.land };
+  if (isExtraKey(key)) {
+    const { id, unit } = EXTRA_FEATURES[key];
+    if (key === 'soilColour') return { id, unit, read: s => {
+      const r = Math.round(85 + 125 * (1 - s.precipitation / 3000));
+      const g = Math.round(55 + 120 * s.treeCover / 100);
+      const b = Math.round(35 + 90 * s.variability / 400);
+      return s.land ? (r << 16) | (g << 8) | b : NaN;
+    } };
+    const j = plants.indexOf(key);
+    return { id, unit, read: (s, lat, lon) =>
+      s.land && Math.sin((j+2)*lon*Math.PI/180 + (j+1)*lat*Math.PI/180) > 0.88 ? 1 : NaN };
+  }
+  const f = feature(key);
+  const climate = key === 'precipitation' || key === 'temperature';
+  return { id: f.datasetIds[0], unit: f.unit, read: (s, lat, lon) =>
+    s.land && !(climate && lon > 20 && lon < 40 && lat > 10 && lat < 30) ? s[key] : NaN };
+}
+
+// The inspector can read every synthetic clue at a single cell without
+// materializing any additional global rasters.
+export function demoPoint(row: number, column: number) {
+  const lat = GLOBAL_GRID.definition.north - (row + 0.5) * GLOBAL_GRID.latitudeStep;
+  const lon = GLOBAL_GRID.definition.west + (column + 0.5) * GLOBAL_GRID.longitudeStep;
+  const sample = demoSample(lat, lon);
+  return (key: DemoKey) => Math.fround(field(key).read(sample, lat, lon));
+}
+
+export function generateDemoRasters(keys: readonly DemoKey[]): ScalarRaster[] {
+  const fields = keys.map(key => ({ ...field(key), values: new Float32Array(GLOBAL_GRID.cellCount), count: 0 }));
+  const { width, height, north, west } = GLOBAL_GRID.definition;
+  for (let row = 0; row < height; row++) {
+    const lat = north - (row + 0.5) * GLOBAL_GRID.latitudeStep;
+    for (let col = 0; col < width; col++) {
+      const lon = west + (col + 0.5) * GLOBAL_GRID.longitudeStep;
+      const sample = demoSample(lat, lon);
+      const index = row * width + col;
+      for (const f of fields) {
+        const value = f.read(sample, lat, lon);
+        f.values[index] = value;
+        if (Number.isFinite(value)) f.count++;
       }
     }
   }
-  const rasters=new Map<string,ScalarRaster>();
-  for(const id of FEATURES){
-    const f=feature(id);
-    const raster=generatedRaster(f.datasetIds[0],f.unit,arrays[id],id==='precipitation'||id==='temperature'?climateCount:landCount);
-    rasters.set(raster.manifest.id,raster);
+  return fields.map(f => generatedRaster(f.id, f.unit, f.values, f.count));
+}
+
+export async function prepareDemoSelection(
+  previous: DatasetStore | null, requested: readonly DemoKey[],
+  generate: (keys: DemoKey[]) => Promise<ScalarRaster[]>,
+): Promise<DatasetStore> {
+  const rasters = new Map<string, ScalarRaster>();
+  const missing: DemoKey[] = [];
+  for (const key of new Set<DemoKey>(['land', ...requested])) {
+    const id = field(key).id;
+    const existing = previous?.kind === 'demo' && previous.rasters.get(id);
+    if (existing) rasters.set(id, existing);
+    else missing.push(key);
   }
-  for(const id of EXTRA_IDS){const f=EXTRA_FEATURES[id];rasters.set(f.id,generatedRaster(f.id,f.unit,extras[id],extraCounts[id]));}
-  rasters.set(LAND_FRACTION_ID,generatedRaster(LAND_FRACTION_ID,'1',land,GLOBAL_GRID.cellCount));
-  return {rasters,kind:'demo'};
+  if (missing.length) {
+    for (const raster of await generate(missing)) rasters.set(raster.manifest.id, raster);
+  }
+  return { kind: 'demo', rasters };
 }
