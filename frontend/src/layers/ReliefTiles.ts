@@ -51,9 +51,9 @@ export function reliefColor(value: number): readonly [number, number, number, nu
   return [...stops[stops.length - 1].color, 255];
 }
 
-export function renderRasterTile(colorAt: RasterOverlay['colorAt'], z: number, x: number, y: number): Uint8ClampedArray<ArrayBuffer> {
+export function renderRasterTile(colorAt: RasterOverlay['colorAt'], z: number, x: number, y: number, maxZoom = RELIEF_MAX_ZOOM): Uint8ClampedArray<ArrayBuffer> {
   const n = 2 ** z;
-  if (![z, x, y].every(Number.isInteger) || z < 0 || z > RELIEF_MAX_ZOOM || x < 0 || y < 0 || x >= n || y >= n) {
+  if (![z, x, y].every(Number.isInteger) || z < 0 || z > maxZoom || x < 0 || y < 0 || x >= n || y >= n) {
     throw new RangeError('Invalid relief tile coordinates');
   }
   const pixels = new Uint8ClampedArray(TILE_SIZE * TILE_SIZE * 4);
@@ -87,8 +87,8 @@ export async function encodePixels(pixels: Uint8ClampedArray<ArrayBuffer>): Prom
   return blob.arrayBuffer();
 }
 
-export function encodeRasterTile(colorAt: RasterOverlay['colorAt'], z: number, x: number, y: number): Promise<ArrayBuffer> {
-  return encodePixels(renderRasterTile(colorAt, z, x, y));
+export function encodeRasterTile(colorAt: RasterOverlay['colorAt'], z: number, x: number, y: number, maxZoom = RELIEF_MAX_ZOOM): Promise<ArrayBuffer> {
+  return encodePixels(renderRasterTile(colorAt, z, x, y, maxZoom));
 }
 
 export function encodeReliefTile(values: Float32Array, z: number, x: number, y: number): Promise<ArrayBuffer> {
