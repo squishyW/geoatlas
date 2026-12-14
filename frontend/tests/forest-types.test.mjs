@@ -10,7 +10,8 @@ test('forest type observations are independent and default to presence',()=>{
   const drafts=draftsFrom(defaultSettings());
   for(const [id,layer] of Object.entries(FOREST_LAYERS)){
     const f=feature(id);
-    assert.equal(f.category,'Forest types');
+    assert.equal(f.category,'Vegetation');
+    assert.equal(f.subcategory,'Forest types');
     assert.equal(f.defaultEnabled,false);
     assert.ok(COVER_FOLDERS.includes(layer.folder));
     assert.equal(findPreset(id,f.defaultObservation).id,'present');
