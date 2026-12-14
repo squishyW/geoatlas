@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import WorldMap, { type Location } from './map/WorldMap';
 import ObservationPanel from './components/ObservationPanel';
+import {EXTRA_IDS,EXTRA_FEATURES,defaultExtras,extraRaster,bindExtra,validateExtras,unpackRGB,type ExtraId,type ExtraSetting} from './features/ExtraFeatures';
 import { createDemoLibrary } from './layers/DemoLibrary';
 import { tilePixelCoordinate, TILE_SIZE, type RasterOverlay } from './layers/ReliefTiles';
 import { COMPATIBILITY_PALETTE, compatibilityColor } from './layers/CompatibilityPalette';
@@ -85,6 +86,8 @@ export default function App() {
   const [metric, setMetric] = useState<Metric>(initialMetric);
   const [opacity, setOpacity] = useState(0.8);
   const [mode, setMode] = useState<'relief' | 'compatibility' | 'combined' | 'coverage'>('relief');
+  const [extraDrafts,setExtraDrafts]=useState(defaultExtras);
+  const [extraApplied,setExtraApplied]=useState(defaultExtras);
   const [settings, setSettings] = useState(blankSettings);
   const [drafts, setDrafts] = useState(() => draftsFrom(blankSettings()));
   const [filterError, setFilterError] = useState('');
@@ -97,7 +100,9 @@ export default function App() {
   const landFraction = landFractionFor(store);
   const activeFeature = feature(metric);
   const activeRaster = datasetFor(store, metric);
-  const hasData = available.length > 0;
+  const extraAvailable=useMemo(()=>EXTRA_IDS.filter(id=>extraRaster(store.rasters,id)),[store]);
+  const extraParameters=useMemo(()=>extraAvailable.flatMap(id=>extraApplied[id].enabled?[{id,parameter:bindExtra(id,extraRaster(store.rasters,id)!,extraApplied[id]),weight:extraApplied[id].weight}]:[]),[store,extraAvailable,extraApplied]);
+  const hasData = available.length > 0 || extraAvailable.length>0;
   const isDemo = store.kind === 'demo';
   const detailFields = useMemo(() => {
     const ids = mode === 'combined' || mode === 'coverage'
@@ -121,10 +126,10 @@ export default function App() {
     return [id, raster ? feature(id).bind(raster, settings[id].observation) : null];
   })) as Record<FeatureId, EvaluatedParameter | null>, [store, settings]);
   const parameter = parameters[metric];
-  const combined = useMemo(() => combineParameters(GLOBAL_GRID, METRICS.flatMap(m => {
+  const combined = useMemo(() => combineParameters(GLOBAL_GRID, [...METRICS.flatMap(m => {
     const p = parameters[m];
     return p && settings[m].enabled ? [{ parameter: p, weight: settings[m].weight }] : [];
-  })), [parameters, settings]);
+  }),...extraParameters.map(({parameter,weight})=>({parameter,weight}))]), [parameters, settings,extraParameters]);
   const index = cell ? GLOBAL_GRID.cellToIndex(cell.row, cell.column) : null;
   const fraction = index !== null && landFraction ? landFraction.values[index] : null;
   const domain = index === null ? null : domainFor(store, index);
@@ -193,12 +198,17 @@ export default function App() {
             }
             return {id:f.id,weight:f.weight,observation:f.observation,native,coarse,coarseIsScore:scoreMode};
           });
-          return nativeClient.render({z,x,y,mode,fields,eligibility:mask,maskLand:Boolean(landFraction&&nativeClient.keys.has('land')),hasLandDomain:Boolean(landFraction),smooth:smooth&&mode!=='coverage'},signal);
+          const extraScores=(mode==='combined'||mode==='coverage')?extraParameters.map(p=>{
+            const values=new Float32Array(indices.length);
+            for(let i=0;i<indices.length;i++)values[i]=eligibility(indices[i])==='inside'?(p.parameter.scoreAt(indices[i])??NaN):NaN;
+            return {values,weight:p.weight};
+          }):[];
+          return nativeClient.render({z,x,y,mode,fields,extraScores,eligibility:mask,maskLand:Boolean(landFraction&&nativeClient.keys.has('land')),hasLandDomain:Boolean(landFraction),smooth:smooth&&mode!=='coverage'},signal);
         },
       } : undefined,
       attribution: Array.from(new Set((mode === 'combined' || mode === 'coverage'
         ? METRICS.filter(m => settings[m].enabled).map(m => datasetFor(store, m))
-        : [activeRaster]).filter(r => r !== undefined).map(r => r.manifest.sourceName).concat(domainSources))).map(escapeAttribution).join(' · '),
+        : [activeRaster]).filter(r => r !== undefined).map(r => r.manifest.sourceName).concat(domainSources,mode==='combined'||mode==='coverage'?extraParameters.map(p=>extraRaster(store.rasters,p.id)!.manifest.sourceName):[]))).map(escapeAttribution).join(' · '),
       colorAt: index => {
         const status = eligibility(index);
         if (status === 'outside') return [0, 0, 0, 0];
@@ -217,7 +227,7 @@ export default function App() {
         return activeFeature.rawColor(raw);
       },
     };
-  }, [activeRaster, visible, mode, parameter, landFraction, activeFeature, combined, store, settings, countries, selectedCountries, imagery, restrictImagery, showImagery, eligibility, useDetail, nativeClient, detailFields, smooth, parameters]);
+  }, [activeRaster, visible, mode, parameter, landFraction, activeFeature, combined, store, settings, countries, selectedCountries, imagery, restrictImagery, showImagery, eligibility, useDetail, nativeClient, detailFields, smooth, parameters,extraParameters]);
   const displayedValue = location && overlay?.smooth
     ? interpolateScalar(GLOBAL_GRID, overlay.smooth.sample, location.lat, location.lon) : null;
 
@@ -230,7 +240,10 @@ export default function App() {
     setFilterError('');
   }
 
+  function updateExtra(id:ExtraId,patch:Partial<ExtraSetting>){setExtraDrafts(old=>({...old,[id]:{...old[id],...patch}}));setFilterError('');}
+
   function resetObservations(nextMetric = available[0] ?? initialMetric) {
+    setExtraDrafts(defaultExtras());setExtraApplied(defaultExtras());
     const initial = blankSettings();
     setSettings(initial); setDrafts(draftsFrom(initial)); setMetric(nextMetric);
     setMode('relief'); setShowImagery(false); setFilterError('');
@@ -239,7 +252,8 @@ export default function App() {
   function applyObservation() {
     try {
       const next = applyDrafts(drafts, settings, available, metric);
-      setSettings(next);
+      const extras=validateExtras(extraDrafts,store.rasters);
+      setSettings(next);setExtraApplied(extras);
       setMode('combined');
       setVisible(true); setShowImagery(false); setFilterError('');
     } catch (e) {
@@ -317,6 +331,7 @@ export default function App() {
   }
 
   function clearObservations(){
+    setExtraDrafts(defaultExtras());setExtraApplied(defaultExtras());
     const initial=blankSettings();
     setSettings(initial);setDrafts(draftsFrom(initial));
     setMode('combined');setShowImagery(false);setFilterError('');
@@ -370,7 +385,7 @@ export default function App() {
   }
 
   return <div className="app">
-    <header><div><h1>GeoAtlas</h1><p>Geographic inference & exploration</p></div><span className="version">0.0.14 · vegetation groups & adaptive zoom</span></header>
+    <header><div><h1>GeoAtlas</h1><p>Geographic inference & exploration</p></div><span className="version">0.0.15 · soil colour & plant records</span></header>
     <main>
       <aside>
         <div className="sidebar-tabs" role="group" aria-label="Workspace">
@@ -392,7 +407,7 @@ export default function App() {
             <div className="quick-opacity"><label htmlFor="quick-opacity">Overlay {Math.round(opacity*100)}%</label><input id="quick-opacity" type="range" min="0" max="1" step="0.05" value={opacity} onChange={e=>setOpacity(Number(e.target.value))}/></div>
             <p className="muted">{useDetail?'Native zoom available: '+detailFields.filter(f=>f.native).map(f=>feature(f.id).label+' (z'+nativeMinZoom(f.native!)+')').join(', ')+'. Other clues remain coarse.':isDemo?'Demo uses artificial 0.1° cells.':'0.1° overview; no active finer source.'}</p>
             {!isDemo&&detailError&&<p className="muted">{detailError}</p>}
-            <ObservationPanel available={available} drafts={drafts} settings={settings} inspected={metric}
+            <ObservationPanel available={available} extraAvailable={extraAvailable} extraDrafts={extraDrafts} extraApplied={extraApplied} onExtraPatch={updateExtra} drafts={drafts} settings={settings} inspected={metric}
               onPatch={updateDraft} onInspect={inspectFeature} onApply={applyObservation} onClear={clearObservations} error={filterError}
               disabled={libraryLoading||loading||domainLoading||detailConnecting}/>
           </>}
@@ -532,11 +547,17 @@ export default function App() {
               const raw = datasetFor(store, id)!.values[index];
               return <p key={id}>{feature(id).label}: <strong>{Number.isFinite(raw) ? feature(id).formatValue(raw) : 'No data'}</strong></p>;
             })}
+            {index!==null&&domain!=='outside'&&extraAvailable.map(id=>{
+              const v=extraRaster(store.rasters,id)!.values[index!];
+              const rgb=id==='soilColour'?unpackRGB(v):null;
+              return <p key={id}>{EXTRA_FEATURES[id].label}: <strong>{id==='soilColour'?(rgb?'RGB '+rgb.join(', '):'Unknown'):v===1?'Recorded presence':'Unknown (no record)'}</strong></p>;
+            })}
             {hasData && !showImagery && mode === 'compatibility' && eligible === 'inside' && <p>Compatibility: <strong>{score === null ? 'Unknown' : score.toFixed(3)}</strong></p>}
             {displayedValue !== null && (mode === 'combined' || mode === 'compatibility') && <p>Coarse interpolated compatibility: <strong>{displayedValue.toFixed(3)}</strong></p>}
             {result && !showImagery && (mode === 'combined' || mode === 'coverage') && <>
               <p>Combined compatibility: <strong>{result.compatibility === null ? 'Unknown' : result.compatibility.toFixed(3)}</strong></p>
               <p>Evidence coverage: <strong>{result.coverage === null ? 'Unknown' : (result.coverage * 100).toFixed(1) + '%'}</strong></p>
+              {extraParameters.map(p=>{const s=p.parameter.scoreAt(index!);return <p className="muted" key={p.id}>{EXTRA_FEATURES[p.id].label}: {s===null?'Unknown':s.toFixed(3)} · weight {p.weight}</p>;})}
               {METRICS.filter(m => settings[m].enabled && parameters[m]).map(m => {
                 const s = parameters[m]!.scoreAt(index!);
                 return <p className="muted" key={m}>{METRIC_LABELS[m]}: {s === null ? 'Unknown' : s.toFixed(3)} · weight {settings[m].weight}</p>;
