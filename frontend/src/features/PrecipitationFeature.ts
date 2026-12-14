@@ -38,7 +38,7 @@ function preset(id: string, label: string, min: number, max: number, tolerance: 
   return {id,label,observation:{min,max,tolerance}};
 }
 export const precipitationFeature: RangeFeature = {
-  label: 'Annual precipitation', category: 'Climate', unit: 'mm/year',
+  kind: 'range', label: 'Annual precipitation', category: 'Climate', unit: 'mm/year',
   description: 'CHELSA 1981–2010 mean annual precipitation, including snow water equivalent. Rainfall classes are exploratory, not formal aridity classes.',
   datasetIds: [PRECIPITATION_ID],
   defaultEnabled: false, defaultObservation: {min:500,max:1000,tolerance:100},
