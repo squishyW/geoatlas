@@ -101,6 +101,6 @@ export default function ObservationPanel({available,drafts,settings,inspected,on
     {!matching.length&&<p className="muted">No matching loaded parameters.</p>}
     {matching.map(id=><RangeCard key={id} id={id} draft={drafts[id]} applied={settings[id]} selected={id===inspected}
       disabled={disabled} onPatch={patch=>onPatch(id,patch)} onInspect={mode=>onInspect(id,mode)}/>)}
-    <p className="muted">Compatibility is a weighted mean, not a probability. Avoid double-weighting closely related clues.</p>
+    <p className="muted">Compatibility is a weighted mean, not a probability. Avoid double-weighting closely related clues (e.g. needleleaf and evergreen needleleaf).</p>
   </section>;
 }
