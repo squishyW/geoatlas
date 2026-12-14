@@ -107,3 +107,9 @@ button:disabled { opacity:.5; cursor:default; }
 .clue-inspect{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:10px;}
 .clue-inspect button{font-size:11px;padding:6px;}
 .clue-body small{display:block;margin-top:6px;}
+
+.map-key{position:absolute;bottom:30px;left:12px;background:#18252eea;border:1px solid #35444d;border-radius:8px;padding:10px 12px;width:min(270px,75%);font-size:12px;pointer-events:none;}
+.map-key strong{display:block;margin-bottom:7px;}
+.map-key-gradient{height:9px;border-radius:4px;}
+.map-key-labels{display:flex;justify-content:space-between;margin-top:5px;font-size:11px;gap:8px;}
+.map-key small{display:block;font-size:10px;margin-top:5px;}
