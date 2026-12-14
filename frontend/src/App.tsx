@@ -277,7 +277,7 @@ export default function App() {
     const demo=createDemoLibrary();
     applyLoadedLibrary({store:demo,countries:null,folders:[]});
     setLibraryMessage('Demo loaded: synthetic data only.');
-    setMode('combined');
+    setMode('relief');
     setSidebar('observations');
   }
 
