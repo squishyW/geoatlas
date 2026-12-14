@@ -1,8 +1,8 @@
 import {EXTRA_FEATURES,SOIL_SWATCHES,type ExtraId,type ExtraSettings,type ExtraSetting} from '../features/ExtraFeatures';
 
-export default function ExtraObservationCards({ids,drafts,applied,onPatch,disabled}:{
+export default function ExtraObservationCards({ids,drafts,applied,onPatch,disabled,searching=false}:{
   ids:readonly ExtraId[];drafts:ExtraSettings;applied:ExtraSettings;
-  onPatch:(id:ExtraId,patch:Partial<ExtraSetting>)=>void;disabled:boolean;
+  onPatch:(id:ExtraId,patch:Partial<ExtraSetting>)=>void;disabled:boolean;searching?:boolean;
 }){
   const soil=ids.includes('soilColour'),plants=ids.filter(id=>id!=='soilColour');
   const toggle=(id:ExtraId,enabled:boolean)=>onPatch(id,{enabled});
@@ -20,20 +20,20 @@ export default function ExtraObservationCards({ids,drafts,applied,onPatch,disabl
         <input type="range" min="5" max="60" step="1" value={drafts.soilColour.sigma} disabled={disabled}
           onChange={e=>onPatch('soilColour',{sigma:Number(e.target.value)})}/></label>
       <details className="clue-advanced"><summary>Importance & model</summary>
-        <label>Weight<input type="number" min="0.1" step="0.1" value={drafts.soilColour.weight} disabled={disabled}
+        <label>Weight<input type="number" min="0.1" step="0.1" value={Number.isFinite(drafts.soilColour.weight)?drafts.soilColour.weight:''} disabled={disabled}
           onChange={e=>onPatch('soilColour',{weight:e.target.valueAsNumber})}/></label>
         <p className="muted">CIELAB colour distance with a Gaussian falloff. Lighting, wetness and road cuts can differ from mapped dry topsoil.</p>
       </details>
       <small>{applied.soilColour.enabled?'Applied · '+applied.soilColour.hex:'Not applied'}</small>
     </article>}
-    {plants.length>0&&<details className="clue-subcategory">
+    {plants.length>0&&<details className="clue-subcategory" open={searching?true:undefined}>
       <summary>Individual trees & plants <small>{plants.filter(id=>drafts[id].enabled).length} selected / {plants.length}</small></summary>
       <p className="muted">Recorded presence only. Unrecorded cells are unknown, not absence. Records can include cultivated plants.</p>
       {plants.map(id=><article key={id} className={'clue-card'+(drafts[id].enabled?' clue-active':'')}>
         <label className="check-label"><input type="checkbox" checked={drafts[id].enabled} disabled={disabled}
           onChange={e=>toggle(id,e.target.checked)}/><strong>{EXTRA_FEATURES[id].label}</strong></label>
         <small>{applied[id].enabled?'Applied':'Not applied'}</small>
-        {drafts[id].enabled&&<label>Relative importance<input type="number" min="0.1" step="0.1" value={drafts[id].weight} disabled={disabled}
+        {drafts[id].enabled&&<label>Relative importance<input type="number" min="0.1" step="0.1" value={Number.isFinite(drafts[id].weight)?drafts[id].weight:''} disabled={disabled}
           onChange={e=>onPatch(id,{weight:e.target.valueAsNumber})}/></label>}
       </article>)}
     </details>}
