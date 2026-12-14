@@ -19,9 +19,19 @@ export function demoSample(lat:number,lon:number):Record<FeatureId,number>&{land
   const bareCover=clamp(80*(1-wet)*ridge,0,100);
   const grassCover=Math.min(100-treeCover-bareCover,45*(1-ridge));
   const cropCover=Math.min(100-treeCover-bareCover-grassCover,60*(1-ridge)*wet);
+  // Artificial forest-class shares: mutually exclusive subtype fractions.
+  const needle=0.15+0.65*(wave+1)/2;
+  const mixedForest=treeCover*0.15*ridge;
+  const unmixed=treeCover-mixedForest;
+  const needleleafForest=unmixed*needle;
+  const broadleafForest=unmixed-needleleafForest;
+  const evergreenNeedleleaf=needleleafForest*(0.2+0.7*wet);
+  const deciduousNeedleleaf=needleleafForest-evergreenNeedleleaf;
+  const evergreenBroadleaf=broadleafForest*(0.1+0.8*wet);
+  const deciduousBroadleaf=broadleafForest-evergreenBroadleaf;
   return {land,elevation,variability,localRelief:variability*3,
     precipitation:80+2600*wet,temperature:clamp(12+24*wave-0.003*elevation,-80,60),
-    treeCover,bareCover,grassCover,cropCover};
+    treeCover,bareCover,grassCover,cropCover,needleleafForest,broadleafForest,evergreenNeedleleaf,deciduousNeedleleaf,evergreenBroadleaf,deciduousBroadleaf,mixedForest};
 }
 function generatedRaster(id:string,unit:string,values:Float32Array,validCells:number):ScalarRaster{
   return {values,manifest:{id,unit,grid:GLOBAL_GRID.definition,file:'in-memory-demo.f32',
