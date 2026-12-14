@@ -103,7 +103,7 @@ export default function ObservationPanel({available,drafts,settings,inspected,on
       disabled={disabled} onPatch={patch=>onPatch(id,patch)} onInspect={mode=>onInspect(id,mode)}/>)}
     {[...new Set(matching.flatMap(id=>feature(id).subcategory?[feature(id).subcategory!]:[]))].map(group=>{
       const ids=matching.filter(id=>feature(id).subcategory===group);
-      return <details key={group} className="clue-subcategory" open={query.trim()!==''||undefined}>
+      return <details key={group} className="clue-subcategory" open={query.trim()!==''?true:undefined}>
         <summary>{group} <small>{ids.filter(id=>drafts[id].enabled).length} selected / {ids.length}</small></summary>
         {ids.map(id=><RangeCard key={id} id={id} draft={drafts[id]} applied={settings[id]} selected={id===inspected}
           disabled={disabled} onPatch={patch=>onPatch(id,patch)} onInspect={mode=>onInspect(id,mode)}/>)}
