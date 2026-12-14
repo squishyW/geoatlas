@@ -1,6 +1,6 @@
 import { fromBlob } from 'geotiff';
 import { TILE_SIZE, tilePixelCoordinate } from './ReliefTiles.ts';
-import { NATIVE_FILES, PIXELS, type NativeKey } from './NativeTileModel.ts';
+import { NATIVE_FILES, PIXELS, isNativeCover, nativeMinZoom, type NativeKey } from './NativeTileModel.ts';
 
 type Tiff = Awaited<ReturnType<typeof fromBlob>>;
 type Image = Awaited<ReturnType<Tiff['getImage']>>;
@@ -13,6 +13,7 @@ export interface NativeRaster {
   readonly dy:number;
   readonly width:number;
   readonly height:number;
+  readonly key:NativeKey;
 }
 export async function openNativeRaster(key:NativeKey,file:File):Promise<NativeRaster>{
   if(file.name!==NATIVE_FILES[key]) throw new Error('Unexpected detail filename');
@@ -22,22 +23,33 @@ export async function openNativeRaster(key:NativeKey,file:File):Promise<NativeRa
   const [dx,dy]=image.getResolution();
   const width=image.getWidth(),height=image.getHeight();
   const climate=key==='precipitation'||key==='temperature';
-  const step=climate?1/120:1/60;
+  const cover=isNativeCover(key);
+  const step=cover?1/1008:climate?1/120:1/60;
   const keys=image.getGeoKeys() as Record<string,unknown> | null;
   if(![west,north,dx,dy].every(Number.isFinite) || image.getSamplesPerPixel()!==1 || keys?.GeographicTypeGeoKey!==4326 ||
      Math.abs(dx-step)>1e-8 || Math.abs(dy+step)>1e-8 ||
-     Math.abs(west+180)>0.02 || width!==(climate?43200:21600) ||
-     (climate?height!==20880:height!==10800) || !Number.isFinite(north) ||
-     (climate?(north<80||north>90||north+dy*height>-55):(Math.abs(north-90)>1e-8)))
+     Math.abs(west+180)>0.02 || width!==(cover?362880:climate?43200:21600) ||
+     height!==(cover?141120:climate?20880:10800) || !Number.isFinite(north) ||
+     (cover?(Math.abs(north-80)>0.02||Math.abs(north+dy*height+60)>0.02):climate?(north<80||north>90||north+dy*height>-55):(Math.abs(north-90)>1e-8)))
      throw new Error('Unexpected prepared GeoTIFF grid: '+file.name);
-  return {image,west,north,dx,dy,width,height};
+  if(cover){
+    const fd=image.getFileDirectory() as Record<string,unknown>;
+    const bits=fd.BitsPerSample as ArrayLike<number>|undefined;
+    const format=fd.SampleFormat as ArrayLike<number>|undefined;
+    const nodata=image.getGDALNoData();
+    if(bits?.[0]!==8||(format&&format[0]!==1)||(nodata!==null&&nodata!==255))
+      throw new Error('Unexpected original LC100 fraction encoding: '+file.name);
+  }
+  return {image,west,north,dx,dy,width,height,key};
 }
 
 // Read the enclosing source window, including a one-sample halo for
 // interpolation. Never invent values where the containing sample is missing.
 export async function readNativeTile(source:NativeRaster,z:number,x:number,y:number,signal:AbortSignal,smooth=false):Promise<Float32Array>{
   signal.throwIfAborted();
-  const {image,west,north,dx,dy,width,height}=source;
+  const {image,west,north,dx,dy,width,height,key}=source;
+  if(z<nativeMinZoom(key))throw new Error('Native source requested below its minimum tile zoom');
+  const cover=isNativeCover(key);
   const xs=Array.from({length:TILE_SIZE},(_,i)=>(tilePixelCoordinate(z,x,y,i,0).lon-west)/dx);
   const ys=Array.from({length:TILE_SIZE},(_,i)=>(tilePixelCoordinate(z,x,y,0,i).lat-north)/dy);
   const cols=xs.map(Math.floor), rows=ys.map(Math.floor);
@@ -54,7 +66,8 @@ export async function readNativeTile(source:NativeRaster,z:number,x:number,y:num
   const value=(r:number,c:number)=>{
     const rr=Math.max(0,Math.min(height-1,r)),cc=Math.max(0,Math.min(width-1,c));
     if(rr<top||rr>=bottom||cc<left||cc>=right)return NaN;
-    return raw[(rr-top)*(right-left)+cc-left];
+    const v=raw[(rr-top)*(right-left)+cc-left];
+    return cover&&(v<0||v>100)?NaN:v;
   };
   for(let r=0;r<TILE_SIZE;r++){
     if(rows[r]<0||rows[r]>=height)continue;
