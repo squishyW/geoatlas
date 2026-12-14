@@ -6,6 +6,7 @@ export const LAND_FRACTION_ID = 'natural-earth-land-fraction';
 export const RAW_RELIEF_ID = 'etopo-2022-v1-60s-surface-mean';
 
 export interface DatasetStore {
+  readonly kind?: 'demo';
   readonly rasters: ReadonlyMap<string, ScalarRaster>;
 }
 
@@ -44,6 +45,8 @@ export function domainFor(store: DatasetStore, index: number): DomainStatus | nu
 // A base relief/land/terrain import replaces the previous base as one atomic unit.
 // Standalone registered features can be loaded incrementally by their manifest IDs.
 export async function importDatasets(current: DatasetStore, files: readonly File[]): Promise<DatasetStore> {
+  // A real import never inherits any synthetic rasters.
+  if (current.kind === 'demo') current = emptyStore();
   if (files.length === 3 || files.length === 5) {
     const bundle = await loadLandBundle(files);
     const next = new Map(current.rasters);
