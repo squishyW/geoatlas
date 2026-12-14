@@ -15,7 +15,7 @@ import { METRICS, METRIC_LABELS, defaultSettings, draftsFrom, applyDrafts, type 
 import { combineParameters } from './engine/CombinedInference';
 import { NativeDetailClient } from './layers/NativeDetailClient';
 import { interpolateScalar, smoothSampler } from './layers/SmoothTiles';
-import { librarySupported, chooseLibrary, rememberedLibrary, rememberLibrary, loadLibrary, loadLibraryNativeFiles, type LibraryHandle, type LoadedLibrary } from './layers/LocalLibrary';
+import { librarySupported, chooseLibrary, rememberedLibrary, rememberLibrary, openLocalLibrary, prepareLocalSelection, loadLibraryNativeFiles, type LibraryHandle, type LoadedLibrary, type LocalCatalogue, type OpenedLocalLibrary } from './layers/LocalLibrary';
 import { DETAIL_MIN_ZOOM, DETAIL_MAX_ZOOM, tileIndices, nativeMinZoom, type NativeFeature, type TileField } from './layers/NativeTileModel';
 import { countryStatus, imageryStatus, imageryColor, intersectDomains, loadExplorationDomain, type CountryDomain, type ImageryDomain } from './layers/ExplorationDomain';
 
@@ -36,8 +36,9 @@ export default function App() {
   const [status, setStatus] = useState('Loading basemap…');
   const [sidebar, setSidebar] = useState<'observations'|'data'|'location'>('observations');
   const [store, setStore] = useState(emptyStore);
-  const demoRequest = useRef<AbortController | null>(null);
-  useEffect(() => () => demoRequest.current?.abort(), []);
+  const [catalogue,setCatalogue]=useState<LocalCatalogue|null>(null);
+  const selectionRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => selectionRequest.current?.abort(), []);
   const [smooth, setSmooth] = useState(true);
   const [libraryHandle, setLibraryHandle] = useState<LibraryHandle | null>(null);
   const [libraryLoading, setLibraryLoading] = useState(librarySupported);
@@ -56,7 +57,7 @@ export default function App() {
         const permission = await handle.queryPermission({mode:'read'});
         if (cancelled) return;
         if (permission === 'granted') {
-          const loaded = await loadLibrary(handle);
+          const loaded = await openLocalLibrary(handle);
           if (cancelled) return;
           const detail = await autoNative(handle);
           if (cancelled) {detail.client?.dispose();return;}
@@ -100,26 +101,27 @@ export default function App() {
   const cell = location ? GLOBAL_GRID.coordinateToCell(location.lat, location.lon) : null;
 
   const isDemo = store.kind === 'demo';
-  const available = useMemo(() => store.kind === 'demo' ? FEATURES : availableFeatures(store), [store]);
+  const available = useMemo(() => store.kind === 'demo' ? FEATURES : catalogue ? catalogue.features : availableFeatures(store), [store,catalogue]);
   const landFraction = landFractionFor(store);
   const activeFeature = feature(metric);
   const activeRaster = datasetFor(store, metric);
-  const extraAvailable=useMemo(()=>store.kind === 'demo' ? EXTRA_IDS : EXTRA_IDS.filter(id=>extraRaster(store.rasters,id)),[store]);
+  const extraAvailable=useMemo(()=>store.kind === 'demo' ? EXTRA_IDS : catalogue ? catalogue.extras : EXTRA_IDS.filter(id=>extraRaster(store.rasters,id)),[store,catalogue]);
   const extraParameters=useMemo(()=>extraAvailable.flatMap(id=>extraApplied[id].enabled?[{id,parameter:bindExtra(id,extraRaster(store.rasters,id)!,extraApplied[id]),weight:extraApplied[id].weight}]:[]),[store,extraAvailable,extraApplied]);
   const hasData = available.length > 0 || extraAvailable.length>0;
   const syntheticPoint = isDemo && cell ? demoPoint(cell.row, cell.column) : null;
   const detailFields = useMemo(() => {
     const ids = mode === 'combined' || mode === 'coverage'
       ? available.filter(id => settings[id].enabled) : available.filter(id => id === metric);
-    return ids.map(id => {
-      const raster = datasetFor(store,id)!;
+    return ids.flatMap(id => {
+      const raster = datasetFor(store,id);
+      if(!raster)return [];
       let key: NativeFeature | undefined;
       if (id === 'elevation' && raster.manifest.id === 'etopo-2022-v1-60s-land-mean') key = 'elevation';
       else if (id === 'precipitation' || id === 'temperature') key = id;
       else if (id === 'variability' && useFixedStd) key = 'variability';
       else if (id==='treeCover'||id==='bareCover'||id==='grassCover'||id==='cropCover') key=id;
       const native = key && nativeClient?.keys.has(key) ? key : undefined;
-      return {id,raster,native,weight:settings[id].weight,observation:settings[id].observation};
+      return [{id,raster,native,weight:settings[id].weight,observation:settings[id].observation}];
     });
   }, [store, available, settings, metric, mode, nativeClient, useFixedStd]);
   const useDetail = !isDemo && detailEnabled && !showImagery && nativeClient !== null &&
@@ -260,26 +262,29 @@ export default function App() {
   const displayedValue = location && overlay?.smooth
     ? smoothSampler(GLOBAL_GRID, overlay.smooth)(location.lat, location.lon) : null;
 
-  async function withDemoLayers(keys: readonly DemoKey[], apply: (next: DatasetStore) => void) {
-    demoRequest.current?.abort();
+  async function withSelectedLayers(keys: readonly DemoKey[], apply: (next: DatasetStore) => void, demo=isDemo) {
+    selectionRequest.current?.abort();
     const request = new AbortController();
-    demoRequest.current = request;
+    selectionRequest.current = request;
     setLoading(true);
     setFilterError('');
     setLibraryError('');
     try {
-      const next = await prepareDemoSelection(store, keys, missing => requestDemoRasters(missing, request.signal));
+      const next = demo
+        ? await prepareDemoSelection(store, keys, missing => requestDemoRasters(missing, request.signal))
+        : catalogue ? await prepareLocalSelection(catalogue,store,keys.filter((key):key is Exclude<DemoKey,'land'>=>key!=='land'),request.signal)
+        : store;
       request.signal.throwIfAborted();
       apply(next);
     } catch (e) {
       if (!request.signal.aborted) {
-        const message = e instanceof Error ? e.message : 'Demo generation failed';
+        const message = e instanceof Error ? e.message : 'Selected layer loading failed';
         setFilterError(message);
         setLibraryError(message);
       }
     } finally {
       if (!request.signal.aborted) {
-        demoRequest.current = null;
+        selectionRequest.current = null;
         setLoading(false);
       }
     }
@@ -287,10 +292,10 @@ export default function App() {
 
   function inspectFeature(next:Metric, view:'relief'|'compatibility') {
     const show = () => { setMetric(next); setMode(view); setShowImagery(false); setVisible(true); };
-    if (!isDemo) { show(); return; }
+    if (!isDemo&&!catalogue) { show(); return; }
     const active = FEATURES.filter(id => settings[id].enabled);
     const extras = EXTRA_IDS.filter(id => extraApplied[id].enabled);
-    void withDemoLayers([next, ...active, ...extras], library => { setStore(library); show(); });
+    void withSelectedLayers([next, ...active, ...extras], library => { setStore(library); show(); });
   }
 
   function updateDraft(m: Metric, patch: Partial<ObservationDraft>) {
@@ -317,10 +322,10 @@ export default function App() {
         setMode('combined');
         setVisible(true); setShowImagery(false); setFilterError('');
       };
-      if (isDemo) {
-        const active = FEATURES.filter(id => next[id].enabled);
-        const extras = EXTRA_IDS.filter(id => extraDrafts[id].enabled);
-        void withDemoLayers([metric, ...active, ...extras], apply);
+      if (isDemo||catalogue) {
+        const active = available.filter(id => next[id].enabled);
+        const extras = extraAvailable.filter(id => extraDrafts[id].enabled);
+        void withSelectedLayers([...(available.includes(metric)?[metric]:[]), ...active, ...extras], apply);
       } else apply(store);
     } catch (e) {
       setFilterError(e instanceof Error ? e.message : 'Invalid observation range');
@@ -340,8 +345,9 @@ export default function App() {
     } catch(e) {return {client:null,message:'Finer data unavailable: '+(e instanceof Error?e.message:String(e))};}
   }
 
-  function applyLoadedLibrary(loaded: LoadedLibrary, detail:NativeDetailClient|null=null, detailMessage='') {
+  function applyLoadedLibrary(loaded: LoadedLibrary|OpenedLocalLibrary, detail:NativeDetailClient|null=null, detailMessage='') {
     setStore(loaded.store);
+    setCatalogue('catalogue' in loaded?loaded.catalogue:null);
     setCountries(loaded.countries);
     setSelectedCountries(new Set());
     setCountryQuery('');
@@ -353,7 +359,7 @@ export default function App() {
     setSmooth(true);
     setLibraryFolders(loaded.folders);
     setSidebar('observations');
-    setLibraryMessage('Library loaded and validated.');
+    setLibraryMessage('catalogue' in loaded?'Library indexed. Selected layers are checksum-verified on demand.':'Library loaded and validated.');
     setError(''); setDomainError(''); setDetailError(detailMessage);
     resetObservations(availableFeatures(loaded.store)[0] ?? initialMetric);
     setVisible(true);
@@ -367,7 +373,7 @@ export default function App() {
       if (saved && await handle.requestPermission({mode:'read'}) !== 'granted') {
         throw new Error('Folder permission was not granted');
       }
-      const loaded = await loadLibrary(handle);
+      const loaded = await openLocalLibrary(handle);
       const detail=await autoNative(handle);
       applyLoadedLibrary(loaded,detail.client,detail.message);
       setLibraryHandle(handle);
@@ -389,10 +395,10 @@ export default function App() {
   }
 
   function loadDemo(){
-    void withDemoLayers([initialMetric], demo => {
+    void withSelectedLayers([initialMetric], demo => {
       applyLoadedLibrary({store:demo,countries:null,folders:[]});
       setLibraryMessage('Demo loaded. Additional synthetic layers are generated on demand.');
-    });
+    },true);
   }
 
   function clearObservations(){
@@ -400,7 +406,7 @@ export default function App() {
     const initial=blankSettings();
     setSettings(initial);setDrafts(draftsFrom(initial));
     setMode('combined');setShowImagery(false);setFilterError('');
-    if (isDemo) void withDemoLayers([metric], setStore);
+    if (isDemo||catalogue) void withSelectedLayers(available.includes(metric)?[metric]:[], setStore);
   }
 
   async function importFiles(files: File[]) {
@@ -408,9 +414,11 @@ export default function App() {
     try {
       const next = await importDatasets(store, files);
       setStore(next);
+      setCatalogue(null);
       setLibraryFolders([]);
+      if(catalogue){setNativeClient(null);setLibraryMessage('Manual import mode: currently loaded rasters retained; reopen the folder to restore on-demand discovery.');}
       if(isDemo){setCountries(null);setSelectedCountries(new Set());setImagery(null);setRestrictImagery(false);setNativeClient(null);setLibraryMessage('Real dataset loaded.');}
-      if (isDemo || files.length === 3 || files.length === 5 || !hasData || !next.rasters.has(activeRaster?.manifest.id ?? '')) {
+      if (isDemo || catalogue || files.length === 3 || files.length === 5 || !hasData || !next.rasters.has(activeRaster?.manifest.id ?? '')) {
         resetObservations(availableFeatures(next)[0] ?? initialMetric);
       }
       setVisible(true);
@@ -451,7 +459,7 @@ export default function App() {
   }
 
   return <div className="app">
-    <header><div><h1>GeoAtlas</h1><p>Geographic inference & exploration</p></div><span className="version">0.0.15 · soil colour & plant records</span></header>
+    <header><div><h1>GeoAtlas</h1><p>Geographic inference & exploration</p></div><span className="version">0.0.16 · on-demand local library</span></header>
     <main>
       <aside>
         <div className="sidebar-tabs" role="group" aria-label="Workspace">
@@ -459,7 +467,7 @@ export default function App() {
             onClick={()=>setSidebar(tab)}>{tab==='observations'?'Observations':tab==='data'?'Data & map':'Location'}</button>)}
         </div>
         {isDemo&&<div className="demo-warning" role="status">DEMO · synthetic values, not real geography</div>}
-        {loading && demoRequest.current && <p role="status">Preparing synthetic layers…</p>}
+        {loading && selectionRequest.current && <p role="status">{isDemo?'Preparing synthetic layers…':'Loading selected scientific layers…'}</p>}
         <div hidden={sidebar!=='observations'}>
           {!hasData?<section className="start-panel"><h2>Start exploring</h2>
             <p className="muted">Open your scientific dataset library, or load a synthetic demo to explore the interface without downloading data.</p>
@@ -483,7 +491,7 @@ export default function App() {
         <section>
           <h2>Dataset library</h2>
           <button type="button" className="demo-button" disabled={libraryLoading||loading||domainLoading||detailConnecting} onClick={loadDemo}>Load demo datasets (test only)</button>
-          <p className="muted">Choose GeoAtlasData (or its processed folder) once. All supported scientific bundles and country boundaries are loaded together. Files stay on your computer.</p>
+          <p className="muted">Choose GeoAtlasData (or its processed folder) once. The catalogue is discovered from manifests; scientific arrays load when selected. The terrain bundle and country domain remain available. Files stay on your computer.</p>
           {librarySupported() && <div className="library-controls">
             <button type="button" className="primary-button" disabled={libraryLoading || loading || domainLoading || detailConnecting}
               onClick={() => void openLibrary(Boolean(libraryHandle))}>
@@ -498,7 +506,7 @@ export default function App() {
           {!librarySupported() && <p className="muted">Remembered folders require a compatible browser (e.g. desktop Chrome or Edge). Use individual imports below.</p>}
           {libraryMessage && <p className="muted" role="status">{libraryMessage}</p>}
           {libraryError && <p className="error" role="alert">{libraryError}</p>}
-          {libraryFolders.length>0 && <p className="muted">Loaded: {libraryFolders.join(', ')}</p>}
+          {libraryFolders.length>0 && <p className="muted">Discovered: {libraryFolders.join(', ')}</p>}
           <details className="advanced-settings"><summary>Individual dataset import</summary>
           <label htmlFor="dataset">Select a complete terrain / land bundle or a registered manifest and raster pair</label>
           <input id="dataset" type="file" accept=".json,.f32" multiple disabled={loading || libraryLoading} onChange={e => {
@@ -510,7 +518,7 @@ export default function App() {
           {error && <p className="error" role="alert">{error}</p>}
           </details>
           {hasData && <>
-            <p className="muted">{store.rasters.size} {isDemo?'synthetic demo':'verified scientific'} rasters loaded.</p>
+            <p className="muted">{store.rasters.size} {isDemo?'synthetic demo':'verified scientific'} rasters loaded · {(Array.from(store.rasters.values()).reduce((sum,r)=>sum+r.values.byteLength,0)/1e6).toFixed(2)} MB of raster arrays.{catalogue?' '+(catalogue.features.length+catalogue.extras.length)+' observations available.':''}</p>
             <label className="check-label"><input type="checkbox" checked={visible} onChange={e => setVisible(e.target.checked)}/> Show overlay</label>
             <label htmlFor="opacity">Opacity: {Math.round(opacity * 100)}%</label>
             <input id="opacity" type="range" min="0" max="1" step="0.05" value={opacity} onChange={e => setOpacity(Number(e.target.value))}/>
@@ -528,8 +536,8 @@ export default function App() {
             {showImagery ? null : mode === 'relief' ? <div className="legend">{activeFeature.legend.map(s => <div key={s.value}><span style={{background: 'rgb(' + s.color.join(',') + ')'}}/>{s.value.toLocaleString()} {activeFeature.unit}{s.suffix ?? ''}</div>)}</div> :
               <><div className="legend">{COMPATIBILITY_PALETTE.map(s => <div key={s.value}><span style={{background: 'rgb(' + s.color.join(',') + ')'}}/>{s.value.toFixed(2)}</div>)}</div><p className="muted">{mode === 'coverage' ? '0 = no known evidence; 1 = all active evidence known.' : '0 = no match; 1 = full match.'} {landFraction ? 'Transparent = outside land domain; grey = unknown.' : 'Transparent = no data.'} {mode !== 'coverage' && 'Scores are not probabilities.'}</p></>}
             <p className="muted">{landFraction ? 'Land domain active. Cells with any sampled land are included; offshore portions of coastal cells may still be coloured. Grey means missing data.' : 'No land domain loaded. Load the land bundle to exclude ocean cells.'}</p>
-            <details className="advanced-settings"><summary>Dataset inventory</summary><div className="dataset-list">{Array.from(store.rasters.values()).map(r => <div key={r.manifest.id}><strong>{r.manifest.id}</strong><p className="muted">{r.manifest.sourceName} · {(r.manifest.bytes / 1e6).toFixed(2)} MB</p><p className="muted">{r.manifest.limitations}</p></div>)}</div>
-            <button type="button" disabled={loading || libraryLoading} onClick={() => {setStore(emptyStore()); setLibraryFolders([]); setNativeClient(null); setCountries(null); setSelectedCountries(new Set()); setImagery(null); setRestrictImagery(false); setLibraryMessage(''); resetObservations(initialMetric); setError('');}}>Unload scientific datasets</button>
+            <details className="advanced-settings"><summary>Dataset inventory</summary><div className="dataset-list">{(catalogue?catalogue.entries.flatMap(e=>e.manifests):Array.from(store.rasters.values()).map(r=>r.manifest)).map(m => <div key={m.id}><strong>{m.id}</strong><p className="muted">{m.sourceName} · {(m.bytes / 1e6).toFixed(2)} MB · {store.rasters.has(m.id)?'Loaded':'Not loaded'}</p><p className="muted">{m.limitations}</p></div>)}</div>
+            <button type="button" disabled={loading || libraryLoading} onClick={() => {setStore(emptyStore()); setCatalogue(null); setLibraryFolders([]); setNativeClient(null); setCountries(null); setSelectedCountries(new Set()); setImagery(null); setRestrictImagery(false); setLibraryMessage(''); resetObservations(initialMetric); setError('');}}>Unload scientific datasets</button>
             </details>
           </>}
         </section>
@@ -611,11 +619,15 @@ export default function App() {
             {domain === 'outside' && <p>Outside land domain</p>}
             {eligible && (selectedCountries.size > 0 || restrictImagery) && <p>Eligibility: <strong>{eligible}</strong></p>}
             {index !== null && domain !== 'outside' && available.map(id => {
-              const raw = syntheticPoint ? syntheticPoint(id) : datasetFor(store, id)!.values[index];
+              const raster=datasetFor(store,id);
+              if(!syntheticPoint&&!raster)return <p key={id}>{feature(id).label}: <strong>Not loaded</strong></p>;
+              const raw = syntheticPoint ? syntheticPoint(id) : raster!.values[index];
               return <p key={id}>{feature(id).label}: <strong>{Number.isFinite(raw) ? feature(id).formatValue(raw) : 'No data'}</strong></p>;
             })}
             {index!==null&&domain!=='outside'&&extraAvailable.map(id=>{
-              const v=syntheticPoint ? syntheticPoint(id) : extraRaster(store.rasters,id)!.values[index!];
+              const raster=extraRaster(store.rasters,id);
+              if(!syntheticPoint&&!raster)return <p key={id}>{EXTRA_FEATURES[id].label}: <strong>Not loaded</strong></p>;
+              const v=syntheticPoint ? syntheticPoint(id) : raster!.values[index!];
               const rgb=id==='soilColour'?unpackRGB(v):null;
               return <p key={id}>{EXTRA_FEATURES[id].label}: <strong>{id==='soilColour'?(rgb?'RGB '+rgb.join(', '):'Unknown'):v===1?'Recorded presence':'Unknown (no record)'}</strong></p>;
             })}
