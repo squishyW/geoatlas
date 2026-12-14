@@ -40,6 +40,7 @@ export interface NativeTileJob {
   readonly z:number; readonly x:number; readonly y:number;
   readonly mode:DetailMode;
   readonly fields:readonly TileField[];
+  readonly extraScores?:readonly {values:Float32Array;weight:number}[];
   readonly eligibility:Uint8Array; // 0 excluded, 1 eligible, 2 unknown
   readonly maskLand:boolean;
   readonly hasLandDomain?:boolean;
@@ -60,7 +61,7 @@ export function tileIndices(z:number,x:number,y:number):Int32Array {
 }
 
 export function renderNativePixels(job:NativeTileJob, data:ReadonlyMap<NativeKey,Float32Array>):Uint8ClampedArray<ArrayBuffer> {
-  if(job.eligibility.length!==PIXELS || job.fields.some(f=>f.coarse.length!==PIXELS) ||
+  if(job.extraScores?.some(f=>f.values.length!==PIXELS||!Number.isFinite(f.weight)||f.weight<=0)||job.eligibility.length!==PIXELS || job.fields.some(f=>f.coarse.length!==PIXELS) ||
       (job.mode==='relief'||job.mode==='compatibility') && job.fields.length!==1)
     throw new Error('Invalid detail job');
   const land=job.maskLand?data.get('land'):undefined;
@@ -72,7 +73,8 @@ export function renderNativePixels(job:NativeTileJob, data:ReadonlyMap<NativeKey
   });
   const result=new Uint8ClampedArray(PIXELS*4);
   const unknown:RasterColor=(job.hasLandDomain??job.maskLand)?[156,156,156,255]:[0,0,0,0];
-  const evidence=fields.map(f=>({score:null as number|null,weight:f.weight}));
+  const extras=job.extraScores??[];
+  const evidence=[...fields,...extras].map(f=>({score:null as number|null,weight:f.weight}));
   for(let i=0;i<PIXELS;i++){
     if(job.eligibility[i]===0 || (land && land[i]===0)) continue;
     if(job.eligibility[i]===2 || (land && land[i]!==1)){
@@ -87,6 +89,7 @@ export function renderNativePixels(job:NativeTileJob, data:ReadonlyMap<NativeKey
       color=score===null?unknown:compatibilityColor(score);
     }else{
       for(let j=0;j<fields.length;j++) evidence[j].score=fields[j].evaluate(fields[j].values[i]);
+      for(let j=0;j<extras.length;j++){const v=extras[j].values[i];evidence[fields.length+j].score=Number.isFinite(v)&&v>=0&&v<=1?v:null;}
       const combined=defaultInferenceStrategy(evidence);
       const score=job.mode==='coverage'?combined.coverage:combined.compatibility;
       color=score===null?unknown:compatibilityColor(score);
