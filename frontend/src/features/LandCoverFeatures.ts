@@ -41,7 +41,7 @@ export function coverFeature(id:CoverFeatureId):RangeFeature {
       Math.round(start[2]+t*(layer.color[2]-start[2])),255];
   };
   return {
-    label:layer.label,category:'Vegetation',unit:'%',datasetIds:[datasetId],
+    kind:'range',label:layer.label,category:'Vegetation',unit:'%',datasetIds:[datasetId],
     description:layer.description+' Copernicus LC100, 2019; regional average. Presets are exploratory.',
     defaultEnabled:false,defaultObservation:{...presets[2].observation},presets,
     compile:o=>parameter.compile(o),validate:o=>{parameter.compile(o);},
