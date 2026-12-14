@@ -33,11 +33,8 @@ export async function openNativeRaster(key:NativeKey,file:File):Promise<NativeRa
      (cover?(Math.abs(north-80)>0.02||Math.abs(north+dy*height+60)>0.02):climate?(north<80||north>90||north+dy*height>-55):(Math.abs(north-90)>1e-8)))
      throw new Error('Unexpected prepared GeoTIFF grid: '+file.name);
   if(cover){
-    const fd=image.getFileDirectory() as Record<string,unknown>;
-    const bits=fd.BitsPerSample as ArrayLike<number>|undefined;
-    const format=fd.SampleFormat as ArrayLike<number>|undefined;
     const nodata=image.getGDALNoData();
-    if(bits?.[0]!==8||(format&&format[0]!==1)||(nodata!==null&&nodata!==255))
+    if(image.getBitsPerSample(0)!==8||image.getSampleFormat(0)!==1||(nodata!=null&&nodata!==255))
       throw new Error('Unexpected original LC100 fraction encoding: '+file.name);
   }
   return {image,west,north,dx,dy,width,height,key};
