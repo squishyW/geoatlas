@@ -1,5 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {EXTRA_IDS,extraRaster,unpackRGB} from '../src/features/ExtraFeatures.ts';
 import {FEATURES,feature} from '../src/features/FeatureRegistry.ts';
 import {createDemoLibrary,demoSample,DEMO_SOURCE} from '../src/layers/DemoLibrary.ts';
 import {availableFeatures,datasetFor,landFractionFor,importDatasets} from '../src/layers/DatasetStore.ts';
@@ -21,6 +22,11 @@ test('demo rasters bind to every existing feature, and real imports replace rath
   const demo=createDemoLibrary();
   assert.equal(demo.kind,'demo');
   assert.deepEqual(availableFeatures(demo),FEATURES);
+  for(const id of EXTRA_IDS)assert.equal(extraRaster(demo.rasters,id).manifest.sourceName,DEMO_SOURCE);
+  const soil=extraRaster(demo.rasters,'soilColour').values;
+  assert.ok(unpackRGB(soil.find(Number.isFinite))!==null);
+  const palms=extraRaster(demo.rasters,'palms').values;
+  assert.ok(palms.some(v=>v===1)&&palms.some(Number.isNaN));
   const fraction=landFractionFor(demo).values;
   const inside=fraction.findIndex(v=>v===1),outside=fraction.findIndex(v=>v===0);
   assert.ok(inside>=0&&outside>=0);
