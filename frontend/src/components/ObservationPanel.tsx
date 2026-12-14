@@ -1,0 +1,106 @@
+import {useState} from 'react';
+import {FEATURES,feature,findPreset,type FeatureId} from '../features/FeatureRegistry';
+import {presetForDraft,selectPreset,type ObservationDraft,type ObservationDrafts,type ObservationSettings} from '../features/ObservationSettings';
+import {rangeControl,sliderBounds,moveRangeThumb} from '../features/ObservationControls';
+
+interface Props{
+  available:readonly FeatureId[];
+  drafts:ObservationDrafts;
+  settings:ObservationSettings;
+  inspected:FeatureId;
+  onPatch:(id:FeatureId,patch:Partial<ObservationDraft>)=>void;
+  onInspect:(id:FeatureId,mode:'relief'|'compatibility')=>void;
+  onApply:()=>void;
+  onClear:()=>void;
+  error:string;
+  disabled?:boolean;
+}
+
+function RangeCard({id,draft,applied,selected,onPatch,onInspect,disabled}:{
+  id:FeatureId;draft:ObservationDraft;applied:ObservationSettings[FeatureId];selected:boolean;
+  onPatch:(patch:Partial<ObservationDraft>)=>void;
+  onInspect:(mode:'relief'|'compatibility')=>void;disabled:boolean;
+}){
+  const [expanded,setExpanded]=useState(false);
+  const f=feature(id),preset=presetForDraft(id,draft);
+  const control=rangeControl(id,draft),[lo,hi]=sliderBounds(id,draft);
+  const changed=draft.enabled!==applied.enabled || (draft.enabled &&
+    (Number(draft.min)!==applied.observation.min||Number(draft.max)!==applied.observation.max||
+    Number(draft.tolerance)!==applied.observation.tolerance||Number(draft.weight)!==applied.weight));
+  const open=expanded||draft.enabled;
+  const pos=(n:number)=>100*(n-control.min)/(control.max-control.min);
+  return <article className={'clue-card'+(draft.enabled?' clue-active':'')}>
+    <div className="clue-heading">
+      <label className="check-label"><input type="checkbox" checked={draft.enabled} disabled={disabled}
+        onChange={e=>{onPatch({enabled:e.target.checked});setExpanded(e.target.checked);}}/><strong>{f.label}</strong></label>
+      <button type="button" className="quiet-button" aria-expanded={open} disabled={disabled}
+        onClick={()=>{if(draft.enabled){onPatch({enabled:false});setExpanded(false);}else setExpanded(!expanded);}}>
+        {draft.enabled?'Remove':open?'Close':'Edit'}
+      </button>
+    </div>
+    <div className="clue-subtitle">{draft.enabled?(preset?.label??'Custom')+' · '+draft.min+'–'+draft.max+' '+f.unit:'Not selected'}{changed?' · unapplied':''}</div>
+    {open&&<div className="clue-body">
+      <div className="preset-chips" aria-label={f.label+' presets'}>
+        {f.presets.map(p=><button type="button" key={p.id} disabled={disabled}
+          aria-pressed={preset?.id===p.id} onClick={()=>onPatch({...selectPreset(id,draft,p.id),enabled:true})}>{p.label}</button>)}
+      </div>
+      <div className="range-values"><span>Minimum <b>{lo.toLocaleString()} {f.unit}</b></span><span>Maximum <b>{hi.toLocaleString()} {f.unit}</b></span></div>
+      <div className="range-preview" aria-hidden="true"><span style={{left:pos(lo)+'%',right:(100-pos(hi))+'%'}}/></div>
+      <div className="range-inputs">
+        <label>Min<input aria-label={f.label+' minimum'} type="range" min={control.min} max={control.max} step={control.step}
+          value={lo} disabled={disabled} onChange={e=>onPatch({...moveRangeThumb(id,draft,'min',Number(e.target.value)),enabled:true})}/></label>
+        <label>Max<input aria-label={f.label+' maximum'} type="range" min={control.min} max={control.max} step={control.step}
+          value={hi} disabled={disabled} onChange={e=>onPatch({...moveRangeThumb(id,draft,'max',Number(e.target.value)),enabled:true})}/></label>
+      </div>
+      <div className="range-endpoints"><span>{control.min.toLocaleString()} {f.unit}</span><span>{control.max.toLocaleString()} {f.unit}</span></div>
+      <details className="clue-advanced"><summary>Exact values & importance</summary>
+        <div className="exact-grid">
+          {(['min','max','tolerance','weight'] as const).map(key=><label key={key}>{({min:'Minimum',max:'Maximum',tolerance:'Tolerance',weight:'Weight'})[key]}
+            <input type="number" step="any" min={key==='tolerance'||key==='weight'?0:undefined} value={draft[key]} disabled={disabled}
+              onChange={e=>onPatch({[key]:e.target.value})}/></label>)}
+        </div>
+        <p className="muted">{f.description} Tolerance controls the falloff outside the range; weight is relative importance.</p>
+      </details>
+      <div className="clue-inspect">
+        <button type="button" disabled={disabled} onClick={()=>onInspect('relief')}>Raw layer</button>
+        <button type="button" disabled={disabled} onClick={()=>onInspect('compatibility')}>Single match (applied)</button>
+      </div>
+      {selected&&<small>Selected for map inspection</small>}
+      {applied.enabled&&<small>Applied: {findPreset(id,applied.observation)?.label??'Custom'} · weight {applied.weight}</small>}
+    </div>}
+  </article>;
+}
+
+export default function ObservationPanel({available,drafts,settings,inspected,onPatch,onInspect,onApply,onClear,error,disabled=false}:Props){
+  const [category,setCategory]=useState('All');
+  const [query,setQuery]=useState('');
+  const categories=['All',...new Set(available.map(id=>feature(id).category))];
+  const active=available.filter(id=>drafts[id].enabled);
+  const applied=available.filter(id=>settings[id].enabled);
+  const effectiveCategory=categories.includes(category)?category:'All';
+  const matching=FEATURES.filter(id=>available.includes(id)&&(effectiveCategory==='All'||feature(id).category===effectiveCategory)&&
+    (feature(id).label+' '+feature(id).category).toLowerCase().includes(query.trim().toLowerCase()));
+  const dirty=available.some(id=>drafts[id].enabled!==settings[id].enabled||
+    drafts[id].enabled&&(['min','max','tolerance'] as const).some(k=>Number(drafts[id][k])!==settings[id].observation[k])||
+    drafts[id].enabled&&Number(drafts[id].weight)!==settings[id].weight);
+  return <section className="observation-panel">
+    <div className="observation-title"><h2>Landscape observations</h2><small>{active.length} selected</small></div>
+    <p className="muted">Choose only what you can infer from the scene. Unselected clues do not influence the heatmap.</p>
+    <div className="category-tabs" role="group" aria-label="Filter observations">
+      {categories.map(c=><button key={c} type="button" aria-pressed={effectiveCategory===c} onClick={()=>setCategory(c)}>{c}</button>)}
+    </div>
+    <input aria-label="Find a parameter" placeholder="Find a parameter…" value={query} onChange={e=>setQuery(e.target.value)}/>
+    <div className="observation-actions">
+      <button type="button" className="primary-button" disabled={disabled} onClick={onApply}>Apply {active.length} observation{active.length===1?'':'s'}</button>
+      <button type="button" disabled={disabled} onClick={onClear}>Clear</button>
+      <small role="status">{dirty?'Changes waiting to be applied':applied.length+' applied'}</small>
+      {error&&<p className="error" role="alert">{error}</p>}
+    </div>
+    {active.length>0&&<div className="selected-clues">{active.map(id=><button type="button" key={id} disabled={disabled}
+      onClick={()=>onPatch(id,{enabled:false})} aria-label={'Remove '+feature(id).label}>{feature(id).label} ×</button>)}</div>}
+    {!matching.length&&<p className="muted">No matching loaded parameters.</p>}
+    {matching.map(id=><RangeCard key={id} id={id} draft={drafts[id]} applied={settings[id]} selected={id===inspected}
+      disabled={disabled} onPatch={patch=>onPatch(id,patch)} onInspect={mode=>onInspect(id,mode)}/>)}
+    <p className="muted">Compatibility is a weighted mean, not a probability. Avoid double-weighting closely related clues.</p>
+  </section>;
+}
