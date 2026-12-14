@@ -25,6 +25,7 @@ export interface TileField {
   readonly observation: ElevationObservation;
   readonly coarse: Float32Array;
   readonly native?: NativeFeature;
+  readonly coarseIsScore?: boolean;
 }
 export interface NativeTileJob {
   readonly z:number; readonly x:number; readonly y:number;
@@ -57,7 +58,7 @@ export function renderNativePixels(job:NativeTileJob, data:ReadonlyMap<NativeKey
   const fields=job.fields.map(f=>{
     const values=f.native?data.get(f.native):f.coarse;
     if(values?.length!==PIXELS) throw new Error('Missing native field: '+f.id);
-    return {values,evaluate:feature(f.id).compile(f.observation),weight:f.weight,color:feature(f.id).rawColor};
+    return {values,evaluate:f.coarseIsScore&&!f.native?(v:number)=>Number.isFinite(v)&&v>=0&&v<=1?v:null:feature(f.id).compile(f.observation),weight:f.weight,color:feature(f.id).rawColor};
   });
   const result=new Uint8ClampedArray(PIXELS*4);
   const unknown:RasterColor=job.maskLand?[156,156,156,255]:[0,0,0,0];
