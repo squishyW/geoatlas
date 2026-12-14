@@ -113,3 +113,29 @@ Downloads one original LC100 2019 discrete classification TIFF (~1.7 GB, publish
 ## Adaptive zoom update (STEP 18)
 
 Open the existing GeoAtlasData **root** directory, not only processed, to discover original LC100 cover TIFFs in raw/land-cover as well as processed/detail. No new preprocessing is necessary if those original cover TIFFs are already available. If desired and not already prepared, generate elevation/climate native detail with prepare_detail.py --data-dir "E:/GeoAtlasData" (optional --terrain-std). The browser automatically opens available detail files, uses native elevation/climate from XYZ tile zoom 6 and original LC100 cover from 9. Smooth mode no longer disables native data. Missing detail does not block the scientific library; map warnings identify decode fallback. Finer forest-class shares and soil/species layers are not yet available. Source validation and full browser verification remain pending.
+
+## STEP 19 — Soil colour and individual plant observations
+
+The laptop demo generates all seven new artificial layers automatically (no data downloads). Real data preparation is optional and separate. The application opens the saved library as before; the new folders are automatically detected.
+
+### Australian soil-colour pilot
+
+Obtain the **dry topsoil RGB or indexed-colour GeoTIFF** from Malone (2024), CSIRO SLGA Soil Colour, https://doi.org/10.25919/h5g4-qm95 (download page: https://data.csiro.au/collection/csiro:55860?tab=data). Confirm the source is the topsoil colour product and its encoding, rather than subsoil, uncertainty, or a rendered map screenshot. The publisher's file listing was not accessible during development; the actual filename, channel format and masking still need verification. The current adapter accepts a north-up EPSG:4326 uint8 RGB(A) or palette TIFF with a documented missing-data mask. If the published files differ, inspect their metadata before extending the adapter; do not silently assign a colour or mask.
+
+```powershell
+.\.venv\Scripts\python.exe soil_colour.py --data-dir "E:/GeoAtlasData" --source "PATH_TO_CONFIRMED_TOPSOIL_RGB.tif" --confirm-topsoil-srgb
+```
+
+The example path is a placeholder for your downloaded file. The script processes bounded windows, averages valid source pixel centres in linear-light RGB, converts to rounded sRGB, and encodes RRGGBB as an exactly representable Float32 integer. Missing cells remain NaN. Output: processed/soil-colour/manifest.json and soil-colour.f32. This pilot covers Australia only. Global source download and rights are unresolved.
+
+### Individual plants (positive recorded evidence)
+
+Use https://www.gbif.org/occurrence/search to select one or several of the supported taxa: Arecaceae, Eucalyptus, Betula, Adansonia, Olea europaea, Cactaceae. Filter to present, georeferenced records without geospatial issues and CC0 or CC BY 4.0. Request a Simple CSV download (GBIF account required), save the ZIP, and record its assigned DOI. The importer streams the TSV (also accepted unzipped), filters by taxonomy, presence, licence, known coordinate uncertainty (default <=1000 m), and rejects selected coordinate/taxonomic issues. For a single-taxon download select its folder key with --taxa. For example:
+
+```powershell
+.\.venv\Scripts\python.exe plant_occurrences.py --data-dir "E:/GeoAtlasData" --source "PATH_TO_GBIF_DOWNLOAD.zip" --doi "YOUR_GBIF_DOWNLOAD_DOI" --taxa palms
+```
+
+Both path and DOI are placeholders. The six keys are palms, eucalyptus, birch, baobab, olive, cactus. Omit --taxa for a multi-taxon export. Each output is a separate 25.92 MB raster/manifest pair in processed/<key>. A cell with a qualifying record is 1; cells without qualifying records remain NaN. This is recorded occurrence evidence, not abundance, true absence, ecological suitability or a calibrated probability. The download DOI, contributing dataset keys and source file hash are kept in the manifest; retain the GBIF download citation and comply with contributor attribution when distributing derivatives. Re-running a taxon replaces its layer if records qualify, not a merge. Raw exports are never required by the frontend.
+
+No new npm or Python dependency. Tests: python -m unittest discover -s tests -v (in pipeline) and npm test / npm run build (in frontend). Four isolated Python tests on copied aggregation functions passed; full real source preparation and full frontend test/build remain pending.
