@@ -28,7 +28,7 @@ export interface RangeFeature {
   readonly formatValue: (value: number) => string;
 }
 
-export const CATEGORIES = ['Terrain', 'Climate', 'Hydrology', 'Soil & geology', 'Vegetation', 'Architecture', 'History & culture', 'Street View metas'] as const;
+export const CATEGORIES = ['Terrain', 'Climate', 'Hydrology', 'Soil & geology', 'Vegetation', 'Forest types', 'Architecture', 'History & culture', 'Street View metas'] as const;
 
 function terrainFeature(metric: 'variability' | 'localRelief', label: string): RangeFeature {
   const definition = TERRAIN_METRICS[metric];
@@ -65,6 +65,13 @@ export const FEATURE_REGISTRY = {
   bareCover: coverFeature('bareCover'),
   grassCover: coverFeature('grassCover'),
   cropCover: coverFeature('cropCover'),
+  needleleafForest: coverFeature('needleleafForest'),
+  broadleafForest: coverFeature('broadleafForest'),
+  evergreenNeedleleaf: coverFeature('evergreenNeedleleaf'),
+  deciduousNeedleleaf: coverFeature('deciduousNeedleleaf'),
+  evergreenBroadleaf: coverFeature('evergreenBroadleaf'),
+  deciduousBroadleaf: coverFeature('deciduousBroadleaf'),
+  mixedForest: coverFeature('mixedForest'),
 } satisfies Record<string, RangeFeature>;
 
 export type FeatureId = keyof typeof FEATURE_REGISTRY;
