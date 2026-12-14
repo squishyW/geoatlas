@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {PIXELS,tileIndices,renderNativePixels} from '../src/layers/NativeTileModel.ts';
+import {PIXELS,tileIndices,renderNativePixels,nativeMinZoom} from '../src/layers/NativeTileModel.ts';
 import {compatibilityColor} from '../src/layers/CompatibilityPalette.ts';
 import {GLOBAL_GRID} from '../src/grid/GridDefinition.ts';
 import {tilePixelCoordinate} from '../src/layers/ReliefTiles.ts';
@@ -44,4 +44,22 @@ test('detail grid lookup follows the existing analytical grid',()=>{
   assert.equal(indices[30*256+20],GLOBAL_GRID.cellToIndex(c.row,c.column));
   assert.equal(tileIndices(12,2048,2048).length,PIXELS);
   assert.throws(()=>tileIndices(13,0,0),RangeError);
+});
+
+test('LC100 finer cover is delayed until bounded close-zoom reads',()=>{
+  assert.equal(nativeMinZoom('treeCover'),9);
+  assert.equal(nativeMinZoom('bareCover'),9);
+  assert.equal(nativeMinZoom('grassCover'),9);
+  assert.equal(nativeMinZoom('cropCover'),9);
+  assert.equal(nativeMinZoom('elevation'),6);
+});
+test('mixed-resolution renderer consumes interpolated coarse compatibility without applying range twice',()=>{
+  const fine=filled(1000);
+  const fields=[field('elevation','elevation',filled(0),observation,2),
+    {...field('precipitation',undefined,filled(0.5),observation,1),coarseIsScore:true}];
+  const data=new Map([['elevation',fine],['land',filled(1)]]);
+  const pixels=renderNativePixels({...job,fields},data);
+  assert.deepEqual(pixel(pixels,0),[...compatibilityColor(2.5/3)]);
+  fields[1].coarse[0]=NaN;
+  assert.deepEqual(pixel(renderNativePixels({...job,fields},data),0),[...compatibilityColor(1)]);
 });
