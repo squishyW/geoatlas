@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import WorldMap, { type Location } from './map/WorldMap';
 import ObservationPanel from './components/ObservationPanel';
 import { createDemoLibrary } from './layers/DemoLibrary';
-import { type RasterOverlay } from './layers/ReliefTiles';
+import { tilePixelCoordinate, TILE_SIZE, type RasterOverlay } from './layers/ReliefTiles';
 import { COMPATIBILITY_PALETTE, compatibilityColor } from './layers/CompatibilityPalette';
 import { GLOBAL_GRID } from './grid/GridDefinition';
 
@@ -53,7 +53,10 @@ export default function App() {
         if (cancelled) return;
         if (permission === 'granted') {
           const loaded = await loadLibrary(handle);
-          if (!cancelled) applyLoadedLibrary(loaded);
+          if (cancelled) return;
+          const detail = await autoNative(handle);
+          if (cancelled) {detail.client?.dispose();return;}
+          applyLoadedLibrary(loaded, detail.client, detail.message);
         } else {
           setLibraryMessage('Saved folder found. Click Open saved library to grant access.');
         }
@@ -109,7 +112,7 @@ export default function App() {
       return {id,raster,native,weight:settings[id].weight,observation:settings[id].observation};
     });
   }, [store, available, settings, metric, mode, nativeClient, useFixedStd]);
-  const useDetail = !isDemo && !smooth && detailEnabled && !showImagery && nativeClient !== null &&
+  const useDetail = !isDemo && detailEnabled && !showImagery && nativeClient !== null &&
     (!landFraction || nativeClient.keys.has('land')) && detailFields.some(f => f.native !== undefined);
   const metricName = activeFeature.label;
   const parameters = useMemo(() => Object.fromEntries(FEATURES.map(id => {
@@ -168,11 +171,26 @@ export default function App() {
             const status=eligibility(indices[i]);
             mask[i]=status==='inside'?1:status==='outside'?0:2;
           }
-          const fields: TileField[] = detailFields.map(f => ({
-            id:f.id,weight:f.weight,observation:f.observation,native:f.native,
-            coarse:f.native?new Float32Array(indices.length):Float32Array.from(indices,i=>f.raster.values[i]),
-          }));
-          return nativeClient.render({z,x,y,mode,fields,eligibility:mask,maskLand:Boolean(landFraction)},signal);
+          const fields: TileField[] = detailFields.map(f => {
+            const coarse = new Float32Array(indices.length);
+            const scoreMode = smooth && mode === 'combined' && !f.native;
+            if (!f.native) {
+              if (scoreMode) {
+                const cache=new Map<number,number|null>();
+                const sample=(i:number)=>{
+                  if(!cache.has(i))cache.set(i,eligibility(i)==='inside'?(parameters[f.id]?.scoreAt(i)??null):null);
+                  return cache.get(i)!;
+                };
+                const lats=Array.from({length:TILE_SIZE},(_,r)=>tilePixelCoordinate(z,x,y,0,r).lat);
+                const lons=Array.from({length:TILE_SIZE},(_,c)=>tilePixelCoordinate(z,x,y,c,0).lon);
+                for(let r=0;r<TILE_SIZE;r++)for(let c=0;c<TILE_SIZE;c++){
+                  coarse[r*TILE_SIZE+c]=interpolateScalar(GLOBAL_GRID,sample,lats[r],lons[c])??NaN;
+                }
+              } else for(let i=0;i<indices.length;i++)coarse[i]=f.raster.values[indices[i]];
+            }
+            return {id:f.id,weight:f.weight,observation:f.observation,native:f.native,coarse,coarseIsScore:scoreMode};
+          });
+          return nativeClient.render({z,x,y,mode,fields,eligibility:mask,maskLand:Boolean(landFraction),smooth:smooth&&mode!=='coverage'},signal);
         },
       } : undefined,
       attribution: Array.from(new Set((mode === 'combined' || mode === 'coverage'
@@ -196,7 +214,7 @@ export default function App() {
         return activeFeature.rawColor(raw);
       },
     };
-  }, [activeRaster, visible, mode, parameter, landFraction, activeFeature, combined, store, settings, countries, selectedCountries, imagery, restrictImagery, showImagery, eligibility, useDetail, nativeClient, detailFields, smooth]);
+  }, [activeRaster, visible, mode, parameter, landFraction, activeFeature, combined, store, settings, countries, selectedCountries, imagery, restrictImagery, showImagery, eligibility, useDetail, nativeClient, detailFields, smooth, parameters]);
   const displayedValue = location && overlay?.smooth
     ? interpolateScalar(GLOBAL_GRID, overlay.smooth.sample, location.lat, location.lon) : null;
 
@@ -226,21 +244,29 @@ export default function App() {
     }
   }
 
-  function applyLoadedLibrary(loaded: LoadedLibrary) {
+  async function autoNative(handle:LibraryHandle):Promise<{client:NativeDetailClient|null;message:string}>{
+    try {
+      const files=await loadLibraryNativeFiles(handle,true);
+      if(!files.length)return {client:null,message:'No prepared finer rasters; using 0.1° data.'};
+      return {client:await NativeDetailClient.open(files),message:''};
+    } catch(e) {return {client:null,message:'Finer data unavailable: '+(e instanceof Error?e.message:String(e))};}
+  }
+
+  function applyLoadedLibrary(loaded: LoadedLibrary, detail:NativeDetailClient|null=null, detailMessage='') {
     setStore(loaded.store);
     setCountries(loaded.countries);
     setSelectedCountries(new Set());
     setCountryQuery('');
     setImagery(null);
     setRestrictImagery(false);
-    setNativeClient(null);
-    setDetailEnabled(false);
+    setNativeClient(detail);
+    setDetailEnabled(Boolean(detail));
     setUseFixedStd(false);
     setSmooth(true);
     setLibraryFolders(loaded.folders);
     setSidebar('observations');
     setLibraryMessage('Library loaded and validated.');
-    setError(''); setDomainError(''); setDetailError('');
+    setError(''); setDomainError(''); setDetailError(detailMessage);
     resetObservations(availableFeatures(loaded.store)[0] ?? initialMetric);
     setVisible(true);
   }
@@ -254,7 +280,8 @@ export default function App() {
         throw new Error('Folder permission was not granted');
       }
       const loaded = await loadLibrary(handle);
-      applyLoadedLibrary(loaded);
+      const detail=await autoNative(handle);
+      applyLoadedLibrary(loaded,detail.client,detail.message);
       setLibraryHandle(handle);
       try { await rememberLibrary(handle); }
       catch { setLibraryMessage('Library loaded for this session; browser could not save the folder handle.'); }
@@ -313,7 +340,7 @@ export default function App() {
         files = await loadLibraryNativeFiles(libraryHandle);
       }
       const client = await NativeDetailClient.open(files);
-      setNativeClient(client); setDetailEnabled(true); setSmooth(false);
+      setNativeClient(client); setDetailEnabled(true);
     } catch (e) {
       setDetailError(e instanceof Error ? e.message : 'Detail file import failed');
     } finally { setDetailConnecting(false); }
@@ -335,7 +362,7 @@ export default function App() {
   }
 
   return <div className="app">
-    <header><div><h1>GeoAtlas</h1><p>Geographic inference & exploration</p></div><span className="version">0.0.13 · forest type observations</span></header>
+    <header><div><h1>GeoAtlas</h1><p>Geographic inference & exploration</p></div><span className="version">0.0.14 · vegetation groups & adaptive zoom</span></header>
     <main>
       <aside>
         <div className="sidebar-tabs" role="group" aria-label="Workspace">
@@ -354,6 +381,9 @@ export default function App() {
               <button type="button" aria-pressed={mode==='combined'&&!showImagery} onClick={()=>{setMode('combined');setShowImagery(false);setVisible(true);}}>Combined heatmap</button>
               <button type="button" aria-pressed={mode==='coverage'&&!showImagery} onClick={()=>{setMode('coverage');setShowImagery(false);setVisible(true);}}>Evidence</button>
             </div>
+            <div className="quick-opacity"><label htmlFor="quick-opacity">Overlay {Math.round(opacity*100)}%</label><input id="quick-opacity" type="range" min="0" max="1" step="0.05" value={opacity} onChange={e=>setOpacity(Number(e.target.value))}/></div>
+            <p className="muted">{useDetail?'Native zoom available: '+detailFields.filter(f=>f.native).map(f=>feature(f.id).label).join(', ')+'. Other clues remain coarse.':isDemo?'Demo uses artificial 0.1° cells.':'0.1° overview; no active finer source.'}</p>
+            {!isDemo&&detailError&&<p className="muted">{detailError}</p>}
             <ObservationPanel available={available} drafts={drafts} settings={settings} inspected={metric}
               onPatch={updateDraft} onInspect={inspectFeature} onApply={applyObservation} onClear={clearObservations} error={filterError}
               disabled={libraryLoading||loading||domainLoading||detailConnecting}/>
@@ -404,7 +434,7 @@ export default function App() {
               <button type="button" aria-pressed={smooth} onClick={()=>setSmooth(true)}>Smooth map</button>
               <button type="button" aria-pressed={!smooth} onClick={()=>setSmooth(false)}>Discrete cells</button>
             </div>
-            <p className="muted">{smooth ? 'Smooth interpolation of 0.1° data; does not increase scientific resolution. Evidence coverage and eligibility masks remain discrete.' : 'Discrete scientific samples; native detail can be enabled in advanced settings.'}</p>
+            <p className="muted">{smooth ? 'Smooth interpolation of 0.1° data; does not increase scientific resolution. Evidence coverage and eligibility masks remain discrete.' : 'Discrete scientific samples; finer sources are used automatically when available.'}</p>
             {showImagery ? null : mode === 'relief' ? <div className="legend">{activeFeature.legend.map(s => <div key={s.value}><span style={{background: 'rgb(' + s.color.join(',') + ')'}}/>{s.value.toLocaleString()} {activeFeature.unit}{s.suffix ?? ''}</div>)}</div> :
               <><div className="legend">{COMPATIBILITY_PALETTE.map(s => <div key={s.value}><span style={{background: 'rgb(' + s.color.join(',') + ')'}}/>{s.value.toFixed(2)}</div>)}</div><p className="muted">{mode === 'coverage' ? '0 = no known evidence; 1 = all active evidence known.' : '0 = no match; 1 = full match.'} {landFraction ? 'Transparent = outside land domain; grey = unknown.' : 'Transparent = no data.'} {mode !== 'coverage' && 'Scores are not probabilities.'}</p></>}
             <p className="muted">{landFraction ? 'Land domain active. Cells with any sampled land are included; offshore portions of coastal cells may still be coloured. Grey means missing data.' : 'No land domain loaded. Load the land bundle to exclude ocean cells.'}</p>
@@ -415,7 +445,7 @@ export default function App() {
         </section>
         {!isDemo&&<section>
           <details className="advanced-settings"><summary>Advanced native zoom detail</summary>
-          <p className="muted">Optional experimental native-resolution inference. The default smooth map requires no detail TIFFs. Native detail is available in Discrete cells mode, calculated locally without a server.</p>
+          <p className="muted">Prepared detail TIFFs are discovered automatically when the saved library opens. Smooth and discrete rendering both support native resolution; no Python runtime server.</p>
           {libraryHandle && <button type="button" disabled={detailConnecting || libraryLoading} onClick={()=>void importNative([],true)}>Load native detail from saved library</button>}
           <label htmlFor="detail-files">Select detail .tif files together (including detail-land.tif)</label>
           <input id="detail-files" type="file" accept=".tif,.tiff" multiple disabled={detailConnecting || libraryLoading} onChange={e=>{
@@ -426,11 +456,11 @@ export default function App() {
           {detailConnecting && <p className="muted">Reading GeoTIFF metadata…</p>}
           {detailError && <p className="error" role="alert">{detailError}</p>}
           {nativeClient && <>
-            <p className="muted">{nativeClient.keys.size} detail raster(s) loaded. Tile zoom 6–8; overzoom thereafter.</p>
-            <label className="check-label"><input type="checkbox" checked={detailEnabled} onChange={e => setDetailEnabled(e.target.checked)}/> Enable native detail in discrete mode</label>
+            <p className="muted">{nativeClient.keys.size} detail raster(s) loaded. Tile zoom 6–12; native sample spacing remains unchanged.</p>
+            <label className="check-label"><input type="checkbox" checked={detailEnabled} onChange={e => setDetailEnabled(e.target.checked)}/> Use finer data automatically on zoom</label>
             {nativeClient.keys.has('variability') && <label className="check-label"><input type="checkbox" checked={useFixedStd} onChange={e=>setUseFixedStd(e.target.checked)}/> Experimental 10 km neighbourhood std at detail zoom</label>}
             {useDetail ? <p className="muted">Fine: {detailFields.filter(f=>f.native).map(f=>feature(f.id).label).join(', ')}. {detailFields.some(f=>!f.native)?'Coarse: '+detailFields.filter(f=>!f.native).map(f=>feature(f.id).label).join(', ')+'. ':''}Location inspector remains coarse.</p> :
-              <p className="muted">{landFraction && !nativeClient.keys.has('land')?'Import detail-land.tif to enable land-masked detail.':smooth?'Switch to Discrete cells to use native detail.':'No enabled native source in this view, or native detail is disabled.'}</p>}
+              <p className="muted">{landFraction && !nativeClient.keys.has('land')?'Import detail-land.tif to enable land-masked detail.':'No enabled native source in this view, or native detail is disabled.'}</p>}
             {useFixedStd && <p className="muted">Experimental std uses a fixed approximately 10 km square footprint instead of the original angular cell; presets may not transfer exactly. The overview remains angular.</p>}
             <button type="button" disabled={detailConnecting} onClick={()=>setNativeClient(null)}>Unload detail files</button>
           </>}
@@ -495,7 +525,7 @@ export default function App() {
               return <p key={id}>{feature(id).label}: <strong>{Number.isFinite(raw) ? feature(id).formatValue(raw) : 'No data'}</strong></p>;
             })}
             {hasData && !showImagery && mode === 'compatibility' && eligible === 'inside' && <p>Compatibility: <strong>{score === null ? 'Unknown' : score.toFixed(3)}</strong></p>}
-            {displayedValue !== null && (mode === 'combined' || mode === 'compatibility') && <p>Displayed (interpolated) compatibility: <strong>{displayedValue.toFixed(3)}</strong></p>}
+            {displayedValue !== null && (mode === 'combined' || mode === 'compatibility') && <p>Coarse interpolated compatibility: <strong>{displayedValue.toFixed(3)}</strong></p>}
             {result && !showImagery && (mode === 'combined' || mode === 'coverage') && <>
               <p>Combined compatibility: <strong>{result.compatibility === null ? 'Unknown' : result.compatibility.toFixed(3)}</strong></p>
               <p>Evidence coverage: <strong>{result.coverage === null ? 'Unknown' : (result.coverage * 100).toFixed(1) + '%'}</strong></p>
