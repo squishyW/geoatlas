@@ -54,6 +54,7 @@ def aggregate_records(stream,keys,max_uncertainty=1000,width=WIDTH,height=HEIGHT
     arrays={k:np.full((height,width),np.nan,dtype='<f4') for k in keys}
     counts={k:0 for k in keys};datasets={k:set() for k in keys}
     for record in reader:
+        if any(record.get(field) is None for field in FIELDS):continue
         if record['kingdom']!='Plantae' or record['occurrenceStatus'].upper()!='PRESENT' or not allowed_license(record['license']):
             continue
         if not record['datasetKey'].strip() or BAD_ISSUES.intersection(record['issue'].replace(',',';').split(';')):
