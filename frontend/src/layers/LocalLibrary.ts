@@ -1,6 +1,6 @@
 import { emptyStore, importDatasets, type DatasetStore } from './DatasetStore.ts';
 import { loadExplorationDomain, type CountryDomain } from './ExplorationDomain.ts';
-import { NATIVE_FILES } from './NativeTileModel.ts';
+import { NATIVE_FILES, COVER_NATIVE_FILES } from './NativeTileModel.ts';
 import { COVER_FOLDERS } from '../features/LandCoverFeatures.ts';
 
 export interface LibraryHandle extends FileSystemDirectoryHandle {
@@ -89,15 +89,23 @@ export async function loadLibrary(root:FileSystemDirectoryHandle):Promise<Loaded
   return {store,countries,folders};
 }
 
-export async function loadLibraryNativeFiles(root:FileSystemDirectoryHandle,optional=false):Promise<File[]>{
+export async function loadLibraryNativeFiles(root:FileSystemDirectoryHandle,optional=false,includeRaw=true):Promise<File[]>{
   const processed=await directory(root,'processed')??root;
   const detail=await directory(processed,'detail');
-  if(!detail){if(optional)return [];throw new Error('No prepared detail directory. Smooth maps do not require it.');}
   const files:File[]=[];
-  for(const name of Object.values(NATIVE_FILES)){
-    try{files.push(await (await detail.getFileHandle(name)).getFile());}
-    catch(error){if(!(error instanceof DOMException&&error.name==='NotFoundError'))throw error;}
+  async function collect(dir:FileSystemDirectoryHandle|null,names:readonly string[]){
+    if(!dir)return;
+    for(const name of names){
+      try{files.push(await (await dir.getFileHandle(name)).getFile());}
+      catch(error){if(!(error instanceof DOMException&&error.name==='NotFoundError'))throw error;}
+    }
   }
-  if(!files.length&&!optional)throw new Error('No prepared native detail TIFFs found.');
+  const coverNames=Object.values(COVER_NATIVE_FILES) as readonly string[];
+  await collect(detail,Object.values(NATIVE_FILES).filter(name=>!coverNames.includes(name)));
+  if(includeRaw){
+    const raw=await directory(root,'raw');
+    if(raw)await collect(await directory(raw,'land-cover'),coverNames);
+  }
+  if(!files.length&&!optional)throw new Error(!detail?'No prepared detail directory or original cover TIFFs.':'No prepared native detail TIFFs found.');
   return files;
 }
