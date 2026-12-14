@@ -200,7 +200,17 @@ export default function App() {
           });
           const extraScores=(mode==='combined'||mode==='coverage')?extraParameters.map(p=>{
             const values=new Float32Array(indices.length);
-            for(let i=0;i<indices.length;i++)values[i]=eligibility(indices[i])==='inside'?(p.parameter.scoreAt(indices[i])??NaN):NaN;
+            const cache=new Map<number,number|null>();
+            const sample=(i:number)=>{
+              if(!cache.has(i))cache.set(i,eligibility(i)==='inside'?p.parameter.scoreAt(i):null);
+              return cache.get(i)!;
+            };
+            if(smooth&&mode==='combined'&&p.id==='soilColour'){
+              const lats=Array.from({length:TILE_SIZE},(_,r)=>tilePixelCoordinate(z,x,y,0,r).lat);
+              const lons=Array.from({length:TILE_SIZE},(_,c)=>tilePixelCoordinate(z,x,y,c,0).lon);
+              for(let r=0;r<TILE_SIZE;r++)for(let c=0;c<TILE_SIZE;c++)
+                values[r*TILE_SIZE+c]=interpolateScalar(GLOBAL_GRID,sample,lats[r],lons[c])??NaN;
+            }else for(let i=0;i<indices.length;i++)values[i]=sample(indices[i])??NaN;
             return {values,weight:p.weight};
           }):[];
           return nativeClient.render({z,x,y,mode,fields,extraScores,eligibility:mask,maskLand:Boolean(landFraction&&nativeClient.keys.has('land')),hasLandDomain:Boolean(landFraction),smooth:smooth&&mode!=='coverage'},signal);
