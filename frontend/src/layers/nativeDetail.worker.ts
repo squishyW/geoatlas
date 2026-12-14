@@ -7,12 +7,13 @@ const sources=new Map<NativeKey,NativeRaster>();
 const cache=new Map<string,Float32Array>();
 const running=new Map<number,AbortController>();
 async function getTile(key:NativeKey,job:NativeTileJob,signal:AbortSignal){
-  const token=key+'/'+job.z+'/'+job.x+'/'+job.y;
+  const smooth=Boolean(job.smooth)&&key!=='land';
+  const token=key+'/'+job.z+'/'+job.x+'/'+job.y+'/'+(smooth?'smooth':'nearest');
   const cached=cache.get(token);
   if(cached){cache.delete(token);cache.set(token,cached);return cached;}
   const source=sources.get(key);
   if(!source)throw new Error('Detail source not loaded: '+key);
-  const values=await readNativeTile(source,job.z,job.x,job.y,signal);
+  const values=await readNativeTile(source,job.z,job.x,job.y,signal,smooth);
   signal.throwIfAborted();
   cache.set(token,values);
   if(cache.size>64)cache.delete(cache.keys().next().value!);
