@@ -1,10 +1,16 @@
 import {useState} from 'react';
+import ExtraObservationCards from './ExtraObservationCards';
+import {EXTRA_FEATURES,type ExtraId,type ExtraSettings,type ExtraSetting} from '../features/ExtraFeatures';
 import {FEATURES,feature,findPreset,type FeatureId} from '../features/FeatureRegistry';
 import {presetForDraft,selectPreset,type ObservationDraft,type ObservationDrafts,type ObservationSettings} from '../features/ObservationSettings';
 import {rangeControl,sliderBounds,moveRangeThumb} from '../features/ObservationControls';
 
 interface Props{
   available:readonly FeatureId[];
+  extraAvailable:readonly ExtraId[];
+  extraDrafts:ExtraSettings;
+  extraApplied:ExtraSettings;
+  onExtraPatch:(id:ExtraId,patch:Partial<ExtraSetting>)=>void;
   drafts:ObservationDrafts;
   settings:ObservationSettings;
   inspected:FeatureId;
@@ -71,34 +77,39 @@ function RangeCard({id,draft,applied,selected,onPatch,onInspect,disabled}:{
   </article>;
 }
 
-export default function ObservationPanel({available,drafts,settings,inspected,onPatch,onInspect,onApply,onClear,error,disabled=false}:Props){
+export default function ObservationPanel({available,extraAvailable,extraDrafts,extraApplied,onExtraPatch,drafts,settings,inspected,onPatch,onInspect,onApply,onClear,error,disabled=false}:Props){
   const [category,setCategory]=useState('All');
   const [query,setQuery]=useState('');
-  const categories=['All',...new Set(available.map(id=>feature(id).category))];
+  const categories=['All',...new Set([...available.map(id=>feature(id).category),...extraAvailable.map(id=>EXTRA_FEATURES[id].category)])];
   const active=available.filter(id=>drafts[id].enabled);
   const applied=available.filter(id=>settings[id].enabled);
+  const activeExtras=extraAvailable.filter(id=>extraDrafts[id].enabled);
+  const appliedExtras=extraAvailable.filter(id=>extraApplied[id].enabled);
+  const activeCount=active.length+activeExtras.length;
   const effectiveCategory=categories.includes(category)?category:'All';
   const matching=FEATURES.filter(id=>available.includes(id)&&(effectiveCategory==='All'||feature(id).category===effectiveCategory)&&
     (feature(id).label+' '+feature(id).category+' '+(feature(id).subcategory??'')).toLowerCase().includes(query.trim().toLowerCase()));
-  const dirty=available.some(id=>drafts[id].enabled!==settings[id].enabled||
+  const matchingExtras=extraAvailable.filter(id=>(effectiveCategory==='All'||EXTRA_FEATURES[id].category===effectiveCategory)&&
+    (EXTRA_FEATURES[id].label+' '+EXTRA_FEATURES[id].category+(id==='soilColour'?' soil colour color':' individual trees plants')).toLowerCase().includes(query.trim().toLowerCase()));
+  const dirty=extraAvailable.some(id=>extraDrafts[id].enabled!==extraApplied[id].enabled||extraDrafts[id].enabled&&(extraDrafts[id].weight!==extraApplied[id].weight||id==='soilColour'&&(extraDrafts[id].hex!==extraApplied[id].hex||extraDrafts[id].sigma!==extraApplied[id].sigma)))||available.some(id=>drafts[id].enabled!==settings[id].enabled||
     drafts[id].enabled&&(['min','max','tolerance'] as const).some(k=>Number(drafts[id][k])!==settings[id].observation[k])||
     drafts[id].enabled&&Number(drafts[id].weight)!==settings[id].weight);
   return <section className="observation-panel">
-    <div className="observation-title"><h2>Landscape observations</h2><small>{active.length} selected</small></div>
+    <div className="observation-title"><h2>Landscape observations</h2><small>{activeCount} selected</small></div>
     <p className="muted">Choose only what you can infer from the scene. Unselected clues do not influence the heatmap.</p>
     <div className="category-tabs" role="group" aria-label="Filter observations">
       {categories.map(c=><button key={c} type="button" aria-pressed={effectiveCategory===c} onClick={()=>setCategory(c)}>{c}</button>)}
     </div>
     <input aria-label="Find a parameter" placeholder="Find a parameter…" value={query} onChange={e=>setQuery(e.target.value)}/>
     <div className="observation-actions">
-      <button type="button" className="primary-button" disabled={disabled} onClick={onApply}>Apply {active.length} observation{active.length===1?'':'s'}</button>
+      <button type="button" className="primary-button" disabled={disabled} onClick={onApply}>Apply {activeCount} observation{activeCount===1?'':'s'}</button>
       <button type="button" disabled={disabled} onClick={onClear}>Clear</button>
-      <small role="status">{dirty?'Changes waiting to be applied':applied.length+' applied'}</small>
+      <small role="status">{dirty?'Changes waiting to be applied':(applied.length+appliedExtras.length)+' applied'}</small>
       {error&&<p className="error" role="alert">{error}</p>}
     </div>
-    {active.length>0&&<div className="selected-clues">{active.map(id=><button type="button" key={id} disabled={disabled}
-      onClick={()=>onPatch(id,{enabled:false})} aria-label={'Remove '+feature(id).label}>{feature(id).label} ×</button>)}</div>}
-    {!matching.length&&<p className="muted">No matching loaded parameters.</p>}
+    {activeCount>0&&<div className="selected-clues">{active.map(id=><button type="button" key={id} disabled={disabled}
+      onClick={()=>onPatch(id,{enabled:false})} aria-label={'Remove '+feature(id).label}>{feature(id).label} ×</button>)}{activeExtras.map(id=><button type="button" key={id} disabled={disabled} onClick={()=>onExtraPatch(id,{enabled:false})} aria-label={'Remove '+EXTRA_FEATURES[id].label}>{EXTRA_FEATURES[id].label} ×</button>)}</div>}
+    {!matching.length&&!matchingExtras.length&&<p className="muted">No matching loaded parameters.</p>}
     {matching.filter(id=>!feature(id).subcategory).map(id=><RangeCard key={id} id={id} draft={drafts[id]} applied={settings[id]} selected={id===inspected}
       disabled={disabled} onPatch={patch=>onPatch(id,patch)} onInspect={mode=>onInspect(id,mode)}/>)}
     {[...new Set(matching.flatMap(id=>feature(id).subcategory?[feature(id).subcategory!]:[]))].map(group=>{
@@ -109,6 +120,7 @@ export default function ObservationPanel({available,drafts,settings,inspected,on
           disabled={disabled} onPatch={patch=>onPatch(id,patch)} onInspect={mode=>onInspect(id,mode)}/>)}
       </details>;
     })}
+    <ExtraObservationCards ids={matchingExtras} drafts={extraDrafts} applied={extraApplied} onPatch={onExtraPatch} disabled={disabled}/>
     <p className="muted">Compatibility is a weighted mean, not a probability. Avoid double-weighting closely related clues (e.g. needleleaf and evergreen needleleaf).</p>
   </section>;
 }
