@@ -113,3 +113,10 @@ button:disabled { opacity:.5; cursor:default; }
 .map-key-gradient{height:9px;border-radius:4px;}
 .map-key-labels{display:flex;justify-content:space-between;margin-top:5px;font-size:11px;gap:8px;}
 .map-key small{display:block;font-size:10px;margin-top:5px;}
+
+.clue-subcategory{margin:12px 0;padding:10px;border:1px solid #35444d;border-radius:8px;}
+.clue-subcategory>summary{cursor:pointer;font-size:13px;font-weight:600;}
+.clue-subcategory>summary small{font-weight:400;margin-left:6px;}
+.quick-opacity{display:flex;align-items:center;gap:8px;margin:6px 0;}
+.quick-opacity input[type=range]{flex:1;min-width:0;width:auto;padding:0;accent-color:#79b2bb;}
+.quick-opacity label{white-space:nowrap;}
