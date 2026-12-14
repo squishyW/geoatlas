@@ -3,7 +3,7 @@ import type {ObservationDraft} from './ObservationSettings.ts';
 
 export interface RangeControl { min:number; max:number; step:number; }
 // Slider ranges cover the existing named presets. Exact values remain editable.
-const controls:Record<FeatureId,RangeControl>={
+const controls:Partial<Record<FeatureId,RangeControl>>={
   elevation:{min:-500,max:9000,step:25},
   variability:{min:0,max:5000,step:5},
   localRelief:{min:0,max:10000,step:25},
@@ -15,7 +15,8 @@ const controls:Record<FeatureId,RangeControl>={
   cropCover:{min:0,max:100,step:1},
 };
 export function rangeControl(id:FeatureId,draft:ObservationDraft):RangeControl{
-  const c=controls[id];
+  const c=controls[id]??(feature(id).unit==='%'?{min:0,max:100,step:1}:undefined);
+  if(!c)throw new Error('No slider range for '+id);
   const a=Number(draft.min),b=Number(draft.max);
   const preset=feature(id).defaultObservation;
   // Extend for custom values, so editing exact inputs never silently clamps them.
