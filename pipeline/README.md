@@ -97,3 +97,7 @@ Grass is approximately 7.3 GB and crops 3.0 GB. Each file is verified against th
 ### LC100 low-memory processing
 
 The land-cover pipeline now averages bounded, overlapping windows (default 32 × 32 target cells), with a 16 MiB GDAL warp memory setting, 32 MiB GDAL block cache and one worker thread. These are working-buffer limits, not an absolute process memory cap. If memory is still constrained, rerun with --tile-size 16 (or 8). Existing checksum-verified original files are reused; completed older processed layers remain compatible. Progress is reported after each target row band. The change does not alter the analytical grid, output format or intended overlap-weighted mean.
+
+## Laptop development without data (STEP 17)
+
+Start the frontend and click Load demo datasets. No Python or scientific download is necessary. Nine synthetic fields and an artificial mask are generated in memory (~259 MB). The demo is visibly labelled and cannot be mixed with real libraries or native/domain files. Open a real saved library or import a real dataset to exit demo mode. The normal workflow is Observations (cards/presets/range sliders and Apply), Data & map (library and advanced display controls), Location (clicked cell and evidence). The basemap still uses its external provider.
