@@ -156,3 +156,11 @@ No new source files required. Inference defaults to weighted geometric compatibi
 No new preprocessing required. Opening the GeoAtlasData root automatically makes raw/land/ne_10m_land.geojson available to the display-mask worker. If absent or invalid, the app uses the bundled generalized world outline. Data & map → Clip heatmap to coastline toggles the mask. Clipping is visual only, and the original land/terrain bundle remains the analytical domain. The artificial demo defaults to unclipped; enable clipping to preview the mask without scientific datasets.
 
 For OpenFreeMap Liberty and Positron, coastline display now preferentially uses the existing street map's water polygons; the local Natural Earth file is only used for independent fallback clipping. The 0.1-degree analytical domain and all processed files remain unchanged.
+
+## Stage a public overview release (STEP 22)
+
+```powershell
+.\.venv\Scripts\python.exe export_catalogue.py --data-dir "E:/GeoAtlasData" --release overview-v1
+```
+
+Stages all 16 core observations and optional countries at E:/GeoAtlasData/public-release/overview-v1. Use --pilot for terrain and tree cover only, or --output to choose another external directory. No source download, regeneration, upload or Git data commit. Gzip compression preserves Float32 bytes, NaN and scientific metadata; both compressed and decoded SHA-256 are recorded. The exporter rejects mismatched source sizes/hashes, invalid manifests, existing release IDs and packages over the default 150 MB budget. Fine TIFFs are not included. Test the exporter with `.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_export_catalogue.py -v`. The output is a staging artifact, not a browser-readable remote library yet. Review source citations and scientific validity before publication.
