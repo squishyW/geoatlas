@@ -32,11 +32,12 @@ export default function WorldMap({ onSelect, onStatus, overlay, opacity, locatio
 
   const [coastline,setCoastline]=useState<{client:CoastlineClient;file:File|null}|null>(null);
   const [coastNote,setCoastNote]=useState('');
-  const coastClient=clipCoast&&coastline?.file===coastlineFile?coastline.client:null;
+  const coastClient=clipCoast&&coastline&&coastline.file===coastlineFile?coastline.client:null;
   useEffect(()=>{
     setCoastline(null);setCoastNote('');
     if(!clipCoast)return;
     const controller=new AbortController();
+    let cancelled=false;
     let client:CoastlineClient;
     try{client=new CoastlineClient();}
     catch(error){setCoastNote('Coastline unavailable: '+(error instanceof Error?error.message:String(error)));return;}
@@ -47,11 +48,11 @@ export default function WorldMap({ onSelect, onStatus, overlay, opacity, locatio
       setCoastline({client,file:coastlineFile});
       setCoastNote(client.label+(client.warning?' · '+client.warning:''));
     }).catch(error=>{
-      if(!controller.signal.aborted||controller.signal.reason instanceof Error&&controller.signal.reason.message==='Coastline initialization timed out')
+      if(!cancelled)
         setCoastNote('Coastline unavailable: '+(error instanceof Error?error.message:String(error)));
       client.dispose();
     }).finally(()=>window.clearTimeout(timer));
-    return ()=>{window.clearTimeout(timer);controller.abort();client.dispose();};
+    return ()=>{cancelled=true;window.clearTimeout(timer);controller.abort();client.dispose();};
   },[clipCoast,coastlineFile]);
 
   function chooseBasemap(mode:BasemapMode){
@@ -134,7 +135,10 @@ export default function WorldMap({ onSelect, onStatus, overlay, opacity, locatio
       }
       signal.throwIfAborted();
       // Water-only tiles need no scientific sampling or GeoTIFF reads.
-      if(mask&&!mask.some(v=>v!==0))return {data:await encodePixels(new Uint8ClampedArray(TILE_SIZE*TILE_SIZE*4))};
+      if(mask&&!mask.some(v=>v!==0)){
+        const data=await encodePixels(new Uint8ClampedArray(TILE_SIZE*TILE_SIZE*4));
+        signal.throwIfAborted();return {data};
+      }
       const coarse=()=>{
         const pixels=overlay.smooth
           ?renderSmoothTile(overlay.smooth,overlay.colorAt,z,x,y)
