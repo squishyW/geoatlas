@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {GLOBAL_GRID} from '../src/grid/GridDefinition.ts';
-import {loadLibrary, loadLibraryNativeFiles, discoverLibrary, openLocalLibrary, prepareLocalSelection} from '../src/layers/LocalLibrary.ts';
+import {loadLibrary, loadLibraryNativeFiles, discoverLibrary, openLocalLibrary, prepareLocalSelection, loadLocalCoastlineFile} from '../src/layers/LocalLibrary.ts';
 import {extraRaster} from '../src/features/ExtraFeatures.ts';
 import {COVER_NATIVE_FILES} from '../src/layers/NativeTileModel.ts';
 import {availableFeatures, datasetFor} from '../src/layers/DatasetStore.ts';
@@ -183,4 +183,12 @@ test('land bundle stays pinned and atomic when unrelated layers are selected',as
   const less=await prepareLocalSelection(start.catalogue,more,[]);
   assert.equal(less.rasters.size,4);
   assert.equal(datasetFor(less,'variability'),datasetFor(start.store,'variability'));
+});
+
+test('optional detailed coastline is discovered from the existing raw land directory',async()=>{
+  const coast=new File(['fixture'],'ne_10m_land.geojson');
+  const root=folder('GeoAtlasData',{raw:folder('raw',{land:folder('land',{'ne_10m_land.geojson':coast})})});
+  assert.equal(await loadLocalCoastlineFile(root),coast);
+  assert.equal(await loadLocalCoastlineFile(folder('processed')),null);
+  assert.equal(await loadLocalCoastlineFile(folder('GeoAtlasData',{raw:folder('raw',{land:folder('land')})})),null);
 });
