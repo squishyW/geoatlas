@@ -27,12 +27,14 @@ scope.onmessage=event=>{
   void (async()=>{
     try{
       if(m.type==='init'){
+        const warnings:string[]=[];
         for(const file of m.files){
           const key=(Object.keys(NATIVE_FILES) as NativeKey[]).find(k=>NATIVE_FILES[k]===file.name);
           if(!key||sources.has(key))throw new Error('Unknown or duplicate detail file: '+file.name);
-          sources.set(key,await openNativeRaster(key,file));
+          try{sources.set(key,await openNativeRaster(key,file));}
+          catch(error){warnings.push(file.name+': '+(error instanceof Error?error.message:String(error)));}
         }
-        scope.postMessage({id:m.id,keys:[...sources.keys()]});
+        scope.postMessage({id:m.id,keys:[...sources.keys()],warnings});
       }else{
         const data=new Map<NativeKey,Float32Array>();
         const keys=new Set<NativeKey>();
