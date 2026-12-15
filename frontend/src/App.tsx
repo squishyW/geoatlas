@@ -487,7 +487,7 @@ export default function App() {
   }
 
   return <div className="app">
-    <header><div><h1>GeoAtlas</h1><p>Geographic inference & exploration</p></div><span className="version">0.0.20 · downloadable scientific overviews</span></header>
+    <header><div><h1>GeoAtlas</h1><p>Geographic inference & exploration</p></div><span className="version">0.0.21 · responsive tile caching</span></header>
     <main>
       <aside>
         <div className="sidebar-tabs" role="group" aria-label="Workspace">
