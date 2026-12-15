@@ -53,3 +53,5 @@ The steps below record the state at each milestone. The [README](README.md) desc
 - STEP 21B follow-up: prefer existing street-map water polygon compositing in Liberty and Positron; retain independent Natural Earth mask only as a fallback. Fixes clipping omissions from generalized outline where scientific data exist. Real small-island data coverage remains separate.
 
 - STEP 22.1–22.2: measured real global overview compression (~89.81 MB excluding duplicate elevation/land and countries), versioned local gzip catalogue exporter and integrity/rollback tests. No deployment or remote reader yet. Next verify actual staged export and implement remote provider plus bounded browser cache; investigate COG/range sources for native detail (~1.80 GB prepared files exceed a single 1 GB site). Verify exact CHELSA citation and source rights before public release.
+
+- STEP 22.3: implemented same-origin remote gzip catalogue reader with bounded downloads, compressed/decoded checksums and shared atomic selection loader; local Vite pilot and tests added. Next verify actual staged release in browser, then persistent cache, publication and native regional delivery.
