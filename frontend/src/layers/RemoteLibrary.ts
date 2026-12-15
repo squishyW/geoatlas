@@ -82,7 +82,7 @@ async function boundedRead(stream:ReadableStream<Uint8Array>|null,max:number,sig
       signal?.throwIfAborted();
       const {done,value}=await reader.read();
       if(done)break;
-      if(length+value.length>max)throw new Error('Remote payload exceeds declared byte limit');
+      if(length+value.length>max)throw new Error('Remote payload exceeds declared byte limit ('+max+' bytes)');
       buffer.set(value,length);length+=value.length;
     }
     signal?.throwIfAborted();
@@ -100,20 +100,55 @@ async function request(url:URL,fetcher:Fetcher,signal?:AbortSignal){
   if(!response.ok)throw new Error('HTTP '+response.status+' for '+url.pathname);
   return response;
 }
+function assetError(url:URL,error:unknown,signal?:AbortSignal):never{
+  signal?.throwIfAborted();
+  throw new Error(url.pathname+': '+(error instanceof Error?error.message:String(error)));
+}
 async function fetchAsset(base:URL,a:Asset,fetcher:Fetcher,signal?:AbortSignal){
   const url=new URL(a.url,base);
-  const bytes=await boundedRead((await request(url,fetcher,signal)).body,a.bytes,signal,a.bytes);
-  await verify(bytes,a.sha256);
-  signal?.throwIfAborted();
-  return bytes;
+  try{
+    const bytes=await boundedRead((await request(url,fetcher,signal)).body,a.bytes,signal,a.bytes);
+    await verify(bytes,a.sha256);
+    signal?.throwIfAborted();
+    return bytes;
+  }catch(error){assetError(url,error,signal);}
 }
 async function rasterFile(base:URL,a:RasterAsset,fetcher:Fetcher,signal?:AbortSignal){
-  const compressed=await fetchAsset(base,a,fetcher,signal);
-  const stream=new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'));
-  const decoded=await boundedRead(stream,a.decodedBytes,signal,a.decodedBytes);
-  await verify(decoded,a.decodedSha256);
-  signal?.throwIfAborted();
-  return new File([decoded],a.file);
+  const url=new URL(a.url,base);
+  try{
+    const response=await request(url,fetcher,signal);
+    // Fetch transparently removes HTTP Content-Encoding. Some static hosts
+    // serve an existing .gz file as Content-Encoding: gzip instead of a
+    // standalone gzip archive. In that case the body may already be decoded.
+    const httpEncoded=Boolean(response.headers.get('Content-Encoding')?.split(',').some(v=>v.trim().toLowerCase()==='gzip'));
+    const limit=httpEncoded?Math.max(a.bytes,a.decodedBytes):a.bytes;
+    const body=await boundedRead(response.body,limit,signal);
+    let decoded:ArrayBuffer;
+    if(body.byteLength===a.bytes){
+      // Usually the body is the stored gzip archive, including when a host
+      // adds an extra HTTP compression layer. Verify it before decompressing.
+      try{
+        await verify(body,a.sha256);
+      }catch(error){
+        // Rare equal-length case: the HTTP-decoded body could have exactly
+        // the same length as the archive. Accept only the decoded hash.
+        if(!httpEncoded||body.byteLength!==a.decodedBytes)throw error;
+        await verify(body,a.decodedSha256);
+        signal?.throwIfAborted();
+        return new File([body],a.file);
+      }
+      const stream=new Blob([body]).stream().pipeThrough(new DecompressionStream('gzip'));
+      decoded=await boundedRead(stream,a.decodedBytes,signal,a.decodedBytes);
+    }else if(httpEncoded&&body.byteLength===a.decodedBytes){
+      decoded=body;
+    }else{
+      throw new Error('Remote payload size mismatch: received '+body.byteLength+
+        ' bytes; expected '+a.bytes+' compressed'+(httpEncoded?' or '+a.decodedBytes+' decoded':''));
+    }
+    await verify(decoded,a.decodedSha256);
+    signal?.throwIfAborted();
+    return new File([decoded],a.file);
+  }catch(error){assetError(url,error,signal);}
 }
 function matchAsset(m:Obj,a:RasterAsset){
   if(m.file!==a.file||m.bytes!==a.decodedBytes||m.sha256!==a.decodedSha256)
