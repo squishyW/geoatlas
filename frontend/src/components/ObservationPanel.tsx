@@ -62,7 +62,7 @@ function RangeCard({id,draft,applied,selected,onPatch,onInspect,disabled}:{
         {f.presets.map(p=><button type="button" key={p.id} disabled={disabled}
           aria-pressed={preset?.id===p.id} onClick={()=>onPatch({...selectPreset(id,draft,p.id),enabled:true})}>{p.label}</button>)}
       </div>
-      {f.observationHint?<details className="clue-advanced"><summary>Adjust index range</summary>{rangeInputs}</details>:rangeInputs}
+      {f.observationHint?<details className="clue-advanced"><summary>{f.unit==='km'?'Adjust distance range':'Adjust index range'}</summary>{rangeInputs}</details>:rangeInputs}
       <details className="clue-advanced"><summary>Exact values & importance</summary>
         <div className="exact-grid">
           {(['min','max','tolerance','weight'] as const).map(key=><label key={key}>{({min:'Minimum',max:'Maximum',tolerance:'Tolerance',weight:'Weight'})[key]}
