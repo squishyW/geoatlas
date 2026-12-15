@@ -164,3 +164,5 @@ For OpenFreeMap Liberty and Positron, coastline display now preferentially uses 
 ```
 
 Stages all 16 core observations and optional countries at E:/GeoAtlasData/public-release/overview-v1. Use --pilot for terrain and tree cover only, or --output to choose another external directory. No source download, regeneration, upload or Git data commit. Gzip compression preserves Float32 bytes, NaN and scientific metadata; both compressed and decoded SHA-256 are recorded. The exporter rejects mismatched source sizes/hashes, invalid manifests, existing release IDs and packages over the default 150 MB budget. Fine TIFFs are not included. Test the exporter with `.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_export_catalogue.py -v`. The output is a staging artifact, not a browser-readable remote library yet. Review source citations and scientific validity before publication.
+
+STEP 22.3: the exported catalogue can now be served locally from frontend/public/catalogue/overview-v1 and opened through the application's published library button. See data/catalogue/README.md for the PowerShell copy and verification commands. No data re-export is required.
