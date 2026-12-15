@@ -79,8 +79,9 @@ export interface LocalEntry {
   readonly folder:string;
   readonly manifests:readonly RasterManifest[];
   readonly keys:readonly LocalFeature[];
-  readonly directory:FileSystemDirectoryHandle;
   readonly manifestText:string;
+  readonly readFiles:(signal?:AbortSignal)=>Promise<File[]>;
+  readonly transferBytes?:number;
 }
 export interface LocalCatalogue {
   readonly entries:readonly LocalEntry[];
@@ -89,13 +90,15 @@ export interface LocalCatalogue {
   readonly countries:CountryDomain|null;
   readonly folders:readonly string[];
   readonly base?:LocalEntry;
+  readonly release?:string;
+  readonly attributionUrl?:string;
 }
 export interface OpenedLocalLibrary extends LoadedLibrary {
   readonly catalogue:LocalCatalogue;
   readonly coastlineFile:File|null;
   readonly coastlineWarning:string;
 }
-function matches(m:RasterManifest,key:LocalFeature):boolean{
+export function matches(m:RasterManifest,key:LocalFeature):boolean{
   if(Object.hasOwn(EXTRA_FEATURES,key)){
     const f=EXTRA_FEATURES[key as ExtraId];
     return m.id===f.id&&m.unit===f.unit;
@@ -127,7 +130,17 @@ async function inspectEntry(dir:FileSystemDirectoryHandle,folder:string,expected
     const file=await (await dir.getFileHandle(m.file)).getFile();
     if(file.size!==m.bytes)throw new Error(folder+': incorrectly sized '+m.file);
   }
-  return {folder,manifests,keys:expected,directory:dir,manifestText};
+  return {folder,manifests,keys:expected,manifestText,async readFiles(signal){
+    signal?.throwIfAborted();
+    const mf=await (await dir.getFileHandle('manifest.json')).getFile();
+    if(await mf.text()!==manifestText)throw new Error(folder+': manifest changed; reopen the library');
+    const files=[mf];
+    for(const m of manifests){
+      signal?.throwIfAborted();
+      files.push(await (await dir.getFileHandle(m.file)).getFile());
+    }
+    return files;
+  }};
 }
 export async function discoverLibrary(root:FileSystemDirectoryHandle):Promise<LocalCatalogue>{
   const processed=await directory(root,'processed')??root;
@@ -187,13 +200,8 @@ export async function prepareLocalSelection(catalogue:LocalCatalogue,previous:Da
       next={rasters:new Map([...next.rasters,...entry.manifests.map(m=>[m.id,previous.rasters.get(m.id)!] as const)])};
       continue;
     }
-    const mf=await (await entry.directory.getFileHandle('manifest.json')).getFile();
-    if(await mf.text()!==entry.manifestText)throw new Error(entry.folder+': manifest changed; reopen the library');
-    const files=[mf];
-    for(const m of entry.manifests){
-      signal?.throwIfAborted();
-      files.push(await (await entry.directory.getFileHandle(m.file)).getFile());
-    }
+    const files=await entry.readFiles(signal);
+    signal?.throwIfAborted();
     next=await importDatasets(next,files);
     signal?.throwIfAborted();
   }
