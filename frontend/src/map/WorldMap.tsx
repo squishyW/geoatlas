@@ -5,6 +5,7 @@ import { renderSmoothTile, SMOOTH_MAX_ZOOM } from '../layers/SmoothTiles';
 import { encodePixels, renderRasterTile, RELIEF_MAX_ZOOM, TILE_SIZE, type RasterOverlay } from '../layers/ReliefTiles';
 
 import { CoastlineClient } from './CoastlineClient';
+import { RenderedTileCache } from './RenderedTileCache';
 import { COAST_MAX_ZOOM,clipPixels,clipEncodedTile } from './CoastlineMask';
 
 export interface Location { lat: number; lon: number }
@@ -76,6 +77,9 @@ export default function WorldMap({ onSelect, onStatus, overlay, opacity, locatio
         style: basemapStyle(basemap,new URL('./ne_110m_land.geojson', import.meta.url).href),
         ...camera.current,minZoom:0,
         renderWorldCopies:false,
+        // Retain more recently visited basemap and raster tiles, within a
+        // per-source cap. The separate PNG cache covers renderer eviction.
+        maxTileCacheSize:128,maxTileCacheZoomLevels:8,
       });
     } catch (error) {
       onStatus('Map initialization failed. Check WebGL support.');
@@ -122,6 +126,8 @@ export default function WorldMap({ onSelect, onStatus, overlay, opacity, locatio
     const map = readyMap;
     if (!map || mapRef.current !== map || !overlay) return;
     const protocol = 'geoatlasrelief' + (++protocolCounter);
+    const cache=new RenderedTileCache();
+    let disposed=false;
     const waterLayers=useStreetWater?waterCoverLayers(basemap,map.getStyle().layers):[];
     const maxZoom=Math.max(overlay.detail?.maxZoom??0,overlay.smooth?SMOOTH_MAX_ZOOM:RELIEF_MAX_ZOOM,coastClient?COAST_MAX_ZOOM:0);
     maplibregl.addProtocol(protocol, async (params, abortController) => {
@@ -130,16 +136,25 @@ export default function WorldMap({ onSelect, onStatus, overlay, opacity, locatio
       abortController.signal.throwIfAborted();
       const [z,x,y] = match.slice(1).map(Number);
       const signal=abortController.signal;
+      const key=z+'/'+x+'/'+y;
+      const cached=cache.get(key);
+      if(cached)return {data:cached};
+      let cacheable=true;
+      const finish=(data:ArrayBuffer)=>{
+        signal.throwIfAborted();
+        if(!disposed&&cacheable)cache.put(key,data);
+        return {data};
+      };
       let mask:Uint8Array|null=null;
       if(coastClient){
         try{mask=await coastClient.tile(z,x,y,signal);}
-        catch(error){signal.throwIfAborted();onStatus('Coastline tile unavailable; unmasked fallback: '+(error instanceof Error?error.message:String(error)));}
+        catch(error){signal.throwIfAborted();cacheable=false;onStatus('Coastline tile unavailable; unmasked fallback: '+(error instanceof Error?error.message:String(error)));}
       }
       signal.throwIfAborted();
       // Water-only tiles need no scientific sampling or GeoTIFF reads.
       if(mask&&!mask.some(v=>v!==0)){
         const data=await encodePixels(new Uint8ClampedArray(TILE_SIZE*TILE_SIZE*4));
-        signal.throwIfAborted();return {data};
+        return finish(data);
       }
       const coarse=()=>{
         const pixels=overlay.smooth
@@ -154,14 +169,16 @@ export default function WorldMap({ onSelect, onStatus, overlay, opacity, locatio
           if(mask)data=await clipEncodedTile(data,mask,signal);
         }catch(error){
           signal.throwIfAborted();
+          cacheable=false;
           onStatus('Native tile unavailable; coarse fallback: '+(error instanceof Error?error.message:String(error)));
           data=await coarse();
         }
       }else data=await coarse();
-      signal.throwIfAborted();
-      return { data };
+      return finish(data);
     });
     const dispose = () => {
+      disposed=true;
+      cache.clear();
       if (mapRef.current === map) {
         for(const water of waterLayers)if(map.getLayer(water.id))map.removeLayer(water.id);
         if (map.getLayer(LAYER)) map.removeLayer(LAYER);
