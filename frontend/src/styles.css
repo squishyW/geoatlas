@@ -173,3 +173,40 @@ button:disabled { opacity:.5; cursor:default; }
 /* Keep the action bar above presets/search and keep selected clues accessible. */
 .observation-list-switch{margin:8px 0;}
 .observation-panel>.observation-actions{margin-top:8px;}
+
+/* Compact inspector status colours, separate from the map palette. */
+.location-inspector { margin-top:16px; }
+.location-inspector h2 { margin-bottom:8px; }
+.location-country { display:block; font-size:17px; }
+.location-coordinates { margin:6px 0 14px; font-size:13px; color:#aab9c1; font-variant-numeric:tabular-nums; }
+.inspector-summary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+.inspector-stat { --match-color:#83b9c9; display:flex; flex-direction:column; gap:5px; background:#14212a; border:1px solid #35444d; border-radius:8px; padding:10px; min-width:0; }
+.inspector-stat > strong { color:var(--match-color); font-size:22px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.inspector-stat > small { font-size:11px; }
+.location-inspector .match-weak { --match-color:#f29c92; }
+.location-inspector .match-partial { --match-color:#e4c078; }
+.location-inspector .match-strong { --match-color:#85c9a0; }
+.location-inspector .match-unknown { --match-color:#aab9c1; }
+.inspector-note { font-size:11px; line-height:1.5; color:#aab9c1; margin:7px 0; }
+.inspector-notice { font-size:12px; line-height:1.45; color:#d5c7a2; border-left:2px solid #aa9565; padding:5px 8px; margin:8px 0; }
+.inspector-filtered { color:#f0bb83; }
+.inspector-single { display:flex; flex-wrap:wrap; justify-content:space-between; gap:5px; border:1px solid #35444d; border-radius:6px; padding:8px; margin:8px 0; }
+.inspector-single strong { color:var(--match-color); font-variant-numeric:tabular-nums; }
+.inspector-clues h3 { font-size:13px; margin:16px 0 8px; }
+.inspector-clues h3 small { font-weight:400; margin-left:6px; }
+.inspector-group,.inspector-section,.inspector-raw-group { border:1px solid #35444d; border-radius:7px; padding:8px; margin:7px 0; min-width:0; }
+.inspector-group > summary,.inspector-section > summary,.inspector-raw-group > summary { cursor:pointer; font-size:12px; font-weight:600; }
+.inspector-group > summary { color:var(--match-color); }
+.inspector-group > summary small,.inspector-section > summary small,.inspector-raw-group > summary small { margin-left:5px; font-weight:400; }
+.inspector-clue { border-top:1px solid #35444d; margin-top:7px; padding-top:7px; display:grid; gap:4px; }
+.inspector-clue-heading { display:flex; justify-content:space-between; gap:8px; align-items:start; font-size:12px; }
+.inspector-clue-heading b { flex-shrink:0; color:var(--match-color); font-variant-numeric:tabular-nums; }
+.inspector-clue-value { font-size:12px; color:#aab9c1; }
+.inspector-clue-value strong { color:#e5e9ec; }
+.inspector-clue > small { font-size:11px; overflow-wrap:anywhere; }
+.inspector-meter { height:4px; border-radius:3px; background:#35444d; overflow:hidden; }
+.inspector-meter span { height:100%; display:block; background:var(--match-color,#83b9c9); }
+.inspector-raw-row { display:flex; justify-content:space-between; align-items:start; gap:8px; border-top:1px solid #35444d; padding:7px 0; font-size:12px; }
+.inspector-raw-row strong { text-align:right; overflow-wrap:anywhere; max-width:55%; font-variant-numeric:tabular-nums; }
+.inspector-raw-row.value-unloaded strong,.inspector-raw-row.value-missing strong { color:#aab9c1; font-weight:400; }
+.inspector-section p { font-size:12px; margin:7px 0; }

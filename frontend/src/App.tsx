@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import WorldMap, { type Location } from './map/WorldMap';
 import ObservationPanel from './components/ObservationPanel';
+import LocationInspector from './components/LocationInspector';
+import type {InspectorClue,InspectorValue} from './features/InspectorPresentation';
 import {loadLandscapeDrafts,type LandscapePreset,type LandscapeLoadMode} from './features/LandscapePresets';
 import {EXTRA_IDS,EXTRA_FEATURES,defaultExtras,extraRaster,bindExtra,validateExtras,unpackRGB,isOccurrence,type ExtraId,type ExtraSetting} from './features/ExtraFeatures';
 import { demoPoint, prepareDemoSelection, type DemoKey } from './layers/DemoLibrary';
@@ -14,8 +16,8 @@ import { PLANT_PROXIMITY,type PlantProximityId } from './features/PlantProximity
 import { switchPlantQuality } from './features/PlantQuality';
 import { emptyStore, importDatasets, datasetFor, availableFeatures, landFractionFor, domainFor, type DatasetStore } from './layers/DatasetStore';
 import type { EvaluatedParameter } from './features/Parameter';
-import { METRICS, METRIC_LABELS, defaultSettings, draftsFrom, applyDrafts, type ObservationDraft } from './features/ObservationSettings';
-import { inferenceStrategy,preferredInferenceMode,meetsEvidenceCoverage,type InferenceMode } from './engine/Inference';
+import { METRICS, defaultSettings, draftsFrom, applyDrafts, type ObservationDraft } from './features/ObservationSettings';
+import { inferenceStrategy,preferredInferenceMode,type InferenceMode } from './engine/Inference';
 import { combineParameters } from './engine/CombinedInference';
 import { NativeDetailClient } from './layers/NativeDetailClient';
 import { interpolateScalar, smoothSampler } from './layers/SmoothTiles';
@@ -277,6 +279,35 @@ export default function App() {
   }, [activeRaster, visible, mode, parameter, landFraction, activeFeature, combined, store, settings, countries, selectedCountries, imagery, restrictImagery, showImagery, eligibility, useDetail, nativeClient, detailFields, smooth, parameters,extraParameters,strategy,minimumCoverage]);
   const displayedValue = location && overlay?.smooth
     ? smoothSampler(GLOBAL_GRID, overlay.smooth)(location.lat, location.lon) : null;
+
+  // Inspection uses the same bound parameters and applied settings as inference.
+  const inspectorValues:InspectorValue[]=[];
+  const inspectorClues:InspectorClue[]=[];
+  if(index!==null&&domain!=='outside'){
+    for(const id of available){
+      const f=feature(id),raster=datasetFor(store,id);
+      const raw=syntheticPoint?syntheticPoint(id):raster?.values[index];
+      const status=!syntheticPoint&&!raster?'unloaded':typeof raw==='number'&&Number.isFinite(raw)?'known':'missing';
+      const value=status==='unloaded'?'Not loaded':status==='known'?f.formatValue(raw!):'No data';
+      inspectorValues.push({id,label:f.label,category:f.category,status,value});
+      const p=parameters[id],setting=settings[id];
+      if(result&&p&&setting.enabled&&setting.weight>0){
+        const {min,max,tolerance}=setting.observation;
+        const unit=f.unit==='1'?'':' '+f.unit;
+        inspectorClues.push({id,label:f.label,value,target:`Target: ${min}–${max}${unit} · tolerance ${tolerance}${unit}`,weight:setting.weight,score:p.scoreAt(index)});
+      }
+    }
+    for(const id of extraAvailable){
+      const f=EXTRA_FEATURES[id],raster=extraRaster(store.rasters,id);
+      const raw=syntheticPoint?syntheticPoint(id):raster?.values[index];
+      const rgb=id==='soilColour'&&typeof raw==='number'?unpackRGB(raw):null;
+      const status=!syntheticPoint&&!raster?'unloaded':(id==='soilColour'?rgb!==null:raw===1)?'known':'missing';
+      const value=status==='unloaded'?'Not loaded':id==='soilColour'?(rgb?'RGB '+rgb.join(', '):'No data'):raw===1?'Recorded presence':'Unknown (no record)';
+      inspectorValues.push({id,label:f.label,category:f.category,status,value});
+      const p=extraParameters.find(p=>p.id===id);
+      if(result&&p&&p.weight>0)inspectorClues.push({id,label:f.label,value,target:id==='soilColour'?'Target: '+extraApplied[id].hex+' · ΔE uncertainty '+extraApplied[id].sigma:'Target: registered presence (not actual distribution)',weight:p.weight,score:p.parameter.scoreAt(index)});
+    }
+  }
 
   async function withSelectedLayers(keys: readonly DemoKey[], apply: (next: DatasetStore) => void, demo=isDemo) {
     selectionRequest.current?.abort();
@@ -692,47 +723,14 @@ export default function App() {
           {(selectedCountries.size > 0 || restrictImagery) && <p className="muted">Excluded cells are transparent; amber cells have unknown eligibility and are not scored.</p>}
         </section>}
         </div>
-        <div hidden={sidebar!=='location'}><section><h2>Selected location</h2>
-          {location ? <>
-            <p>{location.lat.toFixed(4)}°, {location.lon.toFixed(4)}°</p>
-            {cell && <p className="muted">0.1° analytical cell {cell.row}, {cell.column} (coarse inspector)</p>}
-            {fraction !== null && <p>Sampled land fraction: <strong>{(fraction * 100).toFixed(1)}%</strong></p>}
-            {countries && <p>Country / territory: <strong>{selectedCountry?.name ?? 'Unknown / unassigned'}</strong></p>}
-            {imageryAtLocation && <p>TEST imagery: <strong>{imageryAtLocation}</strong></p>}
-            {domain === 'outside' && <p>Outside land domain</p>}
-            {eligible && (selectedCountries.size > 0 || restrictImagery) && <p>Eligibility: <strong>{eligible}</strong></p>}
-            {index !== null && domain !== 'outside' && available.map(id => {
-              const raster=datasetFor(store,id);
-              if(!syntheticPoint&&!raster)return <p key={id}>{feature(id).label}: <strong>Not loaded</strong></p>;
-              const raw = syntheticPoint ? syntheticPoint(id) : raster!.values[index];
-              return <p key={id}>{feature(id).label}: <strong>{Number.isFinite(raw) ? feature(id).formatValue(raw) : 'No data'}</strong></p>;
-            })}
-            {index!==null&&domain!=='outside'&&extraAvailable.map(id=>{
-              const raster=extraRaster(store.rasters,id);
-              if(!syntheticPoint&&!raster)return <p key={id}>{EXTRA_FEATURES[id].label}: <strong>Not loaded</strong></p>;
-              const v=syntheticPoint ? syntheticPoint(id) : raster!.values[index!];
-              const rgb=id==='soilColour'?unpackRGB(v):null;
-              return <p key={id}>{EXTRA_FEATURES[id].label}: <strong>{id==='soilColour'?(rgb?'RGB '+rgb.join(', '):'Unknown'):v===1?'Recorded presence':'Unknown (no record)'}</strong></p>;
-            })}
-            {hasData && !showImagery && mode === 'compatibility' && eligible === 'inside' && <p>Compatibility: <strong>{score === null ? 'Unknown' : score.toFixed(3)}</strong></p>}
-            {displayedValue !== null && (mode === 'combined' || mode === 'compatibility') && <p>Coarse interpolated compatibility: <strong>{displayedValue.toFixed(3)}</strong></p>}
-            {result && !showImagery && (mode === 'combined' || mode === 'coverage') && <>
-              <p>Combined compatibility: <strong>{result.compatibility === null ? 'Unknown' : result.compatibility.toFixed(3)}</strong></p>
-              <div className="inspector-evidence">
-                <p>Evidence coverage: <strong>{result.coverage === null ? 'Unknown' : (result.coverage * 100).toFixed(1) + '%'}</strong></p>
-                <p className="muted">Known observation weight / total applied weight. Not every location has all selected data.</p>
-                {result.coverage!==null&&result.coverage<1&&<p className="muted">Missing clues are excluded from compatibility, not scored as zero.</p>}
-                {minimumCoverage>0&&<p><strong>{meetsEvidenceCoverage(result.coverage,minimumCoverage)?'Meets':'Below'} {Math.round(minimumCoverage*100)}% coverage threshold</strong>{useDetail?' (coarse inspector; native pixels may differ)':''}. {mode==='coverage'?'Evidence map is unfiltered.':'Combined display only; score unchanged.'}</p>}
-              </div>
-              {extraParameters.map(p=>{const s=p.parameter.scoreAt(index!);return <p className="muted" key={p.id}>{EXTRA_FEATURES[p.id].label}: {s===null?'Unknown':s.toFixed(3)} · weight {p.weight}</p>;})}
-              {METRICS.filter(m => settings[m].enabled && parameters[m]).map(m => {
-                const s = parameters[m]!.scoreAt(index!);
-                return <p className="muted" key={m}>{METRIC_LABELS[m]}: {s === null ? 'Unknown' : s.toFixed(3)} · weight {settings[m].weight}</p>;
-              })}
-            </>}
-          </> : <p className="muted">Click the map to inspect a location.</p>}
-        </section></div>
-      </aside>
+        <div hidden={sidebar!=='location'}>
+           <LocationInspector location={location} cell={cell} country={countries?selectedCountry?.name??'Unknown / unassigned':null}
+             fraction={fraction} domain={domain} eligible={eligible} imagery={imageryAtLocation} result={result}
+             clues={inspectorClues} values={inspectorValues} strategy={strategy} minimumCoverage={minimumCoverage} nativeDetail={useDetail}
+             single={hasData&&!showImagery&&mode==='compatibility'&&eligible==='inside'?{label:metricName,score}:null}
+             interpolated={displayedValue!==null&&(mode==='combined'||mode==='compatibility')&&!showImagery?{label:mode==='combined'?'combined':metricName,score:displayedValue}:null}/>
+         </div>
+       </aside>
       <div className="map-panel"><WorldMap onSelect={setLocation} onStatus={setStatus} overlay={overlay} opacity={opacity} location={location} clipCoast={clipCoast&&(isDemo||Boolean(landFraction))} coastlineFile={coastlineFile}/><div className="map-status" role="status">{isDemo?'SYNTHETIC DEMO · ':''}{status} · {overlay ? (showImagery ? 'SYNTHETIC coverage — TEST ONLY' : (mode === 'relief' ? metricName : mode === 'combined' ? 'Combined compatibility ('+strategy+')' : mode === 'coverage' ? 'Evidence coverage' : metricName + ' compatibility') + (useDetail ? ' · native detail on zoom' : overlay.smooth ? ' · smooth / 0.1° data' : ' · 0.1° cells')) : 'No visible scientific layer'}</div>
       {overlay&&!showImagery&&<div className="map-key" aria-label="Map legend">
         <strong>{mode==='relief'?metricName:mode==='coverage'?'Evidence coverage':'Compatibility'}</strong>
