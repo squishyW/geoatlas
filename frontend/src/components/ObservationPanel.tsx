@@ -121,6 +121,6 @@ export default function ObservationPanel({available,extraAvailable,extraDrafts,e
       </details>;
     })}
     <ExtraObservationCards ids={matchingExtras} drafts={extraDrafts} applied={extraApplied} onPatch={onExtraPatch} disabled={disabled} searching={query.trim()!==''}/>
-    <p className="muted">Compatibility is a weighted mean, not a probability. Avoid double-weighting closely related clues (e.g. needleleaf and evergreen needleleaf).</p>
+    <p className="muted">Compatibility is a weighted match score, not a probability. Intersection mode penalizes weak matches. Avoid double-weighting closely related clues (e.g. needleleaf and evergreen needleleaf).</p>
   </section>;
 }
