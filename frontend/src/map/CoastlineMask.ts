@@ -61,10 +61,19 @@ export class CoastlineMask {
     const mask=new Uint8Array(TILE_SIZE*TILE_SIZE);
     const step=360/n/TILE_SIZE;
     const west=x*360/n-180;
+    const lats=Array.from({length:TILE_SIZE},(_,row)=>tilePixelCoordinate(z,x,y,0,row).lat);
+    const north=lats[0],south=lats[TILE_SIZE-1];
+    // Filter once per tile. At high zoom, only edges intersecting its narrow
+    // latitude band are considered. Retain distant longitudes for parity.
+    const candidates=new Set<Edge>();
+    for(let k=bin(south);k<=bin(north);k++)for(const e of this.bins[k]){
+      if(Math.max(e.y1,e.y2)>south&&Math.min(e.y1,e.y2)<=north)candidates.add(e);
+    }
+    const edges=[...candidates];
     for(let row=0;row<TILE_SIZE;row++){
-      const lat=tilePixelCoordinate(z,x,y,0,row).lat;
+      const lat=lats[row];
       const crossings=new Map<number,number[]>();
-      for(const e of this.bins[bin(lat)]){
+      for(const e of edges){
         // Half-open rule avoids double-counting vertices.
         if((e.y1>lat)===(e.y2>lat))continue;
         const lon=e.x1+(lat-e.y1)*(e.x2-e.x1)/(e.y2-e.y1);
@@ -86,7 +95,7 @@ export class CoastlineMask {
     return mask;
   }
 }
-export function clipPixels(pixels:Uint8ClampedArray<ArrayBuffer>,mask:Uint8Array):Uint8ClampedArray<ArrayBuffer>{
+export function clipPixels<T extends ArrayBufferLike>(pixels:Uint8ClampedArray<T>,mask:Uint8Array):Uint8ClampedArray<T>{
   if(pixels.length!==mask.length*4)throw new Error('Coastline mask size mismatch');
   for(let i=0;i<mask.length;i++)if(mask[i]===0)pixels[i*4+3]=0;
   return pixels;
