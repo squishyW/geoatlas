@@ -1,9 +1,10 @@
 import { GLOBAL_GRID } from '../grid/GridDefinition.ts';
+import { EXTRA_IDS,type ExtraId } from '../features/ExtraFeatures.ts';
 import { FEATURES,feature,type FeatureId } from '../features/FeatureRegistry.ts';
 import { parseRasterManifest,type RasterManifest } from './ScalarRaster.ts';
 import { emptyStore } from './DatasetStore.ts';
 import { loadExplorationDomain,type CountryDomain } from './ExplorationDomain.ts';
-import { matches,prepareLocalSelection,type LocalCatalogue,type LocalEntry,type OpenedLocalLibrary } from './LocalLibrary.ts';
+import { matches,prepareLocalSelection,type LocalCatalogue,type LocalEntry,type OpenedLocalLibrary,type LocalFeature } from './LocalLibrary.ts';
 
 // V1 uses only immutable same-origin gzip overviews. Native transport will
 // be added separately; never advertise unsupported resolution levels.
@@ -13,7 +14,7 @@ const MAX_RASTER=GLOBAL_GRID.cellCount*4;
 type Obj=Record<string,unknown>;
 type Asset={url:string;bytes:number;sha256:string};
 type RasterAsset=Asset&{file:string;decodedBytes:number;decodedSha256:string};
-type Bundle={id:string;kind:'scientific'|'countries';features:FeatureId[];required:boolean;manifest:Asset;assets:RasterAsset[]};
+type Bundle={id:string;kind:'scientific'|'countries';features:LocalFeature[];required:boolean;manifest:Asset;assets:RasterAsset[]};
 type Fetcher=typeof fetch;
 
 function object(value:unknown):Obj{
@@ -32,17 +33,20 @@ function descriptor(value:unknown,max:number):Asset{
     !size(a.bytes,max)||!hash(a.sha256))throw new Error('Invalid remote asset descriptor');
   return {url:a.url,bytes:a.bytes,sha256:a.sha256};
 }
+const PREVIEW_EXTRAS:readonly ExtraId[]=['palms','eucalyptus','birch','olive','cactus'];
 function parseCatalogue(value:unknown){
   const root=object(value);
   if(root.schema!=='geoatlas-catalogue-v1'||typeof root.release!=='string'||!/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(root.release)||
-    !Array.isArray(root.bundles)||root.bundles.length<1||root.bundles.length>FEATURES.length+1)throw new Error('Unsupported remote catalogue');
+    !Array.isArray(root.bundles)||root.bundles.length<1||root.bundles.length>FEATURES.length+PREVIEW_EXTRAS.length+1)throw new Error('Unsupported remote catalogue');
+  if(root.localPreview!==undefined&&root.localPreview!==true)throw new Error('Invalid local preview flag');
+  const localPreview=root.localPreview===true;
   const attribution=descriptor(root.attribution,MAX_METADATA);
   if(attribution.url!=='ATTRIBUTION.md')throw new Error('Invalid attribution path');
   const bundles:Bundle[]=root.bundles.map(raw=>{
     const b=object(raw),o=object(b.overview);
     if(typeof b.id!=='string'||!/^[a-z][a-z0-9-]*$/.test(b.id)||
       (b.kind!=='scientific'&&b.kind!=='countries')||typeof b.required!=='boolean'||!Array.isArray(b.features)||
-      b.features.some(f=>!FEATURES.includes(f as FeatureId))||!Array.isArray(b.nativeLevels)||b.nativeLevels.length||
+      b.features.some(f=>!FEATURES.includes(f as FeatureId)&&!(localPreview&&PREVIEW_EXTRAS.includes(f as ExtraId)))||!Array.isArray(b.nativeLevels)||b.nativeLevels.length||
       o.resolutionDegrees!==0.1||!Array.isArray(o.assets))throw new Error('Unsupported remote bundle');
     grid(o.grid);
     const terrain=b.id==='terrain',countries=b.kind==='countries';
@@ -62,14 +66,14 @@ function parseCatalogue(value:unknown){
       return {...d,file:a.file,decodedBytes:a.decodedBytes,decodedSha256:a.decodedSha256};
     });
     if(new Set(assets.map(a=>a.file)).size!==assets.length)throw new Error('Duplicate remote raster');
-    return {id:b.id,kind:b.kind,required:b.required,features:b.features as FeatureId[],manifest,assets};
+    return {id:b.id,kind:b.kind,required:b.required,features:b.features as LocalFeature[],manifest,assets};
   });
   const keys=bundles.flatMap(b=>b.features);
   if(new Set(bundles.map(b=>b.id)).size!==bundles.length||new Set(keys).size!==keys.length||
     bundles.filter(b=>b.required).length!==1)throw new Error('Duplicate or missing required remote bundle');
   const total=attribution.bytes+bundles.reduce((n,b)=>n+b.manifest.bytes+b.assets.reduce((s,a)=>s+a.bytes,0),0);
   if(total>MAX_RELEASE)throw new Error('Remote catalogue exceeds supported release budget');
-  return {release:root.release,attribution,bundles};
+  return {release:root.release,attribution,bundles,localPreview};
 }
 
 async function boundedRead(stream:ReadableStream<Uint8Array>|null,max:number,signal?:AbortSignal,exact?:number):Promise<ArrayBuffer>{
@@ -167,6 +171,8 @@ export async function discoverRemoteLibrary(url:URL,signal?:AbortSignal,fetcher:
   const text=new TextDecoder('utf-8',{fatal:true});
   const response=await request(url,fetcher,signal);
   const parsed=parseCatalogue(JSON.parse(text.decode(await boundedRead(response.body,MAX_METADATA,signal))));
+  if(parsed.localPreview&&!['localhost','127.0.0.1','[::1]'].includes(url.hostname))
+    throw new Error('Local evaluation catalogue may only be opened on localhost');
   const entries:LocalEntry[]=[];
   let countries:CountryDomain|null=null;
   let baseEntry:LocalEntry|undefined;
@@ -215,7 +221,7 @@ export async function discoverRemoteLibrary(url:URL,signal?:AbortSignal,fetcher:
     countries=loaded;
   }
   signal?.throwIfAborted();
-  return {entries,base:baseEntry,features:FEATURES.filter(k=>entries.some(e=>e.keys.includes(k))),extras:[],countries,
+  return {entries,base:baseEntry,features:FEATURES.filter(k=>entries.some(e=>e.keys.includes(k))),extras:EXTRA_IDS.filter(k=>entries.some(e=>e.keys.includes(k))),countries,
     folders:parsed.bundles.map(b=>b.id),release:parsed.release,attributionUrl:new URL(parsed.attribution.url,base).href};
 }
 

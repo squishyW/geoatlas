@@ -60,6 +60,27 @@ OPTIONAL = {
     'vermiculite': ('vermiculite', 'j2014-c2-vermiculite-v1', '%'),
     'mica': ('mica', 'j2014-c2-mica-v1', '%'),
 }
+PLANT_TAXA = ('palms', 'eucalyptus', 'birch', 'olive', 'cactus')
+PREVIEW_ONLY = {'aridity-index': ('aridityIndex', 'global-ai-v3-1970-2000', '1')}
+for taxon in PLANT_TAXA:
+    PREVIEW_ONLY[taxon] = (taxon, 'gbif-presence-' + taxon + '-v1', 'presence')
+    PREVIEW_ONLY[taxon + '-proximity'] = (taxon + 'Nearby', 'gbif-proximity-' + taxon + '-v1', 'km')
+    PREVIEW_ONLY[taxon + '-proximity-extended'] = (taxon + 'NearbyExtended', 'gbif-proximity-' + taxon + '-extended-v1', 'km')
+
+PREVIEW_ATTRIBUTION = """
+## Local evaluation only — not approved for redistribution
+
+- Global Aridity Index v3, 1970–2000: https://doi.org/10.6084/m9.figshare.7504448.v5 ;
+  Zomer, Xu & Trabucco (2022), https://doi.org/10.1038/s41597-022-01493-1.
+  Exact dataset-version redistribution terms remain under review. GeoAtlas averages local ratios;
+  untagged zero background is inferred, not a publisher-confirmed validity mask.
+- GBIF occurrence data: the exact download DOI, contributing dataset keys, licence filter,
+  coordinate uncertainty policy and derivation are in each original scientific manifest.
+  Resolve contributing dataset citations and applicable terms before redistribution.
+  Strict and extended proximity are derived from registered occurrences, not actual species ranges.
+
+This preview is for localhost evaluation. Do not deploy or distribute its files.
+"""
 ATTRIBUTION = """# GeoAtlas overview data attribution
 
 These are GeoAtlas adaptations, not the original publisher files.
@@ -173,13 +194,15 @@ def export_bundle(processed, stage, folder, keys, expected, countries=False):
             'nativeLevels': []}
 
 
-def export_release(data_dir, output, release, pilot=False, max_bytes=250_000_000):
+def export_release(data_dir, output, release, pilot=False, max_bytes=250_000_000, local_preview=False):
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]{0,63}', release):
         raise ValueError('Invalid release ID')
     processed = (data_dir / 'processed').resolve()
     output = output.resolve()
     if output == processed or processed in output.parents:
         raise ValueError('Output must be outside processed data')
+    if pilot and local_preview:
+        raise ValueError('Local preview requires the full overview, not pilot mode')
     if max_bytes <= 0:
         raise ValueError('Invalid export byte budget')
     output.mkdir(parents=True, exist_ok=True)
@@ -202,12 +225,20 @@ def export_release(data_dir, output, release, pilot=False, max_bytes=250_000_000
             for folder, (key, identifier, unit) in OPTIONAL.items():
                 if (processed / folder).is_dir():
                     bundles.append(export_bundle(processed, stage, folder, [key], [('', identifier, unit)]))
+        if local_preview:
+            for folder, (key, identifier, unit) in PREVIEW_ONLY.items():
+                if (processed / folder).is_dir():
+                    bundles.append(export_bundle(processed, stage, folder, [key], [('', identifier, unit)]))
+                else:
+                    print(f'Local preview layer unavailable: {folder}', flush=True)
         if (processed / 'countries').is_dir():
             bundles.append(export_bundle(processed, stage, 'countries', [], [], countries=True))
-        (stage / 'ATTRIBUTION.md').write_text(ATTRIBUTION, encoding='utf-8')
+        (stage / 'ATTRIBUTION.md').write_text(ATTRIBUTION + (PREVIEW_ATTRIBUTION if local_preview else ''), encoding='utf-8')
         catalogue = {'schema': 'geoatlas-catalogue-v1', 'release': release,
                      'attribution': descriptor(stage / 'ATTRIBUTION.md', stage),
                      'bundles': bundles}
+        if local_preview:
+            catalogue['localPreview'] = True
         (stage / 'catalogue.json').write_text(json.dumps(catalogue, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
         total = sum(p.stat().st_size for p in stage.rglob('*') if p.is_file())
         if total > max_bytes:
@@ -228,10 +259,11 @@ def main():
     parser.add_argument('--output', type=Path, help='External staging directory (default: DATA_DIR/public-release)')
     parser.add_argument('--release', required=True, help='Immutable release identifier')
     parser.add_argument('--pilot', action='store_true', help='Only terrain, tree cover and optional countries')
+    parser.add_argument('--local-preview', action='store_true', help='Include local-evaluation GBIF and aridity layers; never deploy this release')
     parser.add_argument('--max-mb', type=int, default=250, help='Maximum total output in decimal MB')
     args = parser.parse_args()
     export_release(args.data_dir, args.output or args.data_dir / 'public-release', args.release,
-                   pilot=args.pilot, max_bytes=args.max_mb * 1_000_000)
+                   pilot=args.pilot, max_bytes=args.max_mb * 1_000_000, local_preview=args.local_preview)
 
 
 if __name__ == '__main__':

@@ -70,3 +70,9 @@ STEP 23.1: exporter includes coast-distance, temperature-range, precipitation-se
 STEP 23.2c: exporter includes all 15 optional J2014-C2 soil layers if present, with attribution. Stage overview-v3 after visual validation. Existing 250 MB budget remains; measure compressed release size. Plant occurrence and direct colour layers are not yet supported by the remote catalogue. Existing overview-v1/v2 remain unchanged.
 
 STEP 23.2e: optional red-soil and yellow-soil index bundles supported; unit `index`, not percent. Existing releases immutable. Generate both and stage a new release after validation.
+
+## STEP 23.5 — overview-v3 local consolidation
+
+The complete local-evaluation catalogue can now include the five GBIF strict presence layers, five strict proximity layers, five extended proximity layers and Global-AI aridity, in addition to the previously registered soil, cover and CHELSA layers. These are opt-in via `--local-preview`; default export excludes them pending attribution/redistribution review. The preview carries a localPreview flag and the reader rejects it on non-loopback origins. This is a guard against accidental use, not a substitute for keeping preview files out of any deployment artifact. Extended raw presence is an intermediate, and baobab and unprepared direct soil colour remain excluded.
+
+Stage from pipeline with `./.venv/Scripts/python.exe export_catalogue.py --data-dir "E:/GeoAtlasData" --release overview-v3 --local-preview`. Keep the existing 250 MB cap until measured. If over budget, report the measured total; do not silently omit datasets. Copy into frontend/public/catalogue/overview-v3 for localhost testing, use ?release=overview-v3. Older releases and default selector remain unchanged. Do not deploy the preview or a Vite dist containing it. Final licence/citation review, actual compressed size, full regression/build and browser verification remain pending.

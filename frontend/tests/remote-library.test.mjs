@@ -48,7 +48,7 @@ function fixture(){
     const data=files.get(String(input));
     return data?new Response(data):new Response('missing',{status:404});
   };
-  return {files,reads,fetcher,catalogue,update,tree:new URL(t.asset.url,base).href};
+  return {files,reads,fetcher,catalogue,update,make,bundle,tree:new URL(t.asset.url,base).href};
 }
 
 test('published catalogue discovers metadata and downloads only required or selected layers',async()=>{
@@ -129,4 +129,21 @@ test('oversize HTTP-decoded raster still rejects rather than bypassing length va
   const start=await openRemoteLibrary(url,undefined,fetcher);
   await assert.rejects(prepareLocalSelection(start.catalogue,start.store,['treeCover']),
     /tree-cover\.f32\.gz: Remote payload exceeds declared byte limit/);
+});
+
+test('local preview supports registered occurrence extras and refuses non-local origins',async()=>{
+  const f=fixture();
+  const p=f.make('palms','palms.f32','gbif-presence-palms-v1','presence',1);
+  f.catalogue.bundles.push(f.bundle('palms',['palms'],false,p.m,[p.asset]));
+  f.update();
+  await assert.rejects(discoverRemoteLibrary(url,undefined,f.fetcher),/Unsupported remote bundle/);
+  f.catalogue.localPreview=true;f.update();
+  await assert.rejects(discoverRemoteLibrary(url,undefined,f.fetcher),/localhost/);
+  const local=new URL(url.pathname,'http://localhost:5173');
+  const fetcher=(input,init)=>f.fetcher(new URL(new URL(input).pathname,url.origin),init);
+  const start=await openRemoteLibrary(local,undefined,fetcher);
+  assert.deepEqual(start.catalogue.extras,['palms']);
+  assert.ok(!start.store.rasters.has(p.m.id));
+  const next=await prepareLocalSelection(start.catalogue,start.store,['palms']);
+  assert.equal(next.rasters.get(p.m.id).values[0],1);
 });
