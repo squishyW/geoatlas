@@ -1,5 +1,6 @@
 import { assertCompatibility, type Compatibility } from '../features/Parameter.ts';
 import type { RasterColor } from './ReliefTiles.ts';
+import {meetsEvidenceCoverage,type InferenceResult} from '../engine/Inference.ts';
 
 export const COMPATIBILITY_PALETTE = [
   { value: 0, color: [35, 54, 74] },
@@ -21,4 +22,11 @@ export function compatibilityColor(score: Compatibility): RasterColor {
     Math.round(a.color[2] + t * (b.color[2] - a.color[2])),
     255,
   ];
+}
+
+// Filter the rendered colour, never the numerical inference result. The
+// caller handles domain masks separately; the Evidence view ignores the gate.
+export function combinedCompatibilityColor(result:InferenceResult,minimum=0,unknown:RasterColor=[0,0,0,0]):RasterColor {
+  if(!meetsEvidenceCoverage(result.coverage,minimum))return [0,0,0,0];
+  return result.compatibility===null?unknown:compatibilityColor(result.compatibility);
 }

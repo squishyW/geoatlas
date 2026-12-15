@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {GeographicGrid, GLOBAL_GRID} from '../src/grid/GridDefinition.ts';
-import {interpolateScalar, renderSmoothTile, smoothSampler, SMOOTH_MAX_ZOOM} from '../src/layers/SmoothTiles.ts';
+import {interpolateScalar, renderSmoothTile, smoothSampler,smoothEvidenceSampler, SMOOTH_MAX_ZOOM} from '../src/layers/SmoothTiles.ts';
 import {tilePixelCoordinate, TILE_SIZE} from '../src/layers/ReliefTiles.ts';
 
 const grid = new GeographicGrid({id:'test',crs:'EPSG:4326',west:0,east:2,south:0,north:2,width:2,height:2});
@@ -80,4 +80,22 @@ test('smooth intersection combines continuous samples before aggregation, withou
   const weak={weight:1,discrete:false,sample:()=>0.25};
   near(smoothSampler(grid,{fields:[a,weak],palette,strategy:'geometric'})(1.5,0.5),0.5);
   near(smoothSampler(grid,{fields:[a,weak],palette,strategy:'arithmetic'})(1.5,0.5),0.625);
+});
+
+test('smooth coverage gate uses weighted known centre evidence without changing inspection scores',()=>{
+  const known={weight:3,discrete:false,sample:()=>1};
+  const sparse={weight:1,discrete:true,sample:()=>null};
+  const palette=()=>[241,125,45,255];
+  const raster={fields:[known,sparse],palette,strategy:'geometric',minimumCoverage:.8};
+  assert.deepEqual(smoothEvidenceSampler(grid,raster)(1.5,.5),{compatibility:1,coverage:.75});
+  assert.equal(smoothSampler(grid,raster)(1.5,.5),1);
+  // A deliberately visible fallback proves filtered partial scores do not leak.
+  const fallback=()=>[190,160,90,180];
+  const tile=renderSmoothTile(raster,fallback,0,0,0);
+  assert.ok(tile.every(v=>v===0));
+  const allowed=renderSmoothTile({...raster,minimumCoverage:.75},fallback,0,0,0);
+  assert.deepEqual([...allowed.slice(0,4)],palette());
+  assert.deepEqual([...renderSmoothTile({...raster,minimumCoverage:0},fallback,0,0,0).slice(0,4)],palette());
+  const missing={...raster,fields:[{...known,sample:()=>null}]};
+  assert.deepEqual([...renderSmoothTile(missing,fallback,0,0,0).slice(0,4)],fallback());
 });

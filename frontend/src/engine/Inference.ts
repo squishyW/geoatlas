@@ -46,3 +46,10 @@ export const preferredInferenceMode:InferenceMode='geometric';
 export function inferenceStrategy(mode:InferenceMode=preferredInferenceMode):InferenceStrategy{
   return mode==='geometric'?weightedGeometric:weightedArithmetic;
 }
+
+// A presentation-only gate. Zero disables it, including for entirely unknown
+// evidence. Small floating-point roundoff at an exact boundary is harmless.
+export function meetsEvidenceCoverage(coverage:number|null,minimum=0):boolean {
+  if(!Number.isFinite(minimum)||minimum<0||minimum>1)throw new RangeError('Minimum coverage must be between 0 and 1');
+  return minimum===0||(coverage!==null&&coverage>0&&coverage+1e-12>=minimum);
+}

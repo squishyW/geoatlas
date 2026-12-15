@@ -6,7 +6,7 @@ import {EXTRA_IDS,EXTRA_FEATURES,defaultExtras,extraRaster,bindExtra,validateExt
 import { demoPoint, prepareDemoSelection, type DemoKey } from './layers/DemoLibrary';
 import { requestDemoRasters } from './layers/DemoWorker';
 import { tilePixelCoordinate, TILE_SIZE, type RasterOverlay } from './layers/ReliefTiles';
-import { COMPATIBILITY_PALETTE, compatibilityColor } from './layers/CompatibilityPalette';
+import { COMPATIBILITY_PALETTE, compatibilityColor,combinedCompatibilityColor } from './layers/CompatibilityPalette';
 import { GLOBAL_GRID } from './grid/GridDefinition';
 
 import { FEATURES, feature, type FeatureId } from './features/FeatureRegistry';
@@ -15,7 +15,7 @@ import { switchPlantQuality } from './features/PlantQuality';
 import { emptyStore, importDatasets, datasetFor, availableFeatures, landFractionFor, domainFor, type DatasetStore } from './layers/DatasetStore';
 import type { EvaluatedParameter } from './features/Parameter';
 import { METRICS, METRIC_LABELS, defaultSettings, draftsFrom, applyDrafts, type ObservationDraft } from './features/ObservationSettings';
-import { inferenceStrategy,preferredInferenceMode,type InferenceMode } from './engine/Inference';
+import { inferenceStrategy,preferredInferenceMode,meetsEvidenceCoverage,type InferenceMode } from './engine/Inference';
 import { combineParameters } from './engine/CombinedInference';
 import { NativeDetailClient } from './layers/NativeDetailClient';
 import { interpolateScalar, smoothSampler } from './layers/SmoothTiles';
@@ -98,6 +98,8 @@ export default function App() {
   const [metric, setMetric] = useState<Metric>(initialMetric);
   const [opacity, setOpacity] = useState(0.65);
   const [strategy,setStrategy]=useState<InferenceMode>(preferredInferenceMode);
+  // 0 = off. This is a display preference, not part of applied observations.
+  const [minimumCoverage,setMinimumCoverage]=useState(0);
   const [mode, setMode] = useState<'relief' | 'compatibility' | 'combined' | 'coverage'>('relief');
   const [extraDrafts,setExtraDrafts]=useState(defaultExtras);
   const [extraApplied,setExtraApplied]=useState(defaultExtras);
@@ -178,6 +180,7 @@ export default function App() {
     if (smooth && mode === 'combined') {
       smoothLayer = {
         strategy,
+        minimumCoverage,
         fields: [
           ...detailFields.map(f => ({ sample: eligibleSample(parameters[f.id]!), weight: f.weight, discrete: false })),
           ...extraParameters.map(p => ({ sample: eligibleSample(p.parameter), weight: p.weight, discrete: isOccurrence(p.id) })),
@@ -243,7 +246,7 @@ export default function App() {
             }else for(let i=0;i<indices.length;i++)values[i]=sample(indices[i])??NaN;
             return {values,weight:p.weight};
           }):[];
-          return nativeClient.render({z,x,y,mode,strategy,fields,extraScores,eligibility:mask,maskLand:Boolean(landFraction&&nativeClient.keys.has('land')),hasLandDomain:Boolean(landFraction),smooth:smooth&&mode!=='coverage'},signal);
+          return nativeClient.render({z,x,y,mode,strategy,minimumCoverage,fields,extraScores,eligibility:mask,maskLand:Boolean(landFraction&&nativeClient.keys.has('land')),hasLandDomain:Boolean(landFraction),smooth:smooth&&mode!=='coverage'},signal);
         },
       } : undefined,
       attribution: Array.from(new Set((mode === 'combined' || mode === 'coverage'
@@ -255,8 +258,9 @@ export default function App() {
         if (status === 'unknown') return [190, 160, 90, 180];
         if (mode === 'combined' || mode === 'coverage') {
           const result = combined.evaluateAt(index);
-          const s = mode === 'coverage' ? result.coverage : result.compatibility;
-          return s === null && landFraction ? [156, 156, 156, 255] : compatibilityColor(s);
+          const unknown=landFraction?[156,156,156,255] as const:[0,0,0,0] as const;
+          if(mode==='combined')return combinedCompatibilityColor(result,minimumCoverage,unknown);
+          return result.coverage===null?unknown:compatibilityColor(result.coverage);
         }
         if (mode === 'compatibility' && parameter) {
           const s = parameter.scoreAt(index);
@@ -267,7 +271,7 @@ export default function App() {
         return activeFeature.rawColor(raw);
       },
     };
-  }, [activeRaster, visible, mode, parameter, landFraction, activeFeature, combined, store, settings, countries, selectedCountries, imagery, restrictImagery, showImagery, eligibility, useDetail, nativeClient, detailFields, smooth, parameters,extraParameters,strategy]);
+  }, [activeRaster, visible, mode, parameter, landFraction, activeFeature, combined, store, settings, countries, selectedCountries, imagery, restrictImagery, showImagery, eligibility, useDetail, nativeClient, detailFields, smooth, parameters,extraParameters,strategy,minimumCoverage]);
   const displayedValue = location && overlay?.smooth
     ? smoothSampler(GLOBAL_GRID, overlay.smooth)(location.lat, location.lon) : null;
 
@@ -536,6 +540,14 @@ export default function App() {
             </div>
             <label className="combine-clues">Combine clues<select value={strategy} onChange={e=>setStrategy(e.target.value as InferenceMode)}><option value="geometric">Intersection (geometric)</option><option value="arithmetic">Average (arithmetic)</option></select></label>
             <p className="muted">{strategy==='geometric'?'Known zero vetoes the match; weak clues reduce it strongly. Unknown evidence is reported separately.':'Strong clues can compensate for weak matches. Unknown evidence is reported separately.'}</p>
+            <details className="evidence-settings">
+              <summary>Minimum evidence coverage <strong>{minimumCoverage===0?'Off':Math.round(minimumCoverage*100)+'%'}</strong></summary>
+              <p className="muted">Not every location contains data for every observation. Scientific datasets have different geographical coverage and missing values. Evidence coverage is the share of selected observation weight with known values at a location, not the chance of a match.</p>
+              <label htmlFor="minimum-coverage">Required coverage: {minimumCoverage===0?'Any (filter off)':Math.round(minimumCoverage*100)+'%'}</label>
+              <input id="minimum-coverage" type="range" min="0" max="100" step="5" value={Math.round(minimumCoverage*100)} onChange={event=>setMinimumCoverage(Number(event.target.value)/100)}/>
+              <div className="evidence-choices" role="group" aria-label="Coverage shortcuts">{[0,.5,.75,1].map(value=><button type="button" key={value} aria-pressed={minimumCoverage===value} onClick={()=>setMinimumCoverage(value)}>{value===0?'Off':Math.round(value*100)+'%'}</button>)}</div>
+              <p className="muted">Only the combined heatmap is filtered. Locations below the threshold have no heatmap colour; their scores are unchanged. The Evidence map remains unfiltered. Missing evidence is not a mismatch. Known values can still be uncertain or biased.</p>
+            </details>
             <div className="quick-opacity"><label htmlFor="quick-opacity">Overlay {Math.round(opacity*100)}%</label><input id="quick-opacity" type="range" min="0" max="1" step="0.05" value={opacity} onChange={e=>setOpacity(Number(e.target.value))}/></div>
             <p className="muted">{useDetail?'Native zoom available: '+detailFields.filter(f=>f.native).map(f=>feature(f.id).label+' (z'+nativeMinZoom(f.native!)+')').join(', ')+'. Other clues remain coarse.':isDemo?'Demo uses artificial 0.1° cells.':'0.1° overview; no active finer source.'}</p>
             {!isDemo&&detailError&&<p className="muted">{detailError}</p>}
@@ -595,7 +607,7 @@ export default function App() {
             </div>
             <p className="muted">{smooth ? 'Smooth interpolation of 0.1° data; does not increase scientific resolution. Evidence coverage and eligibility masks remain discrete.' : 'Discrete scientific samples; finer sources are used automatically when available.'}</p>
             {showImagery ? null : mode === 'relief' ? <div className="legend">{activeFeature.legend.map(s => <div key={s.value}><span style={{background: 'rgb(' + s.color.join(',') + ')'}}/>{s.value.toLocaleString()} {activeFeature.unit}{s.suffix ?? ''}</div>)}</div> :
-              <><div className="legend">{COMPATIBILITY_PALETTE.map(s => <div key={s.value}><span style={{background: 'rgb(' + s.color.join(',') + ')'}}/>{s.value.toFixed(2)}</div>)}</div><p className="muted">{mode === 'coverage' ? '0 = no known evidence; 1 = all active evidence known.' : '0 = no match; 1 = full match.'} {landFraction ? 'Transparent = outside land domain; grey = unknown.' : 'Transparent = no data.'} {mode !== 'coverage' && 'Scores are not probabilities.'}</p></>}
+              <><div className="legend">{COMPATIBILITY_PALETTE.map(s => <div key={s.value}><span style={{background: 'rgb(' + s.color.join(',') + ')'}}/>{s.value.toFixed(2)}</div>)}</div><p className="muted">{mode === 'coverage' ? '0 = no known evidence; 1 = all active evidence known.' : '0 = no match; 1 = full match.'} {landFraction ? 'Transparent = outside land domain; grey = unknown.' : 'Transparent = no data.'} {mode !== 'coverage' && 'Scores are not probabilities.'} {mode==='combined'&&minimumCoverage>0&&' Transparent also means insufficient evidence at the selected threshold.'}</p></>}
             <label className="check-label"><input type="checkbox" checked={clipCoast} disabled={!isDemo&&!landFraction} onChange={e=>setClipCoast(e.target.checked)}/> Clip heatmap to coastline{isDemo?' (demo preview)':''}</label>
             <p className="muted">{isDemo?'Artificial data; clipping is a visual preview only.':landFraction?'Street-map water geometry clips the display when available. Coarse land eligibility still controls inference; clipping cannot restore missing scientific data.':'No land domain loaded. Coastline clipping is disabled to preserve unmasked source values.'}</p>
             {coastlineWarning&&<p className="muted">{coastlineWarning}</p>}
@@ -698,7 +710,12 @@ export default function App() {
             {displayedValue !== null && (mode === 'combined' || mode === 'compatibility') && <p>Coarse interpolated compatibility: <strong>{displayedValue.toFixed(3)}</strong></p>}
             {result && !showImagery && (mode === 'combined' || mode === 'coverage') && <>
               <p>Combined compatibility: <strong>{result.compatibility === null ? 'Unknown' : result.compatibility.toFixed(3)}</strong></p>
-              <p>Evidence coverage: <strong>{result.coverage === null ? 'Unknown' : (result.coverage * 100).toFixed(1) + '%'}</strong></p>
+              <div className="inspector-evidence">
+                <p>Evidence coverage: <strong>{result.coverage === null ? 'Unknown' : (result.coverage * 100).toFixed(1) + '%'}</strong></p>
+                <p className="muted">Known observation weight / total applied weight. Not every location has all selected data.</p>
+                {result.coverage!==null&&result.coverage<1&&<p className="muted">Missing clues are excluded from compatibility, not scored as zero.</p>}
+                {minimumCoverage>0&&<p><strong>{meetsEvidenceCoverage(result.coverage,minimumCoverage)?'Meets':'Below'} {Math.round(minimumCoverage*100)}% coverage threshold</strong>{useDetail?' (coarse inspector; native pixels may differ)':''}. {mode==='coverage'?'Evidence map is unfiltered.':'Combined display only; score unchanged.'}</p>}
+              </div>
               {extraParameters.map(p=>{const s=p.parameter.scoreAt(index!);return <p className="muted" key={p.id}>{EXTRA_FEATURES[p.id].label}: {s===null?'Unknown':s.toFixed(3)} · weight {p.weight}</p>;})}
               {METRICS.filter(m => settings[m].enabled && parameters[m]).map(m => {
                 const s = parameters[m]!.scoreAt(index!);
@@ -714,6 +731,7 @@ export default function App() {
         <div className="map-key-gradient" style={{background:'linear-gradient(90deg, '+(mode==='relief'?activeFeature.legend:COMPATIBILITY_PALETTE).map(s=>'rgb('+s.color.join(',')+')').join(', ')+')'}}/>
         <div className="map-key-labels"><span>{mode==='relief'?activeFeature.legend[0].value+' '+activeFeature.unit:mode==='coverage'?'0%':'0 · No match'}</span><span>{mode==='relief'?activeFeature.legend[activeFeature.legend.length-1].value+' '+activeFeature.unit:mode==='coverage'?'100%':'1 · Full match'}</span></div>
         {mode!=='relief'&&mode!=='coverage'&&<small>Compatibility, not probability</small>}
+        {mode==='combined'&&minimumCoverage>0&&<small>Coverage ≥ {Math.round(minimumCoverage*100)}% · lower coverage hidden</small>}
       </div>}
       </div>
     </main>

@@ -2,7 +2,7 @@ import { GLOBAL_GRID } from '../grid/GridDefinition.ts';
 import { feature, type FeatureId } from '../features/FeatureRegistry.ts';
 import type { ElevationObservation } from '../features/ElevationParameter.ts';
 import { defaultInferenceStrategy,inferenceStrategy,type InferenceMode } from '../engine/Inference.ts';
-import { compatibilityColor } from './CompatibilityPalette.ts';
+import { compatibilityColor,combinedCompatibilityColor } from './CompatibilityPalette.ts';
 import { TILE_SIZE, tilePixelCoordinate, type RasterColor } from './ReliefTiles.ts';
 
 export const DETAIL_MIN_ZOOM = 6;
@@ -55,6 +55,7 @@ export interface NativeTileJob {
   readonly hasLandDomain?:boolean;
   readonly smooth?:boolean;
   readonly strategy?:InferenceMode;
+  readonly minimumCoverage?:number;
 }
 export function tileIndices(z:number,x:number,y:number):Int32Array {
   const n=2**z;
@@ -102,8 +103,8 @@ export function renderNativePixels(job:NativeTileJob, data:ReadonlyMap<NativeKey
       for(let j=0;j<fields.length;j++) evidence[j].score=fields[j].evaluate(fields[j].values[i]);
       for(let j=0;j<extras.length;j++){const v=extras[j].values[i];evidence[fields.length+j].score=Number.isFinite(v)&&v>=0&&v<=1?v:null;}
       const combined=combine(evidence);
-      const score=job.mode==='coverage'?combined.coverage:combined.compatibility;
-      color=score===null?unknown:compatibilityColor(score);
+      color=job.mode==='coverage'?(combined.coverage===null?unknown:compatibilityColor(combined.coverage)):
+        combinedCompatibilityColor(combined,job.minimumCoverage??0,unknown);
     }
     result.set(color,i*4);
   }

@@ -153,3 +153,14 @@ button:disabled { opacity:.5; cursor:default; }
 .landscape-preview strong { font-size:.82rem; }
 .landscape-preview small { font-size:.75rem; opacity:.8; }
 .landscape-presets > button { width:100%; }
+
+.evidence-settings { border:1px solid #35444d; border-radius:8px; padding:9px; margin:9px 0; }
+.evidence-settings summary { cursor:pointer; font-size:12px; }
+.evidence-settings summary strong { float:right; margin-left:6px; }
+.evidence-settings p { margin:7px 0; }
+.evidence-settings input[type=range] { width:100%; accent-color:#79b2bb; }
+.evidence-choices { display:flex; gap:4px; }
+.evidence-choices button { flex:1; min-width:0; padding:5px; font-size:12px; }
+.evidence-choices button[aria-pressed=true] { background:#416573; border-color:#79b2bb; }
+.inspector-evidence { border:1px solid #52636c; border-radius:8px; padding:8px; margin:8px 0; }
+.inspector-evidence p { margin:5px 0; }

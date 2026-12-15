@@ -133,3 +133,20 @@ test('regional cover compatibility and coverage never switch to native pixel sem
     assert.deepEqual(pixel(result,0),[...compatibilityColor(1)]);
   }
 });
+
+test('native combined gate counts coarse and native evidence and leaves other modes unfiltered',()=>{
+  const fine=filled(1000);
+  const fields=[field('elevation','elevation',filled(0),observation,2),
+    {...field('treeCover',undefined,filled(1),observation,1),coarseIsScore:true}];
+  fields[1].coarse[1]=NaN;
+  fields[1].coarse[2]=0;
+  const data=new Map([['elevation',fine],['land',filled(1)]]);
+  const combined={...job,fields,strategy:'geometric',minimumCoverage:.75};
+  const pixels=renderNativePixels(combined,data);
+  assert.deepEqual(pixel(pixels,0),compatibilityColor(1));
+  assert.deepEqual(pixel(pixels,1),[0,0,0,0]);
+  assert.deepEqual(pixel(pixels,2),compatibilityColor(0));
+  assert.deepEqual(pixel(renderNativePixels({...combined,minimumCoverage:0},data),1),compatibilityColor(1));
+  assert.deepEqual(pixel(renderNativePixels({...combined,mode:'coverage'},data),1),compatibilityColor(2/3));
+  assert.deepEqual(pixel(renderNativePixels({...combined,mode:'compatibility',fields:[fields[0]]},data),1),compatibilityColor(1));
+});

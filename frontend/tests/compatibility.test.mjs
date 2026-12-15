@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GLOBAL_GRID } from '../src/grid/GridDefinition.ts';
-import { compatibilityColor, COMPATIBILITY_PALETTE } from '../src/layers/CompatibilityPalette.ts';
+import { compatibilityColor, COMPATIBILITY_PALETTE,combinedCompatibilityColor } from '../src/layers/CompatibilityPalette.ts';
 import { renderRasterTile, renderReliefTile, reliefColor, tilePixelCoordinate, TILE_SIZE } from '../src/layers/ReliefTiles.ts';
 import { elevationParameter } from '../src/features/ElevationParameter.ts';
 
@@ -48,4 +48,18 @@ test('raw relief rendering still works and invalid tiles are rejected', () => {
   for (const [z,x,y] of [[-1,0,0],[7,0,0],[0,1,0],[0,0,-1],[0.5,0,0]]) {
     assert.throws(() => renderRasterTile(() => compatibilityColor(1),z,x,y),RangeError);
   }
+});
+
+test('combined display coverage gate preserves scores, known mismatches and exact threshold',()=>{
+  const partial={compatibility:1,coverage:.75};
+  const unknown=[156,156,156,255];
+  assert.deepEqual(combinedCompatibilityColor(partial,0,unknown),compatibilityColor(1));
+  assert.deepEqual(combinedCompatibilityColor(partial,.75,unknown),compatibilityColor(1));
+  assert.deepEqual(combinedCompatibilityColor(partial,.8,unknown),[0,0,0,0]);
+  assert.deepEqual(partial,{compatibility:1,coverage:.75});
+  assert.deepEqual(combinedCompatibilityColor({compatibility:0,coverage:1},1,unknown),compatibilityColor(0));
+  assert.deepEqual(combinedCompatibilityColor({compatibility:null,coverage:0},0,unknown),unknown);
+  assert.deepEqual(combinedCompatibilityColor({compatibility:null,coverage:0},.5,unknown),[0,0,0,0]);
+  assert.deepEqual(combinedCompatibilityColor({compatibility:1,coverage:1-1e-15},1,unknown),compatibilityColor(1));
+  assert.throws(()=>combinedCompatibilityColor(partial,1.1),RangeError);
 });
