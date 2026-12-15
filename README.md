@@ -12,13 +12,13 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. Run `npm test` for the frontend tests and `npm run build` for the type check and static production bundle. Serve `frontend/dist` over HTTPS or localhost. Map rendering requires WebGL. If the external MapLibre style fails or takes over four seconds to initialize, the app uses a bundled Natural Earth world outline.
+Open the URL printed by Vite. Run `npm test` for the frontend tests and `npm run build` for the type check and static production bundle. Serve `frontend/dist` over HTTPS or localhost. Map rendering requires WebGL. The default basemap is OpenFreeMap Liberty (OpenStreetMap roads and labels; requires an internet connection). If initialization fails or takes over twelve seconds, the app uses a bundled Natural Earth world outline.
 
 ## Explore a map
 
 1. Choose **Load demo datasets** to try artificial landscapes. A browser worker prepares elevation and a land mask. Applying or inspecting another clue generates the additional rasters on demand.
 2. For real geography, prepare a library using the [Python pipeline](pipeline/README.md). Choose its folder in **Data & map**. GeoAtlas discovers supported manifests and loads selected raster bundles on demand, retaining the validated terrain bundle and country domain. Individual manifest/raster imports remain available. Scientific files stay on your machine. A public scientific catalogue is proposed.
-3. Use **Raw layer** to explore a numerical property, or select observations, set ranges or weights and choose **Apply**. **Evidence** shows the fraction of active weight supported at each cell. Compatibility is a weighted mean over the known observations. A high score can have very little supporting evidence.
+3. Use **Raw layer** to explore a numerical property, or select observations, set ranges or weights and choose **Apply**. **Evidence** shows the fraction of active weight supported at each cell. Compatibility defaults to a weighted geometric mean over known observations; arithmetic averaging is selectable for comparison. A high score can have very little supporting evidence.
 4. Click the map and open **Location** for the 0.1° analytical cell. With suitable local GeoTIFFs, zooming can display finer source values while the inspector continues to report the overview cell.
 
 ## Implemented observations
