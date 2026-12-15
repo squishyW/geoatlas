@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {LANDSCAPE_PRESETS,validateLandscapePreset,missingLandscapeClues,loadLandscapeDrafts} from '../src/features/LandscapePresets.ts';
 import {FEATURES,feature} from '../src/features/FeatureRegistry.ts';
 import {defaultSettings,draftsFrom,applyDrafts} from '../src/features/ObservationSettings.ts';
+import {weightedGeometric} from '../src/engine/Inference.ts';
 
 const get=id=>LANDSCAPE_PRESETS.find(p=>p.id===id);
 const enabled=drafts=>FEATURES.filter(id=>drafts[id].enabled);
@@ -60,4 +61,39 @@ test('Mediterranean recipe discriminates warm-season rainfall and very dry annua
   assert.equal(score({...evidence,seasonalRainfallPreference:-.7}),0);
   assert.equal(score({...evidence,precipitation:75}),0);
   assert.deepEqual(missingLandscapeClues(p,FEATURES.filter(id=>id!=='seasonalRainfallPreference')),['seasonalRainfallPreference']);
+});
+
+// Synthetic complete-evidence fixtures exercise the production inference strategy,
+// not geographical calibration or missing-data visualization.
+const landscapeScore=(id,values)=>weightedGeometric(get(id).clues.map(c=>({
+  score:feature(c.id).compile(c.observation)(values[c.id]),weight:c.weight
+}))).compatibility;
+
+test('green hills and dry shrubland favor sufficiently warm summers over tundra',()=>{
+  const hills={localRelief:200,grassCover:60,aridityIndex:.9,warmestMonthTemperature:21};
+  assert.equal(landscapeScore('green-hills',hills),1);
+  assert.equal(landscapeScore('green-hills',{...hills,warmestMonthTemperature:10}),0);
+  const shrubs={shrubCover:50,treeCover:10,aridityIndex:.4,warmestMonthTemperature:25};
+  assert.equal(landscapeScore('dry-shrubland',shrubs),1);
+  assert.equal(landscapeScore('dry-shrubland',{...shrubs,warmestMonthTemperature:10}),0);
+});
+test('desert recipes distinguish annual warmth even for equally hot summers',()=>{
+  const hot={bareCover:75,aridityIndex:.1,temperature:24,warmestMonthTemperature:34};
+  const cold={...hot,temperature:6};
+  assert.equal(landscapeScore('hot-desert',hot),1);
+  assert.equal(landscapeScore('cold-desert',hot),0);
+  assert.equal(landscapeScore('hot-desert',cold),0);
+  assert.equal(landscapeScore('cold-desert',cold),1);
+  const transitional={...hot,temperature:17};
+  assert.ok(landscapeScore('hot-desert',transitional)>0);
+  assert.equal(landscapeScore('cold-desert',transitional),1);
+  assert.equal(landscapeScore('cold-desert',{...cold,warmestMonthTemperature:0}),0);
+});
+test('settled countryside requires nonzero measured built-up cover',()=>{
+  const farm={cropCover:60,builtUpCover:2};
+  assert.equal(landscapeScore('settled-countryside',farm),1);
+  assert.equal(landscapeScore('settled-countryside',{...farm,builtUpCover:0}),0);
+  const sparse=landscapeScore('settled-countryside',{...farm,builtUpCover:.25});
+  assert.ok(sparse>0&&sparse<1);
+  assert.equal(landscapeScore('settled-countryside',{...farm,builtUpCover:20}),0);
 });
