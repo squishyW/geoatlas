@@ -650,7 +650,7 @@ export default function App() {
           </> : <p className="muted">Click the map to inspect a location.</p>}
         </section></div>
       </aside>
-      <div className="map-panel"><WorldMap onSelect={setLocation} onStatus={setStatus} overlay={overlay} opacity={opacity}/><div className="map-status" role="status">{isDemo?'SYNTHETIC DEMO · ':''}{status} · {overlay ? (showImagery ? 'SYNTHETIC coverage — TEST ONLY' : (mode === 'relief' ? metricName : mode === 'combined' ? 'Combined compatibility ('+strategy+')' : mode === 'coverage' ? 'Evidence coverage' : metricName + ' compatibility') + (useDetail ? ' · native detail on zoom' : overlay.smooth ? ' · smooth / 0.1° data' : ' · 0.1° cells')) : 'No visible scientific layer'}</div>
+      <div className="map-panel"><WorldMap onSelect={setLocation} onStatus={setStatus} overlay={overlay} opacity={opacity} location={location}/><div className="map-status" role="status">{isDemo?'SYNTHETIC DEMO · ':''}{status} · {overlay ? (showImagery ? 'SYNTHETIC coverage — TEST ONLY' : (mode === 'relief' ? metricName : mode === 'combined' ? 'Combined compatibility ('+strategy+')' : mode === 'coverage' ? 'Evidence coverage' : metricName + ' compatibility') + (useDetail ? ' · native detail on zoom' : overlay.smooth ? ' · smooth / 0.1° data' : ' · 0.1° cells')) : 'No visible scientific layer'}</div>
       {overlay&&!showImagery&&<div className="map-key" aria-label="Map legend">
         <strong>{mode==='relief'?metricName:mode==='coverage'?'Evidence coverage':'Compatibility'}</strong>
         <div className="map-key-gradient" style={{background:'linear-gradient(90deg, '+(mode==='relief'?activeFeature.legend:COMPATIBILITY_PALETTE).map(s=>'rgb('+s.color.join(',')+')').join(', ')+')'}}/>
