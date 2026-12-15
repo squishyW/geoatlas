@@ -12,7 +12,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. Run `npm test` for the frontend tests and `npm run build` for the type check and static production bundle. Serve `frontend/dist` over HTTPS or localhost. Map rendering requires WebGL. The default basemap is OpenFreeMap Liberty (OpenStreetMap roads and labels; requires an internet connection). If initialization fails or takes over twelve seconds, the app uses a bundled Natural Earth world outline.
+Open the URL printed by Vite. Run `npm test` for the frontend tests and `npm run build` for the type check and static production bundle. Serve `frontend/dist` over HTTPS or localhost. Map rendering requires WebGL. The default basemap is OpenFreeMap Liberty (OpenStreetMap roads and labels; requires an internet connection). If initialization fails or does not initialize within 30 seconds, the app uses a bundled Natural Earth world outline.
 
 ## Explore a map
 
@@ -34,3 +34,5 @@ Open the URL printed by Vite. Run `npm test` for the frontend tests and `npm run
 Country filtering and a synthetic imagery-coverage fixture are available. Real Street View coverage, vehicle metas and licensed community clues are future work. Source adapters and fixture tests have different verification scope from a geographically benchmarked public dataset release.
 
 See the [architecture and coastline design](docs/ARCHITECTURE.md), [public delivery proposal](data/catalogue/README.md), [data sources and attribution](docs/DATA_SOURCES.md) and [roadmap](ROADMAP.md). Application code uses the [MIT licence](LICENSE). Each dataset retains its own licence.
+
+The basemap selector on the map also offers Positron, the previous world reference and the bundled offline outline. Use Reload map / Retry streets to recover after network failures; expand Map resource warning for details.
