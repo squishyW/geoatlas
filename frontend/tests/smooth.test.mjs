@@ -64,3 +64,20 @@ test('high zoom interpolates scalar values before palette and preserves masked c
   const p=tilePixelCoordinate(z,x,y,0,0);
   assert.ok(p.lon>0&&p.lat<0);
 });
+
+test('smooth intersection combines continuous samples before aggregation, without spreading occurrence support',()=>{
+  const a={weight:1,discrete:false,sample:i=>i%2===0?1:0};
+  const b={weight:1,discrete:false,sample:i=>i%2===0?0:1};
+  const plant={weight:1,discrete:true,sample:i=>i===0?1:null};
+  const palette=()=>[0,0,0,0];
+  const sample=smoothSampler(grid,{fields:[a,b],palette,strategy:'geometric'});
+  near(sample(1.5,1),0.5);
+  assert.equal(sample(1.5,0.5),0);
+  assert.equal(sample(1.5,1.5),0);
+  const onlyPlant=smoothSampler(grid,{fields:[plant],palette,strategy:'geometric'});
+  assert.equal(onlyPlant(1.5,0.99),1);
+  assert.equal(onlyPlant(1.5,1.01),null);
+  const weak={weight:1,discrete:false,sample:()=>0.25};
+  near(smoothSampler(grid,{fields:[a,weak],palette,strategy:'geometric'})(1.5,0.5),0.5);
+  near(smoothSampler(grid,{fields:[a,weak],palette,strategy:'arithmetic'})(1.5,0.5),0.625);
+});
