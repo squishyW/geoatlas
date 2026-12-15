@@ -169,3 +169,7 @@ button:disabled { opacity:.5; cursor:default; }
 .active-coverage-filter { display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin:7px 0; }
 .active-coverage-filter small { flex:1; min-width:0; color:#aab9c1; font-size:12px; }
 .active-coverage-filter button { padding:3px 7px; font-size:11px; }
+
+/* Keep the action bar above presets/search and keep selected clues accessible. */
+.observation-list-switch{margin:8px 0;}
+.observation-panel>.observation-actions{margin-top:8px;}

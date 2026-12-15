@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useState,useRef} from 'react';
 import {feature,type FeatureId} from '../features/FeatureRegistry';
 import {LANDSCAPE_PRESETS,missingLandscapeClues,type LandscapePreset,type LandscapeLoadMode} from '../features/LandscapePresets';
 import type {ObservationDrafts} from '../features/ObservationSettings';
@@ -7,13 +7,14 @@ export default function LandscapePresetPicker({available,drafts,activeCount,disa
   available:readonly FeatureId[];drafts:ObservationDrafts;activeCount:number;disabled:boolean;
   onLoad:(preset:LandscapePreset,mode:LandscapeLoadMode)=>void;
 }){
+  const panel=useRef<HTMLDetailsElement>(null);
   const [selected,setSelected]=useState('');
   const [mode,setMode]=useState<LandscapeLoadMode>('replace');
   const preset=LANDSCAPE_PRESETS.find(p=>p.id===selected);
   const missing=preset?missingLandscapeClues(preset,available):[];
   const overlapping=preset?.clues.filter(c=>drafts[c.id].enabled)??[];
   const categories=[...new Set(LANDSCAPE_PRESETS.map(p=>p.category))];
-  return <details className="landscape-presets">
+  return <details className="landscape-presets" ref={panel}>
     <summary><strong>Landscape presets</strong> <small>{LANDSCAPE_PRESETS.filter(p=>!missingLandscapeClues(p,available).length).length} available</small></summary>
     <p className="muted">Start with a landscape, then edit its individual clues. These are exploratory combinations, not formal landscape classifications.</p>
     <label className="landscape-select">Choose landscape
@@ -41,7 +42,7 @@ export default function LandscapePresetPicker({available,drafts,activeCount,disa
       </label>
       <p className="muted">{mode==='replace'?`Replaces ${activeCount} selected draft observation(s), including extra clues. The applied map stays unchanged until Apply.`:
         `Keeps existing clues and their settings, including ${overlapping.length} overlapping preset clue(s). Review correlated parameters before applying.`}</p>
-      <button type="button" className="primary-button" disabled={disabled||missing.length>0} onClick={()=>onLoad(preset,mode)}>Load {preset.clues.length} preset clues</button>
+      <button type="button" className="primary-button" disabled={disabled||missing.length>0} onClick={()=>{onLoad(preset,mode);if(panel.current)panel.current.open=false;}}>Load {preset.clues.length} preset clues</button>
     </>}
   </details>;
 }

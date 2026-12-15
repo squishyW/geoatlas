@@ -21,6 +21,8 @@ import { NativeDetailClient } from './layers/NativeDetailClient';
 import { interpolateScalar, smoothSampler } from './layers/SmoothTiles';
 import { librarySupported, chooseLibrary, rememberedLibrary, rememberLibrary, openLocalLibrary, prepareLocalSelection, loadLibraryNativeFiles, type LibraryHandle, type LoadedLibrary, type LocalCatalogue, type OpenedLocalLibrary } from './layers/LocalLibrary';
 import { openRemoteLibrary } from './layers/RemoteLibrary';
+import {resolveCatalogueRelease} from './layers/CatalogueRelease';
+declare const __GEOATLAS_DEFAULT_RELEASE__: string;
 import { DETAIL_MIN_ZOOM, DETAIL_MAX_ZOOM, tileIndices, nativeMinZoom, nativeAllowedForMode, type NativeFeature, type TileField } from './layers/NativeTileModel';
 import { countryStatus, imageryStatus, imageryColor, intersectDomains, loadExplorationDomain, type CountryDomain, type ImageryDomain } from './layers/ExplorationDomain';
 
@@ -409,8 +411,7 @@ export default function App() {
     selectionRequest.current=request;
     setLibraryLoading(true);setLibraryError('');
     try{
-      const release=new URLSearchParams(window.location.search).get('release')??'overview-v1';
-      if(!/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(release))throw new Error('Invalid published release ID');
+      const release=resolveCatalogueRelease(window.location.search,__GEOATLAS_DEFAULT_RELEASE__);
       const url=new URL('catalogue/'+release+'/catalogue.json',document.baseURI);
       const loaded=await openRemoteLibrary(url,request.signal);
       request.signal.throwIfAborted();
@@ -518,7 +519,7 @@ export default function App() {
   }
 
   return <div className="app">
-    <header><div><h1>GeoAtlas</h1><p>Geographic inference & exploration</p></div><span className="version">0.0.22 · climate & coastal geography</span></header>
+    <header><div><h1>GeoAtlas</h1><p>Geographic inference & exploration</p></div><span className="version">0.0.25 · usability preview</span></header>
     <main>
       <aside>
         <div className="sidebar-tabs" role="group" aria-label="Workspace">
@@ -529,8 +530,8 @@ export default function App() {
         {loading && selectionRequest.current && <p role="status">{isDemo?'Preparing synthetic layers…':'Loading selected scientific layers…'}</p>}
         <div hidden={sidebar!=='observations'}>
           {!hasData?<section className="start-panel"><h2>Start exploring</h2>
-            <p className="muted">Open published scientific data on demand, use your own local library, or try the synthetic demo.</p>
-            <button type="button" className="primary-button" disabled={libraryLoading||loading||domainLoading||detailConnecting} onClick={()=>void openPublishedLibrary()}>Open published datasets</button>
+            <p className="muted">Open the scientific catalogue to start. Local libraries and the synthetic demo are alternatives.</p>
+            <button type="button" className="primary-button" disabled={libraryLoading||loading||domainLoading||detailConnecting} onClick={()=>void openPublishedLibrary()}>Open scientific catalogue</button>
             <button type="button" disabled={libraryLoading||loading||domainLoading||detailConnecting} onClick={()=>void (librarySupported()?openLibrary(Boolean(libraryHandle)):Promise.resolve(setSidebar('data')))}>Open local dataset library</button>
             <button type="button" disabled={libraryLoading||loading||domainLoading||detailConnecting} onClick={loadDemo}>Load demo datasets</button>
             {libraryError&&<p className="error">{libraryError}</p>}
@@ -539,16 +540,13 @@ export default function App() {
               <button type="button" aria-pressed={mode==='combined'&&!showImagery} onClick={()=>{setMode('combined');setShowImagery(false);setVisible(true);}}>Combined heatmap</button>
               <button type="button" aria-pressed={mode==='coverage'&&!showImagery} onClick={()=>{setMode('coverage');setShowImagery(false);setVisible(true);}}>Evidence</button>
             </div>
-            <label className="combine-clues">Combine clues<select value={strategy} onChange={e=>setStrategy(e.target.value as InferenceMode)}><option value="geometric">Intersection (geometric)</option><option value="arithmetic">Average (arithmetic)</option></select></label>
-            <p className="muted">{strategy==='geometric'?'Known zero vetoes the match; weak clues reduce it strongly. Unknown evidence is reported separately.':'Strong clues can compensate for weak matches. Unknown evidence is reported separately.'}</p>
+            {strategy!=='geometric'&&<div className="active-coverage-filter"><small>Matching: Average (arithmetic)</small><button type="button" onClick={()=>setStrategy('geometric')}>Reset</button><button type="button" onClick={()=>setSidebar('data')}>Edit</button></div>}
             {minimumCoverage>0&&<div className="active-coverage-filter">
               <small>Evidence filter: ≥ {Math.round(minimumCoverage*100)}%{mode!=='combined'?' (combined only)':''}</small>
               <button type="button" onClick={()=>setMinimumCoverage(0)} aria-label="Turn off minimum evidence coverage">Off</button>
               <button type="button" onClick={()=>{setSidebar('data');setEvidenceSettingsOpen(true);}}>Edit</button>
             </div>}
             <div className="quick-opacity"><label htmlFor="quick-opacity">Overlay {Math.round(opacity*100)}%</label><input id="quick-opacity" type="range" min="0" max="1" step="0.05" value={opacity} onChange={e=>setOpacity(Number(e.target.value))}/></div>
-            <p className="muted">{useDetail?'Native zoom available: '+detailFields.filter(f=>f.native).map(f=>feature(f.id).label+' (z'+nativeMinZoom(f.native!)+')').join(', ')+'. Other clues remain coarse.':isDemo?'Demo uses artificial 0.1° cells.':'0.1° overview; no active finer source.'}</p>
-            {!isDemo&&detailError&&<p className="muted">{detailError}</p>}
             <ObservationPanel available={available} extraAvailable={extraAvailable} extraDrafts={extraDrafts} extraApplied={extraApplied} onExtraPatch={updateExtra} drafts={drafts} settings={settings} inspected={metric}
               onPatch={updateDraft} onLandscapeLoad={loadLandscape} onPlantQuality={updatePlantQuality} onInspect={inspectFeature} onApply={applyObservation} onClear={clearObservations} error={filterError}
               disabled={libraryLoading||loading||domainLoading||detailConnecting}/>
@@ -599,6 +597,8 @@ export default function App() {
               <button type="button" aria-pressed={!showImagery && mode === 'combined'} onClick={() => {setShowImagery(false); setMode('combined'); setVisible(true);}}>Combined</button>
               <button type="button" aria-pressed={!showImagery && mode === 'coverage'} onClick={() => {setShowImagery(false); setMode('coverage'); setVisible(true);}}>Evidence coverage</button>
             </div>
+            <label className="combine-clues">Combine clues<select value={strategy} onChange={e=>setStrategy(e.target.value as InferenceMode)}><option value="geometric">Intersection (geometric)</option><option value="arithmetic">Average (arithmetic)</option></select></label>
+            <p className="muted">{strategy==='geometric'?'Known zero vetoes the match; weak clues reduce it strongly. Unknown evidence is reported separately.':'Strong clues can compensate for weak matches. Unknown evidence is reported separately.'}</p>
             <details className="evidence-settings" open={evidenceSettingsOpen} onToggle={event=>setEvidenceSettingsOpen(event.currentTarget.open)}>
               <summary>Minimum evidence coverage <strong>{minimumCoverage===0?'Off':Math.round(minimumCoverage*100)+'%'}</strong></summary>
               <p className="muted">Not every location contains data for every observation. Scientific datasets have different geographical coverage and missing values. Evidence coverage is the share of selected observation weight with known values at a location, not the chance of a match.</p>
@@ -611,6 +611,8 @@ export default function App() {
               <button type="button" aria-pressed={smooth} onClick={()=>setSmooth(true)}>Smooth map</button>
               <button type="button" aria-pressed={!smooth} onClick={()=>setSmooth(false)}>Discrete cells</button>
             </div>
+            <p className="muted">{useDetail?'Native zoom available: '+detailFields.filter(f=>f.native).map(f=>feature(f.id).label+' (z'+nativeMinZoom(f.native!)+')').join(', ')+'. Other clues remain coarse.':isDemo?'Demo uses artificial 0.1° cells.':'0.1° overview; no active finer source.'}</p>
+            {!isDemo&&detailError&&<p className="muted">{detailError}</p>}
             <p className="muted">{smooth ? 'Smooth interpolation of 0.1° data; does not increase scientific resolution. Evidence coverage and eligibility masks remain discrete.' : 'Discrete scientific samples; finer sources are used automatically when available.'}</p>
             {showImagery ? null : mode === 'relief' ? <div className="legend">{activeFeature.legend.map(s => <div key={s.value}><span style={{background: 'rgb(' + s.color.join(',') + ')'}}/>{s.value.toLocaleString()} {activeFeature.unit}{s.suffix ?? ''}</div>)}</div> :
               <><div className="legend">{COMPATIBILITY_PALETTE.map(s => <div key={s.value}><span style={{background: 'rgb(' + s.color.join(',') + ')'}}/>{s.value.toFixed(2)}</div>)}</div><p className="muted">{mode === 'coverage' ? '0 = no known evidence; 1 = all active evidence known.' : '0 = no match; 1 = full match.'} {landFraction ? 'Transparent = outside land domain; grey = unknown.' : 'Transparent = no data.'} {mode !== 'coverage' && 'Scores are not probabilities.'} {mode==='combined'&&minimumCoverage>0&&' Transparent also means insufficient evidence at the selected threshold.'}</p></>}
