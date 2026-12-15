@@ -9,7 +9,8 @@ import { COMPATIBILITY_PALETTE, compatibilityColor } from './layers/Compatibilit
 import { GLOBAL_GRID } from './grid/GridDefinition';
 
 import { FEATURES, feature, type FeatureId } from './features/FeatureRegistry';
-import { PLANT_PROXIMITY } from './features/PlantProximityFeatures';
+import { PLANT_PROXIMITY,type PlantProximityId } from './features/PlantProximityFeatures';
+import { switchPlantQuality } from './features/PlantQuality';
 import { emptyStore, importDatasets, datasetFor, availableFeatures, landFractionFor, domainFor, type DatasetStore } from './layers/DatasetStore';
 import type { EvaluatedParameter } from './features/Parameter';
 import { METRICS, METRIC_LABELS, defaultSettings, draftsFrom, applyDrafts, type ObservationDraft } from './features/ObservationSettings';
@@ -126,7 +127,7 @@ export default function App() {
       if (id === 'elevation' && raster.manifest.id === 'etopo-2022-v1-60s-land-mean') key = 'elevation';
       else if (id === 'precipitation' || id === 'temperature') key = id;
       else if (id === 'variability' && useFixedStd) key = 'variability';
-      else if (id==='treeCover'||id==='bareCover'||id==='grassCover'||id==='cropCover') key=id;
+      else if (id==='treeCover'||id==='bareCover'||id==='grassCover'||id==='cropCover'||id==='shrubCover'||id==='builtUpCover') key=id;
       const native = key && nativeClient?.keys.has(key) ? key : undefined;
       return [{id,raster,native,weight:settings[id].weight,observation:settings[id].observation}];
     });
@@ -307,6 +308,11 @@ export default function App() {
 
   function updateDraft(m: Metric, patch: Partial<ObservationDraft>) {
     setDrafts(old => ({ ...old, [m]: { ...old[m], ...patch } }));
+    setFilterError('');
+  }
+
+  function updatePlantQuality(from:PlantProximityId,to:PlantProximityId){
+    setDrafts(old=>switchPlantQuality(old,from,to,available));
     setFilterError('');
   }
 
@@ -524,7 +530,7 @@ export default function App() {
             <p className="muted">{useDetail?'Native zoom available: '+detailFields.filter(f=>f.native).map(f=>feature(f.id).label+' (z'+nativeMinZoom(f.native!)+')').join(', ')+'. Other clues remain coarse.':isDemo?'Demo uses artificial 0.1° cells.':'0.1° overview; no active finer source.'}</p>
             {!isDemo&&detailError&&<p className="muted">{detailError}</p>}
             <ObservationPanel available={available} extraAvailable={extraAvailable} extraDrafts={extraDrafts} extraApplied={extraApplied} onExtraPatch={updateExtra} drafts={drafts} settings={settings} inspected={metric}
-              onPatch={updateDraft} onInspect={inspectFeature} onApply={applyObservation} onClear={clearObservations} error={filterError}
+              onPatch={updateDraft} onPlantQuality={updatePlantQuality} onInspect={inspectFeature} onApply={applyObservation} onClear={clearObservations} error={filterError}
               disabled={libraryLoading||loading||domainLoading||detailConnecting}/>
           </>}
         </div>

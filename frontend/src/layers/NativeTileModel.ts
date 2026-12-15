@@ -13,6 +13,8 @@ export const COVER_NATIVE_FILES = {
   bareCover:'PROBAV_LC100_global_v3.0.1_2019-nrt_Bare-CoverFraction-layer_EPSG-4326.tif',
   grassCover:'PROBAV_LC100_global_v3.0.1_2019-nrt_Grass-CoverFraction-layer_EPSG-4326.tif',
   cropCover:'PROBAV_LC100_global_v3.0.1_2019-nrt_Crops-CoverFraction-layer_EPSG-4326.tif',
+  shrubCover:'PROBAV_LC100_global_v3.0.1_2019-nrt_Shrub-CoverFraction-layer_EPSG-4326.tif',
+  builtUpCover:'PROBAV_LC100_global_v3.0.1_2019-nrt_BuiltUp-CoverFraction-layer_EPSG-4326.tif',
 } as const;
 export const NATIVE_FILES = {
   ...COVER_NATIVE_FILES,

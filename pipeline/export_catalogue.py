@@ -34,6 +34,8 @@ TERRAIN = [
 CLIMATE = {'precipitation': ('chelsa-v2.1-bio12-1981-2010', 'mm/year'),
            'temperature': ('chelsa-v2.1-bio1-1981-2010', '°C')}
 OPTIONAL = {
+    'shrub-cover': ('shrubCover', 'copernicus-lc100-v3.0.1-2019-shrub-cover', '%'),
+    'built-up-cover': ('builtUpCover', 'copernicus-lc100-v3.0.1-2019-built-up-cover', '%'),
     'coast-distance': ('coastDistance', 'natural-earth-v5.1.2-coast-distance-km', 'km'),
     'temperature-range': ('temperatureRange', 'chelsa-v2.1-bio7-1981-2010', '°C'),
     'precipitation-seasonality': ('precipitationSeasonality', 'chelsa-v2.1-bio15-1981-2010', '%'),

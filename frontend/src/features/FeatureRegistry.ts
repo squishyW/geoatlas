@@ -35,7 +35,7 @@ export interface RangeFeature {
   readonly formatValue: (value: number) => string;
 }
 
-export const CATEGORIES = ['Terrain', 'Climate', 'Hydrology', 'Soil & geology', 'Vegetation', 'Architecture', 'History & culture', 'Street View metas'] as const;
+export const CATEGORIES = ['Terrain', 'Climate', 'Hydrology', 'Soil & geology', 'Vegetation', 'Human geography', 'Architecture', 'History & culture', 'Street View metas'] as const;
 
 function terrainFeature(metric: 'variability' | 'localRelief', label: string): RangeFeature {
   const definition = TERRAIN_METRICS[metric];
@@ -72,6 +72,8 @@ export const FEATURE_REGISTRY = {
   bareCover: coverFeature('bareCover'),
   grassCover: coverFeature('grassCover'),
   cropCover: coverFeature('cropCover'),
+  shrubCover: coverFeature('shrubCover'),
+  builtUpCover: coverFeature('builtUpCover'),
   needleleafForest: coverFeature('needleleafForest'),
   broadleafForest: coverFeature('broadleafForest'),
   evergreenNeedleleaf: coverFeature('evergreenNeedleleaf'),

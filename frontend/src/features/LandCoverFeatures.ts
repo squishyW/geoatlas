@@ -19,6 +19,8 @@ export const COVER_LAYERS = {
   bareCover: {folder:'bare-cover',label:'Bare / sparse ground cover',description:'Estimated bare or sparsely vegetated ground fraction, not soil colour or desert climate.',color:[181,113,51]},
   grassCover: {folder:'grass-cover',label:'Grass cover',description:'Estimated herbaceous vegetation cover fraction, not necessarily natural grassland.',color:[99,150,55]},
   cropCover: {folder:'crop-cover',label:'Cropland cover',description:'Estimated crop cover fraction, not crop species, field boundaries or planting season.',color:[170,139,49]},
+  shrubCover: {folder:'shrub-cover',label:'Shrub cover',description:'Estimated low woody vegetation cover, including shrubland; not species or roadside shrub density.',color:[122,120,49]},
+  builtUpCover: {folder:'built-up-cover',label:'Built-up cover',description:'Estimated built-up ground cover, not population density or the number of visible buildings.',color:[121,86,111]},
   ...FOREST_LAYERS,
 } as const;
 export type CoverFeatureId = keyof typeof COVER_LAYERS;
@@ -37,7 +39,13 @@ export function coverFeature(id:CoverFeatureId):RangeFeature {
     },
   };
   const forest=Object.hasOwn(FOREST_LAYERS,id);
-  const presets=[
+  const builtUp=id==='builtUpCover';
+  const presets=builtUp?[
+    {id:'remote',label:'Little or no built-up land',observation:{min:0,max:1,tolerance:2}},
+    {id:'rural',label:'Sparse settlement',observation:{min:0.5,max:5,tolerance:3}},
+    {id:'settled',label:'Built-up landscape',observation:{min:5,max:25,tolerance:10}},
+    {id:'urban',label:'Strongly built-up',observation:{min:25,max:100,tolerance:15}},
+  ]:[
     ...(forest?[{id:'present',label:'Present (5% or more)',observation:{min:5,max:100,tolerance:5}}]:[]),
     {id:'almost-none',label:'Almost none',observation:{min:0,max:5,tolerance:5}},
     {id:'sparse',label:'Sparse',observation:{min:5,max:20,tolerance:10}},
@@ -54,9 +62,9 @@ export function coverFeature(id:CoverFeatureId):RangeFeature {
       Math.round(start[2]+t*(layer.color[2]-start[2])),255];
   };
   return {
-    kind:'range',label:layer.label,category:'Vegetation',subcategory:forest?'Forest types':undefined,unit:'%',datasetIds:[datasetId],
+    kind:'range',label:layer.label,category:builtUp?'Human geography':'Vegetation',subcategory:forest?'Forest types':undefined,unit:'%',datasetIds:[datasetId],
     description:layer.description+(forest?' Share of classified terrestrial pixels, not canopy cover or species presence. Do not double-weight overlapping forest clues.':'')+' Copernicus LC100, 2019; regional average. Presets are exploratory.',
-    defaultEnabled:false,defaultObservation:{...presets[forest?0:2].observation},presets,
+    defaultEnabled:false,defaultObservation:{...presets[forest?0:builtUp?1:2].observation},presets,
     compile:o=>parameter.compile(o),validate:o=>{parameter.compile(o);},
     bind(raster,observation){
       if(raster.manifest.id!==datasetId||raster.manifest.unit!=='%'||

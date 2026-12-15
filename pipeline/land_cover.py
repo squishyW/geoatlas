@@ -23,6 +23,8 @@ LAYERS = {
     'bare-cover': ('Bare', 'f2c9432c37ced7af02b6d9207036c2dc'),
     'grass-cover': ('Grass', '129da8d091706d52e98e4d253a49a1ba'),
     'crop-cover': ('Crops', '70fbae5079a9af854025abe33a4aecde'),
+    'shrub-cover': ('Shrub', '5da6afc41700b9b4e7e9d130e5a8a6a4'),
+    'built-up-cover': ('BuiltUp', 'ea75607eebe5ce1ea2171e6bcac1c8c5'),
 }
 
 

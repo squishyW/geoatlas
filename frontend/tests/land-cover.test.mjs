@@ -28,3 +28,10 @@ test('fraction raster binding preserves valid zero and unknown values',()=>{
   assert.deepEqual([0,1,2,3,4].map(i=>p.scoreAt(i)),[1,1,0.5,null,null]);
   assert.throws(()=>feature('bareCover').bind(raster,f.defaultObservation),/Expected aligned/);
 });
+
+test('new cover layers are distinct and built-up has settlement-specific presets',()=>{
+  assert.equal(feature('shrubCover').category,'Vegetation');
+  assert.equal(feature('builtUpCover').category,'Human geography');
+  assert.equal(feature('builtUpCover').presets[0].observation.max,1);
+  assert.notEqual(feature('shrubCover').datasetIds[0],feature('builtUpCover').datasetIds[0]);
+});

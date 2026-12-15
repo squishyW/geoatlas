@@ -20,6 +20,8 @@ export function demoSample(lat:number,lon:number):Record<FeatureId,number>&{land
   const bareCover=clamp(80*(1-wet)*ridge,0,100);
   const grassCover=Math.min(100-treeCover-bareCover,45*(1-ridge));
   const cropCover=Math.min(100-treeCover-bareCover-grassCover,60*(1-ridge)*wet);
+  const shrubCover=Math.min(Math.max(0,100-treeCover-bareCover-grassCover-cropCover),35*(1-wet));
+  const builtUpCover=Math.min(Math.max(0,100-treeCover-bareCover-grassCover-cropCover-shrubCover),20*wet*(1-ridge));
   // Artificial forest-class shares: mutually exclusive subtype fractions.
   const needle=0.15+0.65*(wave+1)/2;
   const mixedForest=treeCover*0.15*ridge;
@@ -40,7 +42,7 @@ export function demoSample(lat:number,lon:number):Record<FeatureId,number>&{land
     precipitation:80+2600*wet,temperature:clamp(12+24*wave-0.003*elevation,-80,60),
     coastDistance:Math.max(0,800*(Math.sin(2*x+3*y)+0.65*Math.cos(5*y-2*x)+0.8)),
     temperatureRange:5+55*Math.abs(wave),precipitationSeasonality:10+180*(1-wet),driestMonth:200*wet**2,
-    treeCover,bareCover,grassCover,cropCover,needleleafForest,broadleafForest,evergreenNeedleleaf,deciduousNeedleleaf,evergreenBroadleaf,deciduousBroadleaf,mixedForest};
+    treeCover,bareCover,grassCover,cropCover,shrubCover,builtUpCover,needleleafForest,broadleafForest,evergreenNeedleleaf,deciduousNeedleleaf,evergreenBroadleaf,deciduousBroadleaf,mixedForest};
 }
 function generatedRaster(id:string,unit:string,values:Float32Array,validCells:number):ScalarRaster{
   return {values,manifest:{id,unit,grid:GLOBAL_GRID.definition,file:'in-memory-demo.f32',

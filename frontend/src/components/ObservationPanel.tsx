@@ -4,7 +4,8 @@ import {EXTRA_FEATURES,type ExtraId,type ExtraSettings,type ExtraSetting} from '
 import {FEATURES,feature,findPreset,type FeatureId} from '../features/FeatureRegistry';
 import {presetForDraft,selectPreset,type ObservationDraft,type ObservationDrafts,type ObservationSettings} from '../features/ObservationSettings';
 import {rangeControl,sliderBounds,moveRangeThumb} from '../features/ObservationControls';
-import {PLANT_PROXIMITY} from '../features/PlantProximityFeatures';
+import {PLANT_PROXIMITY,type PlantProximityId} from '../features/PlantProximityFeatures';
+import {isPlantProximity,otherPlantQuality,visiblePlantQuality,type PlantQualityPreferences} from '../features/PlantQuality';
 
 interface Props{
   available:readonly FeatureId[];
@@ -16,6 +17,7 @@ interface Props{
   settings:ObservationSettings;
   inspected:FeatureId;
   onPatch:(id:FeatureId,patch:Partial<ObservationDraft>)=>void;
+  onPlantQuality:(from:PlantProximityId,to:PlantProximityId)=>void;
   onInspect:(id:FeatureId,mode:'relief'|'compatibility')=>void;
   onApply:()=>void;
   onClear:()=>void;
@@ -23,13 +25,15 @@ interface Props{
   disabled?:boolean;
 }
 
-function RangeCard({id,draft,applied,selected,onPatch,onInspect,disabled}:{
+function RangeCard({id,draft,applied,selected,onPatch,onInspect,disabled,plantQuality}:{
   id:FeatureId;draft:ObservationDraft;applied:ObservationSettings[FeatureId];selected:boolean;
   onPatch:(patch:Partial<ObservationDraft>)=>void;
   onInspect:(mode:'relief'|'compatibility')=>void;disabled:boolean;
+  plantQuality?:{extended:boolean;canSwitch:boolean;onSwitch:()=>void;otherApplied:boolean};
 }){
   const [expanded,setExpanded]=useState(false);
   const f=feature(id),preset=presetForDraft(id,draft);
+  const label=isPlantProximity(id)?PLANT_PROXIMITY[id].label:f.label;
   const control=rangeControl(id,draft),[lo,hi]=sliderBounds(id,draft);
   const changed=draft.enabled!==applied.enabled || (draft.enabled &&
     (Number(draft.min)!==applied.observation.min||Number(draft.max)!==applied.observation.max||
@@ -50,20 +54,25 @@ function RangeCard({id,draft,applied,selected,onPatch,onInspect,disabled}:{
   return <article className={'clue-card'+(draft.enabled?' clue-active':'')}>
     <div className="clue-heading">
       <label className="check-label"><input type="checkbox" checked={draft.enabled} disabled={disabled}
-        onChange={e=>{onPatch({enabled:e.target.checked});setExpanded(e.target.checked);}}/><strong>{f.label}</strong></label>
+        onChange={e=>{onPatch({enabled:e.target.checked});setExpanded(e.target.checked);}}/><strong>{label}</strong></label>
       <button type="button" className="quiet-button" aria-expanded={open} disabled={disabled}
         onClick={()=>setExpanded(!expanded)}>
         {open?'Collapse':'Edit'}
       </button>
     </div>
     <div className="clue-subtitle">{draft.enabled?(preset?.label??'Custom')+' · '+draft.min+'–'+draft.max+' '+f.unit:'Not selected'}{changed?' · unapplied':''}</div>
-    {f.observationHint&&<small className="muted">{f.observationHint}</small>}
+    {f.observationHint&&<small className="muted">{plantQuality?'Registered GBIF observations only; low scores do not establish absence.':f.observationHint}</small>}
     {open&&<div className="clue-body">
       <div className="preset-chips" aria-label={f.label+' presets'}>
         {f.presets.map(p=><button type="button" key={p.id} disabled={disabled}
           aria-pressed={preset?.id===p.id} onClick={()=>onPatch({...selectPreset(id,draft,p.id),enabled:true})}>{p.label}</button>)}
       </div>
       {f.observationHint?<details className="clue-advanced"><summary>{f.unit==='km'?'Adjust distance range':'Adjust index range'}</summary>{rangeInputs}</details>:rangeInputs}
+      {plantQuality&&<details className="clue-advanced"><summary>Data quality</summary>
+        <label className="check-label"><input type="checkbox" checked={!plantQuality.extended} disabled={disabled||!plantQuality.canSwitch} onChange={plantQuality.onSwitch}/>Strict coordinate quality</label>
+        <p className="muted">{plantQuality.extended?'Extended: includes otherwise qualifying records with unspecified positional uncertainty.':'Strict: requires known positional uncertainty within the import limit.'}{!plantQuality.canSwitch?' Alternative dataset not available in this library.':''}</p>
+        {plantQuality.otherApplied&&<small>Other quality mode is still applied. Apply observations to switch.</small>}
+      </details>}
       <details className="clue-advanced"><summary>Exact values & importance</summary>
         <div className="exact-grid">
           {(['min','max','tolerance','weight'] as const).map(key=><label key={key}>{({min:'Minimum',max:'Maximum',tolerance:'Tolerance',weight:'Weight'})[key]}
@@ -82,9 +91,11 @@ function RangeCard({id,draft,applied,selected,onPatch,onInspect,disabled}:{
   </article>;
 }
 
-export default function ObservationPanel({available,extraAvailable,extraDrafts,extraApplied,onExtraPatch,drafts,settings,inspected,onPatch,onInspect,onApply,onClear,error,disabled=false}:Props){
+export default function ObservationPanel({available,extraAvailable,extraDrafts,extraApplied,onExtraPatch,drafts,settings,inspected,onPatch,onPlantQuality,onInspect,onApply,onClear,error,disabled=false}:Props){
   const [category,setCategory]=useState('All');
   const [query,setQuery]=useState('');
+  const [plantPreferences,setPlantPreferences]=useState<PlantQualityPreferences>({});
+  const visiblePlants=visiblePlantQuality(available,drafts,plantPreferences);
   const categories=['All',...new Set([...available.map(id=>feature(id).category),...extraAvailable.map(id=>EXTRA_FEATURES[id].category)])];
   const active=available.filter(id=>drafts[id].enabled);
   const applied=available.filter(id=>settings[id].enabled);
@@ -92,7 +103,7 @@ export default function ObservationPanel({available,extraAvailable,extraDrafts,e
   const appliedExtras=extraAvailable.filter(id=>extraApplied[id].enabled);
   const activeCount=active.length+activeExtras.length;
   const effectiveCategory=categories.includes(category)?category:'All';
-  const matching=FEATURES.filter(id=>available.includes(id)&&(effectiveCategory==='All'||feature(id).category===effectiveCategory)&&
+  const matching=FEATURES.filter(id=>available.includes(id)&&(!isPlantProximity(id)||visiblePlants.includes(id))&&(effectiveCategory==='All'||feature(id).category===effectiveCategory)&&
     (feature(id).label+' '+feature(id).category+' '+(feature(id).subcategory??'')).toLowerCase().includes(query.trim().toLowerCase()));
   const matchingExtras=extraAvailable.filter(id=>(effectiveCategory==='All'||EXTRA_FEATURES[id].category===effectiveCategory)&&
     (EXTRA_FEATURES[id].label+' '+EXTRA_FEATURES[id].category+(id==='soilColour'?' soil colour color':' individual trees plants')).toLowerCase().includes(query.trim().toLowerCase()));
@@ -114,7 +125,7 @@ export default function ObservationPanel({available,extraAvailable,extraDrafts,e
       {error&&<p className="error" role="alert">{error}</p>}
     </div>
     {activeCount>0&&<div className="selected-clues">{active.map(id=><button type="button" key={id} disabled={disabled}
-      onClick={()=>onPatch(id,{enabled:false})} aria-label={'Remove '+feature(id).label}>{feature(id).label} ×</button>)}{activeExtras.map(id=><button type="button" key={id} disabled={disabled} onClick={()=>onExtraPatch(id,{enabled:false})} aria-label={'Remove '+EXTRA_FEATURES[id].label}>{EXTRA_FEATURES[id].label} ×</button>)}</div>}
+      onClick={()=>onPatch(id,{enabled:false})} aria-label={'Remove '+feature(id).label}>{(isPlantProximity(id)?PLANT_PROXIMITY[id].label:feature(id).label)} ×</button>)}{activeExtras.map(id=><button type="button" key={id} disabled={disabled} onClick={()=>onExtraPatch(id,{enabled:false})} aria-label={'Remove '+EXTRA_FEATURES[id].label}>{EXTRA_FEATURES[id].label} ×</button>)}</div>}
     {!matching.length&&!matchingExtras.length&&<p className="muted">No matching loaded parameters.</p>}
     {matching.filter(id=>!feature(id).subcategory).map(id=><RangeCard key={id} id={id} draft={drafts[id]} applied={settings[id]} selected={id===inspected}
       disabled={disabled} onPatch={patch=>onPatch(id,patch)} onInspect={mode=>onInspect(id,mode)}/>)}
@@ -122,9 +133,15 @@ export default function ObservationPanel({available,extraAvailable,extraDrafts,e
       const ids=matching.filter(id=>feature(id).subcategory===group);
       return <details key={group} className="clue-subcategory" open={query.trim()!==''?true:undefined}>
         <summary>{group} <small>{ids.filter(id=>drafts[id].enabled).length} selected / {ids.length}</small></summary>
-        {group.startsWith('Plant proximity')&&<p className="muted"><strong>Registered observations only.</strong> These maps show distance to reported GBIF records, not actual plant distribution or abundance. Coverage is uneven across countries. {group.endsWith('extended')?'Includes otherwise qualifying records with unknown positional uncertainty.':'Only records with known positional uncertainty within the import limit.'} Choose one mode per plant.</p>}
-        {ids.map(id=><RangeCard key={id} id={id} draft={drafts[id]} applied={settings[id]} selected={id===inspected}
-          disabled={disabled} onPatch={patch=>onPatch(id,patch)} onInspect={mode=>onInspect(id,mode)}/>)}
+        {group==='Plant proximity'&&<p className="muted"><strong>Registered observations only.</strong> Distance to reported GBIF records, not actual distribution or abundance. Coverage is uneven. Extended data are preferred when available; strict quality is in each clue’s advanced settings.</p>}
+        {ids.map(id=><RangeCard key={isPlantProximity(id)?PLANT_PROXIMITY[id].taxon:id} id={id} draft={drafts[id]} applied={settings[id]} selected={id===inspected}
+          plantQuality={isPlantProximity(id)?{extended:PLANT_PROXIMITY[id].extended,canSwitch:available.includes(otherPlantQuality(id)),
+            otherApplied:settings[otherPlantQuality(id)].enabled,onSwitch:()=>{
+              const other=otherPlantQuality(id);
+              setPlantPreferences(old=>({...old,[PLANT_PROXIMITY[id].taxon]:PLANT_PROXIMITY[other].extended}));
+              onPlantQuality(id,other);
+            }}:undefined}
+          disabled={disabled} onPatch={patch=>onPatch(id,patch)} onInspect={mode=>onInspect(id,mode)}/>)} 
       </details>;
     })}
     <ExtraObservationCards ids={matchingExtras} drafts={extraDrafts} applied={extraApplied} onPatch={onExtraPatch} disabled={disabled} searching={query.trim()!==''}/>

@@ -5,7 +5,7 @@ from rasterio.io import MemoryFile
 from rasterio.transform import from_bounds
 import rasterio
 from rasterio.warp import reproject, Resampling
-from land_cover import aggregate_cover
+from land_cover import aggregate_cover, filename, LAYERS
 
 
 class CoverTests(unittest.TestCase):
@@ -55,3 +55,9 @@ class CoverTests(unittest.TestCase):
                     with self.subTest(tile_size=size):
                         actual = aggregate_cover(src,9,7,bounds,tile_size=size)
                         np.testing.assert_allclose(actual,expected,atol=1e-4,equal_nan=True)
+
+    def test_new_pinned_cover_layers(self):
+        self.assertIn('2019-nrt_Shrub-CoverFraction', filename('shrub-cover'))
+        self.assertIn('2019-nrt_BuiltUp-CoverFraction', filename('built-up-cover'))
+        self.assertEqual(LAYERS['shrub-cover'][1], '5da6afc41700b9b4e7e9d130e5a8a6a4')
+        self.assertEqual(LAYERS['built-up-cover'][1], 'ea75607eebe5ce1ea2171e6bcac1c8c5')

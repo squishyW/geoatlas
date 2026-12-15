@@ -34,7 +34,7 @@ export function plantProximityFeature(key:PlantProximityId):RangeFeature {
     {id:'regional',label:'Nearby records',observation:{min:0,max:25,tolerance:100}},
     {id:'broad',label:'Broad region',observation:{min:0,max:100,tolerance:200}},
   ];
-  return {kind:'range',label:label+' nearby'+(extended?' (extended)':' (strict)'),category:'Vegetation',subcategory:extended?'Plant proximity — extended':'Plant proximity — strict',
+  return {kind:'range',label:label+' nearby'+(extended?' (extended)':' (strict)'),category:'Vegetation',subcategory:'Plant proximity',
     unit:'km',datasetIds:[id],defaultEnabled:false,defaultObservation:presets[1].observation,presets,
     observationHint:'Registered GBIF observations only. '+(extended?'Includes records with unspecified positional uncertainty. ':'Known coordinate uncertainty within import limit. ')+'Not a species distribution or abundance map. Low scores can reflect missing records, not absence.',
     description:'Great-circle distance to the centre of the nearest occupied 0.1° cell. Historical and cultivated records, sampling bias and straight-line crossings of water apply. The score fades outside the selected distance band but has a 0.15 floor to avoid a hard exclusion from missing records. The floor and distance presets are heuristic. Do not combine strict and extended modes or recorded presence of the same taxon.',
