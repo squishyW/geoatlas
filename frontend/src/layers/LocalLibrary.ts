@@ -5,6 +5,7 @@ import { emptyStore, importDatasets, LAND_FRACTION_ID, type DatasetStore } from 
 import { loadExplorationDomain, type CountryDomain } from './ExplorationDomain.ts';
 import { NATIVE_FILES, COVER_NATIVE_FILES } from './NativeTileModel.ts';
 import { EXTRA_FEATURES } from '../features/ExtraFeatures.ts';
+import { SOIL_FOLDERS } from '../features/SoilFeatures.ts';
 import { GEOGRAPHY_FOLDERS } from '../features/GeographyFeatures.ts';
 import { COVER_FOLDERS } from '../features/LandCoverFeatures.ts';
 
@@ -156,7 +157,7 @@ export async function discoverLibrary(root:FileSystemDirectoryHandle):Promise<Lo
   }
   // Supported feature definitions still determine which folders are accepted.
   // The actual raster filenames, hashes and units come from their manifests.
-  const names=['precipitation','temperature',...COVER_FOLDERS,...GEOGRAPHY_FOLDERS,...Object.values(EXTRA_FEATURES).map(f=>f.folder)];
+  const names=['precipitation','temperature',...COVER_FOLDERS,...GEOGRAPHY_FOLDERS,...SOIL_FOLDERS,...Object.values(EXTRA_FEATURES).map(f=>f.folder)];
   for(const name of names){
     const dir=await directory(processed,name);
     if(!dir)continue;

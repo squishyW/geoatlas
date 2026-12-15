@@ -63,6 +63,15 @@ class ExportCatalogueTests(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             exporter.export_release(self.root, self.output, 'v1', pilot=True)
 
+    def test_soil_optional_registration(self):
+        expected = {'soil-clay': 'soilClay', 'soil-silt': 'soilSilt', 'soil-sand': 'soilSand',
+                    'hematite': 'hematite', 'goethite': 'goethite', 'calcite': 'calcite',
+                    'kaolinite': 'kaolinite', 'quartz': 'quartz', 'gypsum': 'gypsum',
+                    'smectite': 'smectite', 'feldspars': 'feldspars', 'illite': 'illite',
+                    'chlorite': 'chlorite', 'vermiculite': 'vermiculite', 'mica': 'mica'}
+        for folder, key in expected.items():
+            self.assertEqual(exporter.OPTIONAL[folder], (key, 'j2014-c2-' + folder + '-v1', '%'))
+
     def test_failure_leaves_no_release(self):
         self.make_pilot()
         (self.processed / 'tree-cover' / 'tree-cover.f32').write_bytes(b'x' * 16)

@@ -10,6 +10,8 @@ import { temperatureFeature } from './TemperatureFeature.ts';
 import { coverFeature } from './LandCoverFeatures.ts';
 import { coastDistanceFeature,temperatureRangeFeature,precipitationSeasonalityFeature,driestMonthFeature } from './GeographyFeatures.ts';
 
+import { soilFeature } from './SoilFeatures.ts';
+
 export interface RangeFeature {
   readonly kind: 'range';
   readonly label: string;
@@ -78,6 +80,21 @@ export const FEATURE_REGISTRY = {
   temperatureRange:temperatureRangeFeature,
   precipitationSeasonality:precipitationSeasonalityFeature,
   driestMonth:driestMonthFeature,
+  hematite:soilFeature('hematite'),
+  goethite:soilFeature('goethite'),
+  soilClay:soilFeature('soilClay'),
+  soilSilt:soilFeature('soilSilt'),
+  soilSand:soilFeature('soilSand'),
+  calcite:soilFeature('calcite'),
+  kaolinite:soilFeature('kaolinite'),
+  quartz:soilFeature('quartz'),
+  gypsum:soilFeature('gypsum'),
+  smectite:soilFeature('smectite'),
+  feldspars:soilFeature('feldspars'),
+  illite:soilFeature('illite'),
+  chlorite:soilFeature('chlorite'),
+  vermiculite:soilFeature('vermiculite'),
+  mica:soilFeature('mica'),
 } satisfies Record<string, RangeFeature>;
 
 export type FeatureId = keyof typeof FEATURE_REGISTRY;

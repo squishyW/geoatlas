@@ -38,6 +38,21 @@ OPTIONAL = {
     'temperature-range': ('temperatureRange', 'chelsa-v2.1-bio7-1981-2010', '°C'),
     'precipitation-seasonality': ('precipitationSeasonality', 'chelsa-v2.1-bio15-1981-2010', '%'),
     'driest-month': ('driestMonth', 'chelsa-v2.1-bio14-1981-2010', 'mm/month'),
+    'hematite': ('hematite', 'j2014-c2-hematite-v1', '%'),
+    'goethite': ('goethite', 'j2014-c2-goethite-v1', '%'),
+    'soil-clay': ('soilClay', 'j2014-c2-soil-clay-v1', '%'),
+    'soil-silt': ('soilSilt', 'j2014-c2-soil-silt-v1', '%'),
+    'soil-sand': ('soilSand', 'j2014-c2-soil-sand-v1', '%'),
+    'calcite': ('calcite', 'j2014-c2-calcite-v1', '%'),
+    'kaolinite': ('kaolinite', 'j2014-c2-kaolinite-v1', '%'),
+    'quartz': ('quartz', 'j2014-c2-quartz-v1', '%'),
+    'gypsum': ('gypsum', 'j2014-c2-gypsum-v1', '%'),
+    'smectite': ('smectite', 'j2014-c2-smectite-v1', '%'),
+    'feldspars': ('feldspars', 'j2014-c2-feldspars-v1', '%'),
+    'illite': ('illite', 'j2014-c2-illite-v1', '%'),
+    'chlorite': ('chlorite', 'j2014-c2-chlorite-v1', '%'),
+    'vermiculite': ('vermiculite', 'j2014-c2-vermiculite-v1', '%'),
+    'mica': ('mica', 'j2014-c2-mica-v1', '%'),
 }
 ATTRIBUTION = """# GeoAtlas overview data attribution
 
@@ -61,6 +76,10 @@ Compression is lossless; spatial aggregation was performed by the existing pipel
   Cover fractions and discrete forest-class shares aggregated by GeoAtlas.
   Buchhorn, M., Smets, B., Bertels, L., De Roo, B., Lesiv, M., Tsendbazar, N.-E.,
   Herold, M., and Fritz, S. (2020). No endorsement implied.
+
+- Optional J2014-C2-SMA clay/silt mineral atlas and HWSD texture, Gonçalves Ageitos et al. (2023):
+  https://doi.org/10.5281/zenodo.8091828 ; CC BY 4.0. GeoAtlas derives represented
+  mineral contributions and resamples the data; not direct colour or total mineral estimates.
 
 This staged release is not a licence for unrelated datasets. Before publication,
 verify exact source versions, citations, terms and scientific validity.
