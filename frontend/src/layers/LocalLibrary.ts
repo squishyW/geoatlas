@@ -92,6 +92,8 @@ export interface LocalCatalogue {
 }
 export interface OpenedLocalLibrary extends LoadedLibrary {
   readonly catalogue:LocalCatalogue;
+  readonly coastlineFile:File|null;
+  readonly coastlineWarning:string;
 }
 function matches(m:RasterManifest,key:LocalFeature):boolean{
   if(Object.hasOwn(EXTRA_FEATURES,key)){
@@ -201,7 +203,10 @@ export async function openLocalLibrary(root:FileSystemDirectoryHandle):Promise<O
   const catalogue=await discoverLibrary(root);
   const initial=catalogue.features[0]??catalogue.extras[0];
   const store=await prepareLocalSelection(catalogue,emptyStore(),initial?[initial]:[]);
-  return {catalogue,store,countries:catalogue.countries,folders:catalogue.folders};
+  let coastlineFile:File|null=null,coastlineWarning='';
+  try{coastlineFile=await loadLocalCoastlineFile(root);}
+  catch(error){coastlineWarning='Local coastline unavailable: '+(error instanceof Error?error.message:String(error));}
+  return {catalogue,store,countries:catalogue.countries,folders:catalogue.folders,coastlineFile,coastlineWarning};
 }
 
 export async function loadLibraryNativeFiles(root:FileSystemDirectoryHandle,optional=false,includeRaw=true):Promise<File[]>{
@@ -223,4 +228,14 @@ export async function loadLibraryNativeFiles(root:FileSystemDirectoryHandle,opti
   }
   if(!files.length&&!optional)throw new Error(!detail?'No prepared detail directory or original cover TIFFs.':'No prepared native detail TIFFs found.');
   return files;
+}
+
+// Optional source already downloaded by land.py. No extra download or
+// analytical preprocessing is required. Failure must not block the library.
+export async function loadLocalCoastlineFile(root:FileSystemDirectoryHandle):Promise<File|null>{
+  const raw=await directory(root,'raw');
+  const land=raw?await directory(raw,'land'):null;
+  if(!land)return null;
+  try{return await (await land.getFileHandle('ne_10m_land.geojson')).getFile();}
+  catch(error){if(error instanceof DOMException&&error.name==='NotFoundError')return null;throw error;}
 }
