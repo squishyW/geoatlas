@@ -10,11 +10,12 @@ interface Props {
   onStatus: (status: string) => void;
   overlay: RasterOverlay | null;
   opacity: number;
+  location:Location|null;
 }
 const LAYER = 'geoatlas-relief';
 let protocolCounter = 0;
 
-export default function WorldMap({ onSelect, onStatus, overlay, opacity }: Props) {
+export default function WorldMap({ onSelect, onStatus, overlay, opacity, location }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const [readyMap, setReadyMap] = useState<maplibregl.Map | null>(null);
@@ -112,6 +113,12 @@ export default function WorldMap({ onSelect, onStatus, overlay, opacity }: Props
       readyMap.setPaintProperty(LAYER, 'raster-opacity', opacity);
     }
   }, [readyMap, overlay, opacity]);
+
+  useEffect(()=>{
+    if(!readyMap||mapRef.current!==readyMap||!location)return;
+    const marker=new maplibregl.Marker({color:'#244d75',scale:0.75}).setLngLat([location.lon,location.lat]).addTo(readyMap);
+    return ()=>{marker.remove();};
+  },[readyMap,location]);
 
   return <div ref={container} className="map" aria-label="Interactive world map" />;
 }
