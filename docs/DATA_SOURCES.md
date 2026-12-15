@@ -57,3 +57,7 @@ Individual tree distribution candidates: van Tiel et al. (2024) modeled tree spe
 ## Street basemap (STEP 21A)
 
 OpenFreeMap Liberty, https://tiles.openfreemap.org/styles/liberty ; public service documented at https://openfreemap.org/quick_start/ . OpenStreetMap-derived vector cartography, source attribution retained by MapLibre (including OSM contributors and relevant provider credits). Used only as a visual reference, not as scientific evidence or a downloaded dataset. The provider documents free keyless public use; availability is best effort. Bundled Natural Earth 1:110m outline remains the offline fallback.
+
+## Independent display coastline (STEP 21B)
+
+Reuses the existing Natural Earth v5.1.2 land polygons: local 1:10m raw/land/ne_10m_land.geojson from land.py, or bundled 1:110m world land outline. Natural Earth data is public domain. The display mask is generated per tile through z14 and does not change scientific eligibility. These are cartographically generalized outlines, and their scale denominators do not imply metre-level positional accuracy. Detailed OSM coastline integration remains a potential future upgrade.
