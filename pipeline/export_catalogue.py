@@ -38,6 +38,8 @@ OPTIONAL = {
     'temperature-range': ('temperatureRange', 'chelsa-v2.1-bio7-1981-2010', '°C'),
     'precipitation-seasonality': ('precipitationSeasonality', 'chelsa-v2.1-bio15-1981-2010', '%'),
     'driest-month': ('driestMonth', 'chelsa-v2.1-bio14-1981-2010', 'mm/month'),
+    'red-soil': ('redSoil', 'j2014-c2-red-soil-v1', 'index'),
+    'yellow-soil': ('yellowSoil', 'j2014-c2-yellow-soil-v1', 'index'),
     'hematite': ('hematite', 'j2014-c2-hematite-v1', '%'),
     'goethite': ('goethite', 'j2014-c2-goethite-v1', '%'),
     'soil-clay': ('soilClay', 'j2014-c2-soil-clay-v1', '%'),
@@ -79,7 +81,7 @@ Compression is lossless; spatial aggregation was performed by the existing pipel
 
 - Optional J2014-C2-SMA clay/silt mineral atlas and HWSD texture, Gonçalves Ageitos et al. (2023):
   https://doi.org/10.5281/zenodo.8091828 ; CC BY 4.0. GeoAtlas derives represented
-  mineral contributions and resamples the data; not direct colour or total mineral estimates.
+  mineral contributions, experimental clay pigment indices and resamples the data; not direct colour or total mineral estimates.
 
 This staged release is not a licence for unrelated datasets. Before publication,
 verify exact source versions, citations, terms and scientific validity.

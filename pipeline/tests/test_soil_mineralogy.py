@@ -1,6 +1,6 @@
 import unittest
 import numpy as np
-from soil_mineralogy import derive_texture, mineral_contribution, aggregate
+from soil_mineralogy import derive_texture, mineral_contribution, aggregate, pigment_index
 
 class SoilMineralogyTests(unittest.TestCase):
     def test_units_and_combination(self):
@@ -12,6 +12,16 @@ class SoilMineralogyTests(unittest.TestCase):
         g = np.array([[.04, .1, .1]], dtype=np.float32)
         np.testing.assert_allclose(mineral_contribution(c,s,{'clay':h,'silt':g}),
                                    [[3.4,2,np.nan]], rtol=1e-6)
+
+    def test_pigment_index(self):
+        h = np.array([0., .02, .000001, np.nan, .01, -.1])
+        g = np.array([0., .02, 0., .03, .04, .1])
+        r = pigment_index(h, g, 'red-soil')
+        y = pigment_index(h, g, 'yellow-soil')
+        np.testing.assert_allclose(r[[0,1,4]], [0, 400/7, 200/7], rtol=1e-6)
+        np.testing.assert_allclose(y[[0,1,4]], [0, 200/7, 400/7], rtol=1e-6)
+        assert r[2] < .1 and np.isnan(r[3]) and np.isnan(r[5])
+        assert np.all((r+y)[np.isfinite(r+y)] <= 100)
 
     def test_texture_missing_and_invalid(self):
         c = np.array([[30., 60., np.nan, 0.]])

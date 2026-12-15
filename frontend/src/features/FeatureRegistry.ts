@@ -11,6 +11,7 @@ import { coverFeature } from './LandCoverFeatures.ts';
 import { coastDistanceFeature,temperatureRangeFeature,precipitationSeasonalityFeature,driestMonthFeature } from './GeographyFeatures.ts';
 
 import { soilFeature } from './SoilFeatures.ts';
+import { pigmentFeature } from './PigmentFeatures.ts';
 
 export interface RangeFeature {
   readonly kind: 'range';
@@ -18,6 +19,7 @@ export interface RangeFeature {
   readonly category: string;
   readonly subcategory?: string;
   readonly description: string;
+  readonly observationHint?: string;
   readonly unit: string;
   // Preferred dataset first. Land-only elevation takes priority over raw relief.
   readonly datasetIds: readonly string[];
@@ -80,11 +82,13 @@ export const FEATURE_REGISTRY = {
   temperatureRange:temperatureRangeFeature,
   precipitationSeasonality:precipitationSeasonalityFeature,
   driestMonth:driestMonthFeature,
-  hematite:soilFeature('hematite'),
-  goethite:soilFeature('goethite'),
+  redSoil:pigmentFeature('red-soil'),
+  yellowSoil:pigmentFeature('yellow-soil'),
   soilClay:soilFeature('soilClay'),
   soilSilt:soilFeature('soilSilt'),
   soilSand:soilFeature('soilSand'),
+  hematite:soilFeature('hematite'),
+  goethite:soilFeature('goethite'),
   calcite:soilFeature('calcite'),
   kaolinite:soilFeature('kaolinite'),
   quartz:soilFeature('quartz'),

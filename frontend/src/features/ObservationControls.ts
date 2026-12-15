@@ -13,6 +13,8 @@ const controls:Partial<Record<FeatureId,RangeControl>>={
   temperatureRange:{min:0,max:100,step:1},
   precipitationSeasonality:{min:0,max:400,step:5},
   driestMonth:{min:0,max:1000,step:5},
+  redSoil:{min:0,max:100,step:1},
+  yellowSoil:{min:0,max:100,step:1},
   hematite:{min:0,max:6,step:0.01},
   goethite:{min:0,max:30,step:0.1},
   soilClay:{min:0,max:100,step:1},

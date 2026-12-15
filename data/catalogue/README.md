@@ -68,3 +68,5 @@ STEP 22.4a: added bounded in-memory caching for rendered map tiles to improve re
 STEP 23.1: exporter includes coast-distance, temperature-range, precipitation-seasonality and driest-month if their processed folders exist. Missing optional layers are not advertised. The existing required core is unchanged. Exporter and remote-reader byte caps raised to 250 MB; existing overview-v1 remains unchanged. After validating the new files, stage --release overview-v2, copy into frontend/public/catalogue/overview-v2 and open the app with ?release=overview-v2. Default remains overview-v1. No public deployment or native detail added.
 
 STEP 23.2c: exporter includes all 15 optional J2014-C2 soil layers if present, with attribution. Stage overview-v3 after visual validation. Existing 250 MB budget remains; measure compressed release size. Plant occurrence and direct colour layers are not yet supported by the remote catalogue. Existing overview-v1/v2 remain unchanged.
+
+STEP 23.2e: optional red-soil and yellow-soil index bundles supported; unit `index`, not percent. Existing releases immutable. Generate both and stage a new release after validation.

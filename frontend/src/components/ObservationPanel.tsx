@@ -35,6 +35,17 @@ function RangeCard({id,draft,applied,selected,onPatch,onInspect,disabled}:{
     Number(draft.tolerance)!==applied.observation.tolerance||Number(draft.weight)!==applied.weight));
   const open=expanded;
   const pos=(n:number)=>100*(n-control.min)/(control.max-control.min);
+  const rangeInputs=<>
+      <div className="range-values"><span>Minimum <b>{lo.toLocaleString()} {f.unit}</b></span><span>Maximum <b>{hi.toLocaleString()} {f.unit}</b></span></div>
+      <div className="range-preview" aria-hidden="true"><span style={{left:pos(lo)+'%',right:(100-pos(hi))+'%'}}/></div>
+      <div className="range-inputs">
+        <label>Min<input aria-label={f.label+' minimum'} type="range" min={control.min} max={control.max} step={control.step}
+          value={lo} disabled={disabled} onChange={e=>onPatch({...moveRangeThumb(id,draft,'min',Number(e.target.value)),enabled:true})}/></label>
+        <label>Max<input aria-label={f.label+' maximum'} type="range" min={control.min} max={control.max} step={control.step}
+          value={hi} disabled={disabled} onChange={e=>onPatch({...moveRangeThumb(id,draft,'max',Number(e.target.value)),enabled:true})}/></label>
+      </div>
+      <div className="range-endpoints"><span>{control.min.toLocaleString()} {f.unit}</span><span>{control.max.toLocaleString()} {f.unit}</span></div>
+  </>;
   return <article className={'clue-card'+(draft.enabled?' clue-active':'')}>
     <div className="clue-heading">
       <label className="check-label"><input type="checkbox" checked={draft.enabled} disabled={disabled}
@@ -45,20 +56,13 @@ function RangeCard({id,draft,applied,selected,onPatch,onInspect,disabled}:{
       </button>
     </div>
     <div className="clue-subtitle">{draft.enabled?(preset?.label??'Custom')+' · '+draft.min+'–'+draft.max+' '+f.unit:'Not selected'}{changed?' · unapplied':''}</div>
+    {f.observationHint&&<small className="muted">{f.observationHint}</small>}
     {open&&<div className="clue-body">
       <div className="preset-chips" aria-label={f.label+' presets'}>
         {f.presets.map(p=><button type="button" key={p.id} disabled={disabled}
           aria-pressed={preset?.id===p.id} onClick={()=>onPatch({...selectPreset(id,draft,p.id),enabled:true})}>{p.label}</button>)}
       </div>
-      <div className="range-values"><span>Minimum <b>{lo.toLocaleString()} {f.unit}</b></span><span>Maximum <b>{hi.toLocaleString()} {f.unit}</b></span></div>
-      <div className="range-preview" aria-hidden="true"><span style={{left:pos(lo)+'%',right:(100-pos(hi))+'%'}}/></div>
-      <div className="range-inputs">
-        <label>Min<input aria-label={f.label+' minimum'} type="range" min={control.min} max={control.max} step={control.step}
-          value={lo} disabled={disabled} onChange={e=>onPatch({...moveRangeThumb(id,draft,'min',Number(e.target.value)),enabled:true})}/></label>
-        <label>Max<input aria-label={f.label+' maximum'} type="range" min={control.min} max={control.max} step={control.step}
-          value={hi} disabled={disabled} onChange={e=>onPatch({...moveRangeThumb(id,draft,'max',Number(e.target.value)),enabled:true})}/></label>
-      </div>
-      <div className="range-endpoints"><span>{control.min.toLocaleString()} {f.unit}</span><span>{control.max.toLocaleString()} {f.unit}</span></div>
+      {f.observationHint?<details className="clue-advanced"><summary>Adjust index range</summary>{rangeInputs}</details>:rangeInputs}
       <details className="clue-advanced"><summary>Exact values & importance</summary>
         <div className="exact-grid">
           {(['min','max','tolerance','weight'] as const).map(key=><label key={key}>{({min:'Minimum',max:'Maximum',tolerance:'Tolerance',weight:'Weight'})[key]}
@@ -121,6 +125,6 @@ export default function ObservationPanel({available,extraAvailable,extraDrafts,e
       </details>;
     })}
     <ExtraObservationCards ids={matchingExtras} drafts={extraDrafts} applied={extraApplied} onPatch={onExtraPatch} disabled={disabled} searching={query.trim()!==''}/>
-    <p className="muted">Compatibility is a weighted match score, not a probability. Intersection mode penalizes weak matches. Avoid double-weighting closely related clues (e.g. needleleaf and evergreen needleleaf).</p>
+    <p className="muted">Compatibility is a weighted match score, not a probability. Intersection mode penalizes weak matches. Avoid double-weighting closely related clues (e.g. needleleaf and evergreen needleleaf, or soil pigment indices and their source minerals).</p>
   </section>;
 }

@@ -33,7 +33,8 @@ MINERALS = {
     'vermiculite': ('clay',),
     'mica': ('silt',),
 }
-LAYERS = ('soil-clay', 'soil-silt', 'soil-sand', *MINERALS)
+PIGMENTS = ('red-soil', 'yellow-soil')
+LAYERS = ('soil-clay', 'soil-silt', 'soil-sand', *MINERALS, *PIGMENTS)
 
 
 def validate_grid(ds):
@@ -93,6 +94,21 @@ def mineral_contribution(clay, silt, fractions):
     return np.where(valid, result, np.nan).astype('<f4')
 
 
+def pigment_index(hematite, goethite, key):
+    """Experimental clay-only pigment index, 0..100; not a colour measurement."""
+    valid = (np.isfinite(hematite) & np.isfinite(goethite) &
+             (hematite >= 0) & (hematite <= 1) & (goethite >= 0) & (goethite <= 1))
+    red = 2 * hematite
+    denominator = red + goethite + 0.01
+    if key == 'red-soil':
+        numerator = red
+    elif key == 'yellow-soil':
+        numerator = goethite
+    else:
+        raise ValueError(key)
+    return np.where(valid, 100 * numerator / np.where(valid, denominator, 1), np.nan).astype('<f4')
+
+
 def aggregate(values, width=WIDTH, height=HEIGHT, bounds=BOUNDS):
     dst = np.full((height, width), np.nan, dtype='<f4')
     crs = CRS.from_epsg(4326)
@@ -130,7 +146,18 @@ def prepare(root, keys):
         bad = np.isfinite(clay) & np.isfinite(silt) & ~texture_mask(clay, silt)
         print(f'Paired texture cells: {texture_mask(clay,silt).sum():,}; invalid texture sums: {bad.sum():,}')
         for key in dict.fromkeys(keys):
-            if key in MINERALS:
+            unit = '%'
+            if key in PIGMENTS:
+                h = read_layer(c, 'HEMATITE', 1)
+                g = read_layer(c, 'GOETHITE', 1)
+                native = pigment_index(h, g, key)
+                del h, g
+                unit = 'index'
+                method = 'Experimental clay-only pigment index: 100 times ' + ('2H' if key == 'red-soil' else 'G') + ' / (2H + G + 0.01), H/G native mineral mass proportions; computed before resampling'
+                limitations = ('Heuristic red/yellow pigment compatibility proxy, not observed colour, probability or mineral mass percent. '
+                               'Factor 2 and regularizer 0.01 are uncalibrated; no soil texture weighting, sand mineralogy, organic matter or moisture. '
+                               'Low index is weak model evidence, not proof of colour absence.')
+            elif key in MINERALS:
                 fractions = {size: read_layer(c if size == 'clay' else s, key.upper(), 1)
                              for size in MINERALS[key]}
                 native = mineral_contribution(clay, silt, fractions)
@@ -149,14 +176,14 @@ def prepare(root, keys):
                 raise ValueError(key + ': no valid output cells')
             out = root / 'processed' / key
             out.mkdir(parents=True, exist_ok=True)
-            m = write_raster(out, key + '.f32', data, 'j2014-c2-' + key + '-v1', '%',
+            m = write_raster(out, key + '.f32', data, 'j2014-c2-' + key + '-v1', unit,
                              source, method + '; GDAL overlap-weighted mean of valid angular cells',
                              limitations + ' Dominant soil-unit atlas; missing data remain NaN. No normalization of mineral sums.')
             tmp = out / 'manifest.json.part'
             tmp.write_text(json.dumps(m, indent=2) + '\n', encoding='utf-8')
             tmp.replace(out / 'manifest.json')
             valid = data[np.isfinite(data)]
-            print(f'{key}: {valid.size:,} cells; min {valid.min():.4f}, max {valid.max():.4f}, p95 {np.percentile(valid,95):.4f} %', flush=True)
+            print(f'{key}: {valid.size:,} cells; min {valid.min():.4f}, max {valid.max():.4f}, p95 {np.percentile(valid,95):.4f} {unit}', flush=True)
 
 
 def main():
