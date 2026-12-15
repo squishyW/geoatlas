@@ -1,15 +1,15 @@
 import { GLOBAL_GRID, type GeographicGrid } from '../grid/GridDefinition.ts';
 import { TILE_SIZE, tilePixelCoordinate, encodePixels, type RasterColor } from './ReliefTiles.ts';
-import { defaultInferenceStrategy } from '../engine/Inference.ts';
+import { defaultInferenceStrategy, inferenceStrategy,type InferenceMode } from '../engine/Inference.ts';
 
-export const SMOOTH_MAX_ZOOM = 12;
+export const SMOOTH_MAX_ZOOM = 14;
 export type NumericSample = (index:number)=>number|null;
 interface SmoothField {
   readonly sample: NumericSample;
   readonly weight: number;
   readonly discrete: boolean;
 }
-export type SmoothRaster = ({ sample: NumericSample } | { fields: readonly SmoothField[] })
+export type SmoothRaster = ({ sample: NumericSample } | { fields: readonly SmoothField[]; strategy?:InferenceMode })
   & { palette: (value:number)=>RasterColor };
 
 // Samples live at cell centres, not at cell corners. Wrap longitude only
@@ -56,6 +56,7 @@ export function smoothSampler(grid: GeographicGrid, raster: SmoothRaster) {
     return (lat: number, lon: number) => interpolateScalar(grid, sample, lat, lon);
   }
   const fields = raster.fields.map(f => ({ ...f, sample: cached(f.sample) }));
+  const combine=raster.strategy?inferenceStrategy(raster.strategy):defaultInferenceStrategy;
   const evidence = fields.map(f => ({ score: null as number | null, weight: f.weight }));
   return (lat: number, lon: number) => {
     const cell = grid.coordinateToCell(lat, lon);
@@ -64,7 +65,7 @@ export function smoothSampler(grid: GeographicGrid, raster: SmoothRaster) {
     for (const [j, field] of fields.entries()) {
       evidence[j].score = field.discrete ? field.sample(index) : interpolateScalar(grid, field.sample, lat, lon);
     }
-    return defaultInferenceStrategy(evidence).compatibility;
+    return combine(evidence).compatibility;
   };
 }
 
