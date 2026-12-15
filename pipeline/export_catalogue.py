@@ -33,6 +33,12 @@ TERRAIN = [
 ]
 CLIMATE = {'precipitation': ('chelsa-v2.1-bio12-1981-2010', 'mm/year'),
            'temperature': ('chelsa-v2.1-bio1-1981-2010', '°C')}
+OPTIONAL = {
+    'coast-distance': ('coastDistance', 'natural-earth-v5.1.2-coast-distance-km', 'km'),
+    'temperature-range': ('temperatureRange', 'chelsa-v2.1-bio7-1981-2010', '°C'),
+    'precipitation-seasonality': ('precipitationSeasonality', 'chelsa-v2.1-bio15-1981-2010', '%'),
+    'driest-month': ('driestMonth', 'chelsa-v2.1-bio14-1981-2010', 'mm/month'),
+}
 ATTRIBUTION = """# GeoAtlas overview data attribution
 
 These are GeoAtlas adaptations, not the original publisher files.
@@ -43,7 +49,7 @@ Compression is lossless; spatial aggregation was performed by the existing pipel
   Land classification and terrain aggregation by GeoAtlas using Natural Earth.
 - Natural Earth 1:10m land and country polygons, public domain:
   https://www.naturalearthdata.com/about/terms-of-use/
-- CHELSA climatologies v2.1, 1981–2010, BIO1/BIO12:
+- CHELSA climatologies v2.1, 1981–2010, BIO1/BIO7/BIO12/BIO14/BIO15:
   https://www.chelsa-climate.org/datasets/chelsa_climatologies ; CC0 1.0.
   Karger et al. (2021), Climatologies at high resolution for the earth’s land
   surface areas, https://doi.org/10.16904/envidat.228 ; aggregated by GeoAtlas.
@@ -142,7 +148,7 @@ def export_bundle(processed, stage, folder, keys, expected, countries=False):
             'nativeLevels': []}
 
 
-def export_release(data_dir, output, release, pilot=False, max_bytes=150_000_000):
+def export_release(data_dir, output, release, pilot=False, max_bytes=250_000_000):
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]{0,63}', release):
         raise ValueError('Invalid release ID')
     processed = (data_dir / 'processed').resolve()
@@ -167,6 +173,10 @@ def export_release(data_dir, output, release, pilot=False, max_bytes=150_000_000
         if not pilot:
             for folder, (identifier, unit) in CLIMATE.items():
                 bundles.append(export_bundle(processed, stage, folder, [folder], [('', identifier, unit)]))
+        if not pilot:
+            for folder, (key, identifier, unit) in OPTIONAL.items():
+                if (processed / folder).is_dir():
+                    bundles.append(export_bundle(processed, stage, folder, [key], [('', identifier, unit)]))
         if (processed / 'countries').is_dir():
             bundles.append(export_bundle(processed, stage, 'countries', [], [], countries=True))
         (stage / 'ATTRIBUTION.md').write_text(ATTRIBUTION, encoding='utf-8')
@@ -193,7 +203,7 @@ def main():
     parser.add_argument('--output', type=Path, help='External staging directory (default: DATA_DIR/public-release)')
     parser.add_argument('--release', required=True, help='Immutable release identifier')
     parser.add_argument('--pilot', action='store_true', help='Only terrain, tree cover and optional countries')
-    parser.add_argument('--max-mb', type=int, default=150, help='Maximum total output in decimal MB')
+    parser.add_argument('--max-mb', type=int, default=250, help='Maximum total output in decimal MB')
     args = parser.parse_args()
     export_release(args.data_dir, args.output or args.data_dir / 'public-release', args.release,
                    pilot=args.pilot, max_bytes=args.max_mb * 1_000_000)
