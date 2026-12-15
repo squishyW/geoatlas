@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 import { basemapStyle, BASEMAP_OPTIONS, BASEMAP_STARTUP_TIMEOUT, overlayAnchor, type BasemapMode } from './Basemap';
-import { encodeSmoothTile, SMOOTH_MAX_ZOOM } from '../layers/SmoothTiles';
-import { encodeRasterTile, RELIEF_MAX_ZOOM, TILE_SIZE, type RasterOverlay } from '../layers/ReliefTiles';
+import { renderSmoothTile, SMOOTH_MAX_ZOOM } from '../layers/SmoothTiles';
+import { encodePixels, renderRasterTile, RELIEF_MAX_ZOOM, TILE_SIZE, type RasterOverlay } from '../layers/ReliefTiles';
+
+import { CoastlineClient } from './CoastlineClient';
+import { COAST_MAX_ZOOM,clipPixels,clipEncodedTile } from './CoastlineMask';
 
 export interface Location { lat: number; lon: number }
 interface Props {
@@ -11,11 +14,13 @@ interface Props {
   overlay: RasterOverlay | null;
   opacity: number;
   location:Location|null;
+  clipCoast:boolean;
+  coastlineFile:File|null;
 }
 const LAYER = 'geoatlas-relief';
 let protocolCounter = 0;
 
-export default function WorldMap({ onSelect, onStatus, overlay, opacity, location }: Props) {
+export default function WorldMap({ onSelect, onStatus, overlay, opacity, location,clipCoast,coastlineFile }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const [readyMap, setReadyMap] = useState<maplibregl.Map | null>(null);
@@ -24,6 +29,30 @@ export default function WorldMap({ onSelect, onStatus, overlay, opacity, locatio
   const [basemapWarning,setBasemapWarning]=useState('');
   const [fallbackReason,setFallbackReason]=useState('');
   const camera=useRef({center:[0,20] as [number,number],zoom:1.4,bearing:0,pitch:0});
+
+  const [coastline,setCoastline]=useState<{client:CoastlineClient;file:File|null}|null>(null);
+  const [coastNote,setCoastNote]=useState('');
+  const coastClient=clipCoast&&coastline?.file===coastlineFile?coastline.client:null;
+  useEffect(()=>{
+    setCoastline(null);setCoastNote('');
+    if(!clipCoast)return;
+    const controller=new AbortController();
+    let client:CoastlineClient;
+    try{client=new CoastlineClient();}
+    catch(error){setCoastNote('Coastline unavailable: '+(error instanceof Error?error.message:String(error)));return;}
+    setCoastNote('Preparing coastline…');
+    const timer=window.setTimeout(()=>controller.abort(new Error('Coastline initialization timed out')),30000);
+    void client.open(coastlineFile,new URL('./ne_110m_land.geojson',import.meta.url).href,controller.signal).then(()=>{
+      controller.signal.throwIfAborted();
+      setCoastline({client,file:coastlineFile});
+      setCoastNote(client.label+(client.warning?' · '+client.warning:''));
+    }).catch(error=>{
+      if(!controller.signal.aborted||controller.signal.reason instanceof Error&&controller.signal.reason.message==='Coastline initialization timed out')
+        setCoastNote('Coastline unavailable: '+(error instanceof Error?error.message:String(error)));
+      client.dispose();
+    }).finally(()=>window.clearTimeout(timer));
+    return ()=>{window.clearTimeout(timer);controller.abort();client.dispose();};
+  },[clipCoast,coastlineFile]);
 
   function chooseBasemap(mode:BasemapMode){
     setFallbackReason('');
@@ -91,24 +120,39 @@ export default function WorldMap({ onSelect, onStatus, overlay, opacity, locatio
     const map = readyMap;
     if (!map || mapRef.current !== map || !overlay) return;
     const protocol = 'geoatlasrelief' + (++protocolCounter);
+    const maxZoom=Math.max(overlay.detail?.maxZoom??0,overlay.smooth?SMOOTH_MAX_ZOOM:RELIEF_MAX_ZOOM,coastClient?COAST_MAX_ZOOM:0);
     maplibregl.addProtocol(protocol, async (params, abortController) => {
       const match = params.url.match(/\/([0-9]+)\/([0-9]+)\/([0-9]+)$/);
       if (!match) throw new Error('Invalid GeoAtlas tile URL');
       abortController.signal.throwIfAborted();
       const [z,x,y] = match.slice(1).map(Number);
-      const coarse = () => overlay.smooth
-        ? encodeSmoothTile(overlay.smooth,overlay.colorAt,z,x,y)
-        : encodeRasterTile(overlay.colorAt,z,x,y,Math.max(RELIEF_MAX_ZOOM,overlay.detail?.maxZoom??0));
+      const signal=abortController.signal;
+      let mask:Uint8Array|null=null;
+      if(coastClient){
+        try{mask=await coastClient.tile(z,x,y,signal);}
+        catch(error){signal.throwIfAborted();onStatus('Coastline tile unavailable; unmasked fallback: '+(error instanceof Error?error.message:String(error)));}
+      }
+      signal.throwIfAborted();
+      // Water-only tiles need no scientific sampling or GeoTIFF reads.
+      if(mask&&!mask.some(v=>v!==0))return {data:await encodePixels(new Uint8ClampedArray(TILE_SIZE*TILE_SIZE*4))};
+      const coarse=()=>{
+        const pixels=overlay.smooth
+          ?renderSmoothTile(overlay.smooth,overlay.colorAt,z,x,y)
+          :renderRasterTile(overlay.colorAt,z,x,y,maxZoom);
+        return encodePixels(mask?clipPixels(pixels,mask):pixels);
+      };
       let data:ArrayBuffer;
-      if(overlay.detail && z>=overlay.detail.minZoom && z<=overlay.detail.maxZoom){
-        try{data=await overlay.detail.loadTile(z,x,y,abortController.signal);}
-        catch(error){
-          abortController.signal.throwIfAborted();
+      if(overlay.detail&&z>=overlay.detail.minZoom&&z<=overlay.detail.maxZoom){
+        try{
+          data=await overlay.detail.loadTile(z,x,y,signal);
+          if(mask)data=await clipEncodedTile(data,mask,signal);
+        }catch(error){
+          signal.throwIfAborted();
           onStatus('Native tile unavailable; coarse fallback: '+(error instanceof Error?error.message:String(error)));
           data=await coarse();
         }
       }else data=await coarse();
-      abortController.signal.throwIfAborted();
+      signal.throwIfAborted();
       return { data };
     });
     const dispose = () => {
@@ -121,8 +165,8 @@ export default function WorldMap({ onSelect, onStatus, overlay, opacity, locatio
     try {
       map.addSource(LAYER, {
         type: 'raster', tiles: [protocol + '://tiles/{z}/{x}/{y}'],
-        tileSize: TILE_SIZE, maxzoom: Math.max(overlay.detail?.maxZoom ?? 0, overlay.smooth ? SMOOTH_MAX_ZOOM : RELIEF_MAX_ZOOM),
-        attribution: overlay.attribution,
+        tileSize: TILE_SIZE, maxzoom: maxZoom,
+        attribution: overlay.attribution+(coastClient?' · Coastline: Natural Earth':''),
       });
       const anchor = overlayAnchor(map.getStyle().layers);
       map.addLayer({
@@ -135,13 +179,13 @@ export default function WorldMap({ onSelect, onStatus, overlay, opacity, locatio
       return;
     }
     return dispose;
-  }, [readyMap, overlay, onStatus]);
+  }, [readyMap, overlay, onStatus,coastClient]);
 
   useEffect(() => {
     if (readyMap && mapRef.current === readyMap && readyMap.getLayer(LAYER)) {
       readyMap.setPaintProperty(LAYER, 'raster-opacity', opacity);
     }
-  }, [readyMap, overlay, opacity]);
+  }, [readyMap, overlay, opacity,coastClient]);
 
   useEffect(()=>{
     if(!readyMap||mapRef.current!==readyMap||!location)return;
@@ -157,6 +201,7 @@ export default function WorldMap({ onSelect, onStatus, overlay, opacity, locatio
         {Object.entries(BASEMAP_OPTIONS).map(([key,option])=><option key={key} value={key}>{option.label}</option>)}
       </select>
       <button type="button" onClick={()=>chooseBasemap(basemap==='outline'?'streets':basemap)}>{basemap==='outline'?'Retry streets':'Reload map'}</button>
+      {clipCoast&&coastNote&&<small className="coastline-note">{coastNote}</small>}
       {(fallbackReason||basemapWarning)&&<details className="basemap-warning"><summary>Map resource warning</summary><p>{fallbackReason||basemapWarning}</p>{fallbackReason&&basemapWarning&&<p>{basemapWarning}</p>}</details>}
     </div>
   </>;
