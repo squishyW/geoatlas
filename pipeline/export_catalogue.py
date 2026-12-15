@@ -45,12 +45,16 @@ Compression is lossless; spatial aggregation was performed by the existing pipel
   https://www.naturalearthdata.com/about/terms-of-use/
 - CHELSA climatologies v2.1, 1981–2010, BIO1/BIO12:
   https://www.chelsa-climate.org/datasets/chelsa_climatologies ; CC0 1.0.
-  See publisher citation and original manifests; aggregated by GeoAtlas.
+  Karger et al. (2021), Climatologies at high resolution for the earth’s land
+  surface areas, https://doi.org/10.16904/envidat.228 ; aggregated by GeoAtlas.
+  The older local manifests cite BIOCLIM+ DOI .332; retain the original
+  manifests for validation and resolve this citation discrepancy before publication.
 - Copernicus Global Land Service LC100 Collection 3, 2019, v3.0.1,
   https://doi.org/10.5281/zenodo.3939050 ; CC BY 4.0
   (https://creativecommons.org/licenses/by/4.0/).
   Cover fractions and discrete forest-class shares aggregated by GeoAtlas.
-  Credit the authors and source listed on the dataset record; no endorsement implied.
+  Buchhorn, M., Smets, B., Bertels, L., De Roo, B., Lesiv, M., Tsendbazar, N.-E.,
+  Herold, M., and Fritz, S. (2020). No endorsement implied.
 
 This staged release is not a licence for unrelated datasets. Before publication,
 verify exact source versions, citations, terms and scientific validity.
