@@ -9,10 +9,12 @@ export class RenderedTileCache {
   private used=0;
   private hits=0;
   private misses=0;
-  constructor(private readonly maxBytes=TILE_CACHE_MAX_BYTES,
-              private readonly maxEntries=TILE_CACHE_MAX_ENTRIES){
+  private readonly maxBytes:number;
+  private readonly maxEntries:number;
+  constructor(maxBytes=TILE_CACHE_MAX_BYTES,maxEntries=TILE_CACHE_MAX_ENTRIES){
     if(!Number.isSafeInteger(maxBytes)||maxBytes<0||!Number.isSafeInteger(maxEntries)||maxEntries<0)
       throw new RangeError('Invalid tile cache limits');
+    this.maxBytes=maxBytes;this.maxEntries=maxEntries;
   }
   get(key:string):ArrayBuffer|undefined{
     const data=this.entries.get(key);
