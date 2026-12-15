@@ -15,7 +15,7 @@ from land import write_raster
 
 BASE='https://os.zhdk.cloud.switch.ch/chelsav2/GLOBAL/climatologies/1981-2010/bio/'
 LAYERS={
-    'temperature-range':('bio7','°C','Annual temperature range',100),
+    'temperature-range':('bio7','°C','Annual temperature range',150),
     'precipitation-seasonality':('bio15','%','Monthly precipitation coefficient of variation times 100',400),
     'driest-month':('bio14','mm/month','Precipitation in driest climatological month',6553.5),
 }
