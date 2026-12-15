@@ -3,3 +3,6 @@ rasterio==1.5.0
 
 # Required for coast_distance.py (spherical nearest-neighbour index).
 scipy>=1.16,<2
+
+# STEP 23.2c: J2014-C2 mineral atlas.
+netCDF4>=1.7,<2

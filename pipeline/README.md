@@ -184,3 +184,14 @@ cd pipeline
 ```
 
 The scripts download missing originals only; the coastal vector is small relative to climate TIFFs. The climate script can run one layer at a time with --layers temperature-range, --layers precipitation-seasonality or --layers driest-month. Existing data remain in place. Reopen the local GeoAtlasData library to discover the new folders. Demo values are synthetic. New tests cover antimeridian distance, masking, climate scaling and frontend preset/slider registration. Full tests and real-data processing have not been executed in the editing environment (Git clone blocked by DNS).
+
+## STEP 23.2c — Soil mineralogy preparation
+
+Use the two original J2014-C2-SMA CLAY/SILT NetCDF files from https://doi.org/10.5281/zenodo.8091828 (CC BY 4.0) in DATA_DIR/raw/soil-mineralogy. Install requirements, then run from pipeline:
+
+```powershell
+.\.venv\Scripts\python.exe soil_mineralogy.py --data-dir "E:/GeoAtlasData"
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_soil_mineralogy.py -v
+```
+
+Pinned original MD5 checks, coordinate validation (4322 x 2160 with two out-of-domain longitude centres removed), source variable metadata checks, mineral proportions 0..1 versus texture percentages 0..100 despite shared %w labels. Multiply texture percentages by mineral proportions and sum only represented fractions before overlap-weighted averaging to the standard grid. Do not normalize mineral sums or infer sand mineralogy. Invalid paired texture and source gaps remain unknown. Twelve mineral contributions plus clay/silt/derived sand: 15 independent Float32 bundles. Select a subset via --layers. These are modelled dominant-soil-unit estimates, not direct soil colours or full soil mineral measurements. Frontend and published catalogue registration remain separate pending real-data validation; no changes to existing releases. Tests and real-source execution pending local verification.
