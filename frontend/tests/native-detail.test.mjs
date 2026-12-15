@@ -1,4 +1,5 @@
 import {test} from 'node:test';
+import {NativeDetailClient} from '../src/layers/NativeDetailClient.ts';
 import assert from 'node:assert/strict';
 import {PIXELS,tileIndices,renderNativePixels,nativeMinZoom} from '../src/layers/NativeTileModel.ts';
 import {compatibilityColor} from '../src/layers/CompatibilityPalette.ts';
@@ -91,4 +92,26 @@ test('intersection is applied to mixed native and coarse clues, with coverage un
   assert.deepEqual(pixel(pixels,2),[...compatibilityColor(1)]);
   assert.deepEqual(pixel(renderNativePixels({...geometric,strategy:'arithmetic'},data),0),[...compatibilityColor(0.75)]);
   assert.deepEqual(pixel(renderNativePixels({...geometric,mode:'coverage'},data),2),[...compatibilityColor(2/3)]);
+});
+
+test('native metadata client keeps common valid layers and reports rejected sources',async t=>{
+  const workers=[];
+  const old=Object.getOwnPropertyDescriptor(globalThis,'Worker');
+  class FakeWorker{
+    constructor(){this.index=workers.length;workers.push(this);}
+    postMessage(m){
+      const keys=this.index===0?['elevation','grassCover']:['elevation'];
+      queueMicrotask(()=>this.onmessage({data:{id:m.id,keys,warnings:['tree cover invalid']}}));
+    }
+    terminate(){this.terminated=true;}
+  }
+  Object.defineProperty(globalThis,'Worker',{configurable:true,value:FakeWorker});
+  t.after(()=>{if(old)Object.defineProperty(globalThis,'Worker',old);else delete globalThis.Worker;});
+  const files=[new File(['fixture'],'detail-elevation.tif')];
+  const client=await NativeDetailClient.open(files);
+  assert.deepEqual([...client.keys],['elevation']);
+  assert.ok(client.warnings.includes('tree cover invalid'));
+  assert.ok(client.warnings.some(w=>w.includes('grassCover')));
+  client.dispose();
+  assert.ok(workers.every(w=>w.terminated));
 });
