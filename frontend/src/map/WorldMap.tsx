@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
-import { bundledStyle, streetStyle,overlayAnchor } from './Basemap';
+import { basemapStyle, BASEMAP_OPTIONS, BASEMAP_STARTUP_TIMEOUT, overlayAnchor, type BasemapMode } from './Basemap';
 import { encodeSmoothTile, SMOOTH_MAX_ZOOM } from '../layers/SmoothTiles';
 import { encodeRasterTile, RELIEF_MAX_ZOOM, TILE_SIZE, type RasterOverlay } from '../layers/ReliefTiles';
 
@@ -19,44 +19,73 @@ export default function WorldMap({ onSelect, onStatus, overlay, opacity, locatio
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const [readyMap, setReadyMap] = useState<maplibregl.Map | null>(null);
-  const [bundled, setBundled] = useState(false);
+  const [basemap,setBasemap]=useState<BasemapMode>('streets');
+  const [retry,setRetry]=useState(0);
+  const [basemapWarning,setBasemapWarning]=useState('');
+  const [fallbackReason,setFallbackReason]=useState('');
+  const camera=useRef({center:[0,20] as [number,number],zoom:1.4,bearing:0,pitch:0});
+
+  function chooseBasemap(mode:BasemapMode){
+    setFallbackReason('');
+    setBasemapWarning('');
+    setBasemap(mode);
+    setRetry(n=>n+1);
+  }
 
   useEffect(() => {
     if (!container.current) return;
+    const label=BASEMAP_OPTIONS[basemap].label;
+    setReadyMap(null);
+    setBasemapWarning('');
+    onStatus('Loading '+label+'…');
     let map: maplibregl.Map;
     try {
       map = new maplibregl.Map({
         container: container.current,
-        style: bundled ? bundledStyle(new URL('./ne_110m_land.geojson', import.meta.url).href) : streetStyle,
-        center: [0, 20], zoom: 1.4, minZoom: 0,
-        renderWorldCopies: false,
+        style: basemapStyle(basemap,new URL('./ne_110m_land.geojson', import.meta.url).href),
+        ...camera.current,minZoom:0,
+        renderWorldCopies:false,
       });
-    } catch {
+    } catch (error) {
       onStatus('Map initialization failed. Check WebGL support.');
+      setBasemapWarning(error instanceof Error?error.message:String(error));
       return;
     }
-    mapRef.current = map;
-    map.addControl(new maplibregl.NavigationControl(), 'top-right');
-    let loaded = false;
-    const fallback = () => {
-      if (mapRef.current === map && !loaded && !bundled) setBundled(true);
-    };
-    const timer = bundled ? undefined : window.setTimeout(fallback, 12000);
-    map.on('load', () => {
-      if (mapRef.current !== map) return;
-      loaded = true;
+    mapRef.current=map;
+    map.addControl(new maplibregl.NavigationControl(),'top-right');
+    let loaded=false;
+    let lastError='';
+    // A tile, glyph or sprite error is not proof that the style failed.
+    // Wait for style readiness and report resource failures separately.
+    const timer=basemap==='outline'?undefined:window.setTimeout(()=>{
+      if(mapRef.current!==map||loaded)return;
+      setFallbackReason(label+' did not initialize. '+(lastError||'Startup timed out.'));
+      setBasemap('outline');
+    },BASEMAP_STARTUP_TIMEOUT);
+    const ready=()=>{
+      if(mapRef.current!==map||loaded)return;
+      loaded=true;
       window.clearTimeout(timer);
       setReadyMap(map);
-      onStatus(bundled ? 'Bundled world outline (offline fallback)' : 'Street map ready');
+      onStatus(label+' ready');
+    };
+    map.on('style.load',ready);
+    map.on('load',ready);
+    map.on('error',event=>{
+      if(mapRef.current!==map)return;
+      lastError=event.error.message;
+      console.warn('GeoAtlas map resource error:',event.error);
+      setBasemapWarning(lastError);
     });
-    map.on('error', event => {
-      if (mapRef.current !== map) return;
-      if (!bundled && !loaded) fallback();
-      else onStatus('Map error: ' + event.error.message);
-    });
-    map.on('click', event => onSelect({ lat: event.lngLat.lat, lon: event.lngLat.wrap().lng }));
-    return () => { window.clearTimeout(timer); mapRef.current = null; map.remove(); };
-  }, [bundled, onSelect, onStatus]);
+    map.on('click',event=>onSelect({lat:event.lngLat.lat,lon:event.lngLat.wrap().lng}));
+    return ()=>{
+      window.clearTimeout(timer);
+      const center=map.getCenter();
+      camera.current={center:[center.lng,center.lat],zoom:map.getZoom(),bearing:map.getBearing(),pitch:map.getPitch()};
+      mapRef.current=null;
+      map.remove();
+    };
+  },[basemap,retry,onSelect,onStatus]);
 
   useEffect(() => {
     const map = readyMap;
@@ -120,5 +149,15 @@ export default function WorldMap({ onSelect, onStatus, overlay, opacity, locatio
     return ()=>{marker.remove();};
   },[readyMap,location]);
 
-  return <div ref={container} className="map" aria-label="Interactive world map" />;
+  return <>
+    <div ref={container} className="map" aria-label="Interactive world map"/>
+    <div className="basemap-controls">
+      <label htmlFor="basemap-mode">Basemap</label>
+      <select id="basemap-mode" value={basemap} onChange={event=>chooseBasemap(event.target.value as BasemapMode)}>
+        {Object.entries(BASEMAP_OPTIONS).map(([key,option])=><option key={key} value={key}>{option.label}</option>)}
+      </select>
+      <button type="button" onClick={()=>chooseBasemap(basemap==='outline'?'streets':basemap)}>{basemap==='outline'?'Retry streets':'Reload map'}</button>
+      {(fallbackReason||basemapWarning)&&<details className="basemap-warning"><summary>Map resource warning</summary><p>{fallbackReason||basemapWarning}</p>{fallbackReason&&basemapWarning&&<p>{basemapWarning}</p>}</details>}
+    </div>
+  </>;
 }
