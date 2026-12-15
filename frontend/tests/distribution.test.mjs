@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {bundledStyle,streetStyle,overlayAnchor} from '../src/map/Basemap.ts';
+import {bundledStyle,streetStyle,overlayAnchor,basemapStyle,BASEMAP_OPTIONS,BASEMAP_STARTUP_TIMEOUT} from '../src/map/Basemap.ts';
 
 function json(relative) {
   return JSON.parse(readFileSync(new URL(relative, import.meta.url), 'utf8'));
@@ -42,4 +42,13 @@ test('detailed street basemap and scientific overlay order preserve roads and la
   ]),'road');
   assert.equal(overlayAnchor([{id:'land',type:'fill'},{id:'city',type:'symbol'}]),'city');
   assert.equal(overlayAnchor(bundledStyle('local').layers),undefined);
+});
+
+test('online street styles can be selected again after offline fallback',()=>{
+  assert.equal(basemapStyle('streets','local'),streetStyle);
+  assert.equal(basemapStyle('light','local'),'https://tiles.openfreemap.org/styles/positron');
+  assert.equal(basemapStyle('world','local'),'https://demotiles.maplibre.org/style.json');
+  assert.deepEqual(basemapStyle('outline','local'),bundledStyle('local'));
+  assert.equal(BASEMAP_OPTIONS.outline.url,null);
+  assert.equal(BASEMAP_STARTUP_TIMEOUT,30000);
 });
