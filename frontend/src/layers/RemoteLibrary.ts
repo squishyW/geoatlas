@@ -8,7 +8,7 @@ import { matches,prepareLocalSelection,type LocalCatalogue,type LocalEntry,type 
 // V1 uses only immutable same-origin gzip overviews. Native transport will
 // be added separately; never advertise unsupported resolution levels.
 const MAX_METADATA=1024*1024;
-const MAX_RELEASE=150_000_000;
+const MAX_RELEASE=250_000_000;
 const MAX_RASTER=GLOBAL_GRID.cellCount*4;
 type Obj=Record<string,unknown>;
 type Asset={url:string;bytes:number;sha256:string};
@@ -35,7 +35,7 @@ function descriptor(value:unknown,max:number):Asset{
 function parseCatalogue(value:unknown){
   const root=object(value);
   if(root.schema!=='geoatlas-catalogue-v1'||typeof root.release!=='string'||!/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(root.release)||
-    !Array.isArray(root.bundles)||root.bundles.length<1||root.bundles.length>17)throw new Error('Unsupported remote catalogue');
+    !Array.isArray(root.bundles)||root.bundles.length<1||root.bundles.length>FEATURES.length+1)throw new Error('Unsupported remote catalogue');
   const attribution=descriptor(root.attribution,MAX_METADATA);
   if(attribution.url!=='ATTRIBUTION.md')throw new Error('Invalid attribution path');
   const bundles:Bundle[]=root.bundles.map(raw=>{
