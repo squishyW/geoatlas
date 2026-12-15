@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "node --experimental-strip-types --test"
+    "test": "node --experimental-strip-types --test --test-concurrency=1"
   },
   "dependencies": {
     "maplibre-gl": "^5.6.0",
