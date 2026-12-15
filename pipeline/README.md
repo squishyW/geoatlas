@@ -146,3 +146,7 @@ Run the pipeline fixture suite from this directory and the frontend tests and bu
 ## Local library update (STEP 20)
 
 Existing processed files remain compatible; no regeneration or downloads are necessary. Select the GeoAtlasData root in the app. Manifest discovery lists supported observations immediately after the initial validated base loads. Select and Apply a clue (or inspect its raw layer) to load its actual raster, and clear/remove clues to release unused arrays. Data & map → Dataset inventory shows Loaded/Not loaded and the resident scientific raster-array byte count. Location displays Not loaded for unselected sources rather than scientific No data. A checksum or changed-manifest failure leaves the last applied map visible. Reopen the library after changing source files. Terrain remains atomic/pinned; countries and native TIFF metadata are still opened on library startup. Manual imports retain loaded real rasters and switch to manual mode; reopen folder to resume lazy discovery.
+
+## Map/inference update (STEP 21A)
+
+No new source files required. Inference defaults to weighted geometric compatibility in the interactive app; arithmetic can be selected. Smooth/native display tiles extend through zoom 14 without changing source resolution. A failed native metadata source is reported separately so other valid native sources remain available. Forest-class shares remain 0.1°; independent coastline clipping is pending. The online street basemap uses OpenFreeMap Liberty, retaining the bundled offline outline fallback.
