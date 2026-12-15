@@ -76,7 +76,8 @@ export default function WorldMap({ onSelect, onStatus, overlay, opacity, locatio
         container: container.current,
         style: basemapStyle(basemap,new URL('./ne_110m_land.geojson', import.meta.url).href),
         ...camera.current,minZoom:0,
-        renderWorldCopies:false,
+        // Repeat the world horizontally; raster requests use canonical XYZ tiles.
+        renderWorldCopies:true,
         // Retain more recently visited basemap and raster tiles, within a
         // per-source cap. The separate PNG cache covers renderer eviction.
         maxTileCacheSize:128,maxTileCacheZoomLevels:8,
