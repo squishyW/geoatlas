@@ -7,7 +7,7 @@ import {loadLandscapeDrafts,type LandscapePreset,type LandscapeLoadMode} from '.
 import {EXTRA_IDS,EXTRA_FEATURES,defaultExtras,extraRaster,bindExtra,validateExtras,unpackRGB,isOccurrence,type ExtraId,type ExtraSetting} from './features/ExtraFeatures';
 import { demoPoint, prepareDemoSelection, type DemoKey } from './layers/DemoLibrary';
 import { requestDemoRasters } from './layers/DemoWorker';
-import { tilePixelCoordinate, TILE_SIZE, type RasterOverlay } from './layers/ReliefTiles';
+import { TILE_SIZE, type RasterOverlay } from './layers/ReliefTiles';
 import { COMPATIBILITY_PALETTE, compatibilityColor,combinedCompatibilityColor } from './layers/CompatibilityPalette';
 import { GLOBAL_GRID } from './grid/GridDefinition';
 
@@ -20,7 +20,7 @@ import { METRICS, defaultSettings, draftsFrom, applyDrafts, type ObservationDraf
 import { inferenceStrategy,preferredInferenceMode,type InferenceMode } from './engine/Inference';
 import { combineParameters } from './engine/CombinedInference';
 import { NativeDetailClient } from './layers/NativeDetailClient';
-import { interpolateScalar, smoothSampler } from './layers/SmoothTiles';
+import { tileInterpolationPlan, smoothSampler } from './layers/SmoothTiles';
 import { librarySupported, chooseLibrary, rememberedLibrary, rememberLibrary, openLocalLibrary, prepareLocalSelection, loadLibraryNativeFiles, type LibraryHandle, type LoadedLibrary, type LocalCatalogue, type OpenedLocalLibrary } from './layers/LocalLibrary';
 import { openRemoteLibrary } from './layers/RemoteLibrary';
 import {resolveCatalogueRelease} from './layers/CatalogueRelease';
@@ -215,6 +215,7 @@ export default function App() {
             const status=eligibility(indices[i]);
             mask[i]=status==='inside'?1:status==='outside'?0:2;
           }
+          const plan=smooth&&mode!=='coverage'?tileInterpolationPlan(z,x,y):null;
           const fields: TileField[] = detailFields.map(f => {
             const coarse = new Float32Array(indices.length);
             const native=f.native&&z>=nativeMinZoom(f.native)?f.native:undefined;
@@ -227,10 +228,8 @@ export default function App() {
                   if(!cache.has(i))cache.set(i,eligibility(i)==='inside'?(scoreMode?(parameters[f.id]?.scoreAt(i)??null):(Number.isFinite(f.raster.values[i])?f.raster.values[i]:null)):null);
                   return cache.get(i)!;
                 };
-                const lats=Array.from({length:TILE_SIZE},(_,r)=>tilePixelCoordinate(z,x,y,0,r).lat);
-                const lons=Array.from({length:TILE_SIZE},(_,c)=>tilePixelCoordinate(z,x,y,c,0).lon);
                 for(let r=0;r<TILE_SIZE;r++)for(let c=0;c<TILE_SIZE;c++){
-                  coarse[r*TILE_SIZE+c]=interpolateScalar(GLOBAL_GRID,sample,lats[r],lons[c])??NaN;
+                  coarse[r*TILE_SIZE+c]=plan!.sample(sample,r,c)??NaN;
                 }
               } else for(let i=0;i<indices.length;i++)coarse[i]=f.raster.values[indices[i]];
             }
@@ -244,10 +243,8 @@ export default function App() {
               return cache.get(i)!;
             };
             if(smooth&&mode==='combined'&&!isOccurrence(p.id)){
-              const lats=Array.from({length:TILE_SIZE},(_,r)=>tilePixelCoordinate(z,x,y,0,r).lat);
-              const lons=Array.from({length:TILE_SIZE},(_,c)=>tilePixelCoordinate(z,x,y,c,0).lon);
               for(let r=0;r<TILE_SIZE;r++)for(let c=0;c<TILE_SIZE;c++)
-                values[r*TILE_SIZE+c]=interpolateScalar(GLOBAL_GRID,sample,lats[r],lons[c])??NaN;
+                values[r*TILE_SIZE+c]=plan!.sample(sample,r,c)??NaN;
             }else for(let i=0;i<indices.length;i++)values[i]=sample(indices[i])??NaN;
             return {values,weight:p.weight};
           }):[];

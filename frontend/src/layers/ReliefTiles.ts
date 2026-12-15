@@ -62,11 +62,18 @@ export function renderRasterTile(colorAt: RasterOverlay['colorAt'], z: number, x
     const p = tilePixelCoordinate(z, x, y, col, 0);
     columns[col] = GLOBAL_GRID.coordinateToCell(0, p.lon)!.column;
   }
+  // At close zoom many pixels represent the same analytical cell. Reuse
+  // its colour for the entire tile, rather than rescoring every pixel.
+  // At low zoom most cells are unique; avoid cache overhead there.
+  const cache=z>=4?new Map<number,RasterColor>():null;
   for (let row = 0; row < TILE_SIZE; row++) {
     const p = tilePixelCoordinate(z, x, y, 0, row);
     const offset = GLOBAL_GRID.coordinateToCell(p.lat, 0)!.row * GLOBAL_GRID.definition.width;
     for (let col = 0; col < TILE_SIZE; col++) {
-      pixels.set(colorAt(offset + columns[col]), (row * TILE_SIZE + col) * 4);
+      const index=offset+columns[col];
+      let color=cache?.get(index);
+      if(!color){color=colorAt(index);cache?.set(index,color);}
+      pixels.set(color,(row*TILE_SIZE+col)*4);
     }
   }
   return pixels;

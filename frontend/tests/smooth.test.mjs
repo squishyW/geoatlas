@@ -1,8 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {GeographicGrid, GLOBAL_GRID} from '../src/grid/GridDefinition.ts';
-import {interpolateScalar, renderSmoothTile, smoothSampler,smoothEvidenceSampler, SMOOTH_MAX_ZOOM} from '../src/layers/SmoothTiles.ts';
-import {tilePixelCoordinate, TILE_SIZE} from '../src/layers/ReliefTiles.ts';
+import {interpolateScalar, renderSmoothTile, smoothSampler,smoothEvidenceSampler,tileInterpolationPlan, SMOOTH_MAX_ZOOM} from '../src/layers/SmoothTiles.ts';
+import {tilePixelCoordinate, TILE_SIZE,renderRasterTile} from '../src/layers/ReliefTiles.ts';
 
 const grid = new GeographicGrid({id:'test',crs:'EPSG:4326',west:0,east:2,south:0,north:2,width:2,height:2});
 const near = (a,b) => assert.ok(Math.abs(a-b)<1e-10, a+' != '+b);
@@ -98,4 +98,34 @@ test('smooth coverage gate uses weighted known centre evidence without changing 
   assert.deepEqual([...renderSmoothTile({...raster,minimumCoverage:0},fallback,0,0,0).slice(0,4)],palette());
   const missing={...raster,fields:[{...known,sample:()=>null}]};
   assert.deepEqual([...renderSmoothTile(missing,fallback,0,0,0).slice(0,4)],fallback());
+});
+
+import {referenceRender,referenceInterpolate,benchmarkRaster,fallback} from './helpers/reference-renderer.mjs';
+test('optimized tiles are byte-identical to reference at global, antimeridian and close zoom',()=>{
+  const combined=benchmarkRaster();
+  const raw={sample:i=>i%11===0?null:(i%317)-100,palette:v=>[Math.round(v+100)%256,40,120,255]};
+  for(const [z,x,y] of [[0,0,0],[4,15,0],[9,0,230],[12,2048,2048]]){
+    for(const raster of [combined,{...combined,strategy:'arithmetic',minimumCoverage:1},raw])
+      assert.deepEqual(renderSmoothTile(raster,fallback,z,x,y),referenceRender(raster,fallback,z,x,y));
+  }
+});
+test('native coarse sampling plan matches the previous scalar interpolation exactly',()=>{
+  const plan=tileInterpolationPlan(9,511,220);
+  const sample=i=>i%13===0?null:(i%113)/112;
+  for(const row of [0,1,77,128,255])for(const col of [0,1,55,128,255]){
+    const {lat,lon}=tilePixelCoordinate(9,511,220,col,row);
+    assert.equal(plan.sample(sample,row,col),referenceInterpolate(GLOBAL_GRID,sample,lat,lon));
+  }
+});
+test('discrete tile reuses cell colours at close zoom without changing pixels',()=>{
+  let calls=0;
+  const color=i=>{calls++;return [i%256,10,20,255];};
+  const tile=renderRasterTile(color,6,32,32);
+  assert.ok(calls<1024,'Expected repeated-cell reuse, got '+calls);
+  for(const row of [0,128,255])for(const col of [0,128,255]){
+    const {lat,lon}=tilePixelCoordinate(6,32,32,col,row);
+    const cell=GLOBAL_GRID.coordinateToCell(lat,lon);
+    const i=GLOBAL_GRID.cellToIndex(cell.row,cell.column);
+    assert.deepEqual([...tile.slice((row*TILE_SIZE+col)*4,(row*TILE_SIZE+col)*4+4)],[i%256,10,20,255]);
+  }
 });
