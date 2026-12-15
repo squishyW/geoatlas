@@ -1,2 +1,5 @@
 numpy==2.3.5
 rasterio==1.5.0
+
+# Required for coast_distance.py (spherical nearest-neighbour index).
+scipy>=1.16,<2
