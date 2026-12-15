@@ -44,3 +44,15 @@ test('BIO5 and BIO6 are signed climate normals with independent presets',()=>{
   }
   assert.ok(Math.abs(demo.warmestMonthTemperature-demo.coldestMonthTemperature-demo.temperatureRange)<1e-9);
 });
+
+test('aridity is dimensionless, nonnegative, preserves zero and permits humid values above one',()=>{
+  const f=feature('aridityIndex'),drafts=draftsFrom(defaultSettings());
+  assert.equal(f.unit,'1');assert.equal(f.category,'Climate');assert.equal(f.defaultEnabled,false);
+  assert.equal(f.datasetIds[0],'global-ai-v3-1970-2000');
+  assert.equal(f.compile({min:0,max:.05,tolerance:0})(0),1);
+  assert.equal(f.compile({min:.65,max:10,tolerance:0})(2),1);
+  assert.equal(f.compile(f.defaultObservation)(NaN),null);
+  assert.equal(f.compile(f.defaultObservation)(-1),null);
+  assert.equal(rangeControl('aridityIndex',drafts.aridityIndex).step,.01);
+  assert.ok(Number.isFinite(demoSample(54,18).aridityIndex));
+});

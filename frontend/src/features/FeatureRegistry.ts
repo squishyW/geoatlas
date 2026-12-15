@@ -8,7 +8,7 @@ import type { EvaluatedParameter } from './Parameter.ts';
 import { precipitationFeature } from './PrecipitationFeature.ts';
 import { temperatureFeature } from './TemperatureFeature.ts';
 import { coverFeature } from './LandCoverFeatures.ts';
-import { coastDistanceFeature,temperatureRangeFeature,precipitationSeasonalityFeature,driestMonthFeature,warmestMonthFeature,coldestMonthFeature } from './GeographyFeatures.ts';
+import { coastDistanceFeature,temperatureRangeFeature,precipitationSeasonalityFeature,driestMonthFeature,warmestMonthFeature,coldestMonthFeature,aridityFeature } from './GeographyFeatures.ts';
 
 import { soilFeature } from './SoilFeatures.ts';
 import { pigmentFeature } from './PigmentFeatures.ts';
@@ -87,6 +87,7 @@ export const FEATURE_REGISTRY = {
   temperatureRange:temperatureRangeFeature,
   precipitationSeasonality:precipitationSeasonalityFeature,
   driestMonth:driestMonthFeature,
+  aridityIndex:aridityFeature,
   redSoil:pigmentFeature('red-soil'),
   yellowSoil:pigmentFeature('yellow-soil'),
   soilClay:soilFeature('soilClay'),

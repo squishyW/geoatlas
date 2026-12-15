@@ -15,6 +15,7 @@ const controls:Partial<Record<FeatureId,RangeControl>>={
   temperatureRange:{min:0,max:100,step:1},
   precipitationSeasonality:{min:0,max:400,step:5},
   driestMonth:{min:0,max:1000,step:5},
+  aridityIndex:{min:0,max:3,step:0.01},
   palmsNearbyExtended:{min:0,max:500,step:5},
   eucalyptusNearbyExtended:{min:0,max:500,step:5},
   birchNearbyExtended:{min:0,max:500,step:5},

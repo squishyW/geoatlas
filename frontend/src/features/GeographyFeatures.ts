@@ -5,7 +5,7 @@ import { elevationParameter,type ElevationObservation } from './ElevationParamet
 import { temperatureColor,temperatureFeature } from './TemperatureFeature.ts';
 import { compatibilityColor,COMPATIBILITY_PALETTE } from '../layers/CompatibilityPalette.ts';
 
-export const GEOGRAPHY_FOLDERS=['coast-distance','temperature-range','precipitation-seasonality','driest-month','warmest-month-temperature','coldest-month-temperature'] as const;
+export const GEOGRAPHY_FOLDERS=['coast-distance','temperature-range','precipitation-seasonality','driest-month','warmest-month-temperature','coldest-month-temperature','aridity-index'] as const;
 const preset=(id:string,label:string,min:number,max:number,tolerance:number)=>({id,label,observation:{min,max,tolerance}});
 function nonnegativeFeature(id:string,label:string,category:string,unit:string,description:string,displayMax:number,presets:ReturnType<typeof preset>[]):RangeFeature{
   const valid=(v:number)=>Number.isFinite(v)&&v>=0;
@@ -72,3 +72,12 @@ export const coldestMonthFeature=extremeTemperatureFeature('bio6','Coldest-month
     preset('severe','Severe winter cold',-100,-20,5),preset('cold','Cold winters',-20,-5,4),
     preset('near-freezing','Near-freezing winters',-5,5,3),preset('mild','Mild winters',5,15,3),
     preset('warm','Warm winters',15,70,4)],2);
+
+// UNEP dryland thresholds; the humid preset uses a finite editable upper bound.
+const aiBase=nonnegativeFeature('global-ai-v3-1970-2000','Aridity index','Climate','1',
+  'Annual precipitation / reference evapotranspiration, Global-AI v3 (1970–2000). Low values indicate dry climate; high values indicate a humid climate, not current moisture or vegetation. Distinct from CHELSA 1981–2010. Humid preset has a finite editable upper bound.',1.5,[
+    preset('hyper-arid','Hyper-arid',0,0.05,0.02),preset('arid','Arid',0.05,0.2,0.05),
+    preset('semi-arid','Semi-arid',0.2,0.5,0.1),preset('dry-subhumid','Dry subhumid',0.5,0.65,0.1),
+    preset('humid','Humid (0.65–10)',0.65,10,0.15)]);
+export const aridityFeature:RangeFeature={...aiBase,defaultObservation:aiBase.presets[2].observation,
+  observationHint:'Long-term climatic dryness, not current weather. Lower index means drier climate.',formatValue:v=>v.toFixed(3)};
