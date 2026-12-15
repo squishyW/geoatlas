@@ -62,3 +62,5 @@ Open published datasets in Data & map or the start panel. The files are served o
 ### HTTP gzip compatibility correction
 
 Vite/sirv may serve explicitly requested .gz assets with Content-Encoding: gzip. Fetch can therefore return the decoded Float32 or UInt16 bytes. The remote reader now bounds such responses by the larger of the declared compressed and decoded sizes. If the archive is received, its compressed hash is verified before decompression; if HTTP has already decoded it, the decoded size and hash must match exactly. Both paths retain the original scientific importer validation. Errors include the failing asset path. The catalogue and exported files do not need regeneration. Regression tests cover real local HTTP gzip delivery, decoded corruption and oversize rejection. Full suite and browser retest are pending.
+
+STEP 22.4a: added bounded in-memory caching for rendered map tiles to improve revisiting regions. This does not yet persist downloaded gzip assets across sessions; the scientific asset cache remains a separate next milestone.
