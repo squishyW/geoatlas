@@ -1,7 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {gzipSync} from 'node:zlib';
+import {gzipSync,gunzipSync} from 'node:zlib';
+import {createServer} from 'node:http';
 import {GLOBAL_GRID} from '../src/grid/GridDefinition.ts';
 import {discoverRemoteLibrary,openRemoteLibrary} from '../src/layers/RemoteLibrary.ts';
 import {prepareLocalSelection} from '../src/layers/LocalLibrary.ts';
@@ -85,4 +86,47 @@ test('catalogue rejects path escapes, unsupported native levels and aborted read
   await assert.rejects(discoverRemoteLibrary(url,undefined,other.fetcher),/Unsupported remote bundle/);
   const controller=new AbortController();controller.abort();
   await assert.rejects(discoverRemoteLibrary(url,controller.signal,other.fetcher),{name:'AbortError'});
+});
+
+test('actual HTTP gzip delivery is decoded by fetch and still validated by GeoAtlas',async t=>{
+  const f=fixture();
+  const server=createServer((req,res)=>{
+    const data=f.files.get(new URL(req.url,url.origin).href);
+    if(!data){res.writeHead(404);res.end();return;}
+    res.writeHead(200,req.url.endsWith('.gz')?{'Content-Encoding':'gzip','Content-Length':data.length}:{'Content-Length':data.length});
+    res.end(data);
+  });
+  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
+  t.after(()=>new Promise(resolve=>{server.close(resolve);server.closeAllConnections();}));
+  const local=new URL(url.pathname,'http://127.0.0.1:'+server.address().port);
+  const start=await openRemoteLibrary(local);
+  assert.equal(datasetFor(start.store,'elevation').values[0],50);
+  const selected=await prepareLocalSelection(start.catalogue,start.store,['treeCover']);
+  assert.equal(datasetFor(selected,'treeCover').values[0],40);
+});
+
+test('HTTP-decoded corrupt data are rejected with asset path',async()=>{
+  const f=fixture();
+  const fetcher=async(input,init)=>{
+    const response=await f.fetcher(input,init);
+    if(String(input)!==f.tree)return response;
+    const decoded=gunzipSync(f.files.get(f.tree));decoded[0]^=1;
+    return new Response(decoded,{headers:{'Content-Encoding':'gzip'}});
+  };
+  const start=await openRemoteLibrary(url,undefined,fetcher);
+  await assert.rejects(prepareLocalSelection(start.catalogue,start.store,['treeCover']),
+    /tree-cover\.f32\.gz: Remote SHA-256 checksum mismatch/);
+  assert.equal(start.store.rasters.size,4);
+});
+
+test('oversize HTTP-decoded raster still rejects rather than bypassing length validation',async()=>{
+  const f=fixture();
+  const fetcher=async(input,init)=>{
+    const response=await f.fetcher(input,init);
+    if(String(input)!==f.tree)return response;
+    return new Response(new Uint8Array(count*4+1),{headers:{'Content-Encoding':'gzip'}});
+  };
+  const start=await openRemoteLibrary(url,undefined,fetcher);
+  await assert.rejects(prepareLocalSelection(start.catalogue,start.store,['treeCover']),
+    /tree-cover\.f32\.gz: Remote payload exceeds declared byte limit/);
 });
