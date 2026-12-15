@@ -12,6 +12,7 @@ import { FEATURES, feature, type FeatureId } from './features/FeatureRegistry';
 import { emptyStore, importDatasets, datasetFor, availableFeatures, landFractionFor, domainFor, type DatasetStore } from './layers/DatasetStore';
 import type { EvaluatedParameter } from './features/Parameter';
 import { METRICS, METRIC_LABELS, defaultSettings, draftsFrom, applyDrafts, type ObservationDraft } from './features/ObservationSettings';
+import { inferenceStrategy,preferredInferenceMode,type InferenceMode } from './engine/Inference';
 import { combineParameters } from './engine/CombinedInference';
 import { NativeDetailClient } from './layers/NativeDetailClient';
 import { interpolateScalar, smoothSampler } from './layers/SmoothTiles';
@@ -88,7 +89,8 @@ export default function App() {
   const [domainLoading, setDomainLoading] = useState(false);
   const [domainError, setDomainError] = useState('');
   const [metric, setMetric] = useState<Metric>(initialMetric);
-  const [opacity, setOpacity] = useState(0.8);
+  const [opacity, setOpacity] = useState(0.65);
+  const [strategy,setStrategy]=useState<InferenceMode>(preferredInferenceMode);
   const [mode, setMode] = useState<'relief' | 'compatibility' | 'combined' | 'coverage'>('relief');
   const [extraDrafts,setExtraDrafts]=useState(defaultExtras);
   const [extraApplied,setExtraApplied]=useState(defaultExtras);
@@ -135,7 +137,7 @@ export default function App() {
   const combined = useMemo(() => combineParameters(GLOBAL_GRID, [...METRICS.flatMap(m => {
     const p = parameters[m];
     return p && settings[m].enabled ? [{ parameter: p, weight: settings[m].weight }] : [];
-  }),...extraParameters.map(({parameter,weight})=>({parameter,weight}))]), [parameters, settings,extraParameters]);
+  }),...extraParameters.map(({parameter,weight})=>({parameter,weight}))],inferenceStrategy(strategy)), [parameters, settings,extraParameters,strategy]);
   const index = cell ? GLOBAL_GRID.cellToIndex(cell.row, cell.column) : null;
   const fraction = index !== null && landFraction ? landFraction.values[index] : null;
   const domain = index === null ? null : domainFor(store, index);
@@ -163,11 +165,12 @@ export default function App() {
     };
     if (((mode === 'combined' || mode === 'coverage') ? combined.observationCount === 0 : !activeRaster)) return null;
     const eligibleSample = (p: EvaluatedParameter) => (i: number) => eligibility(i) === 'inside' ? p.scoreAt(i) : null;
-    // Keep the existing continuous-only visualization. When occurrence evidence
-    // participates, combine after sampling so its spatial support stays discrete.
+    // Sample each clue before combining at every zoom. Interpolating a joint
+    // score would smear occurrence evidence and obscure differing resolutions.
     let smoothLayer: RasterOverlay['smooth'];
-    if (smooth && mode === 'combined' && extraParameters.some(p => isOccurrence(p.id))) {
+    if (smooth && mode === 'combined') {
       smoothLayer = {
+        strategy,
         fields: [
           ...detailFields.map(f => ({ sample: eligibleSample(parameters[f.id]!), weight: f.weight, discrete: false })),
           ...extraParameters.map(p => ({ sample: eligibleSample(p.parameter), weight: p.weight, discrete: isOccurrence(p.id) })),
@@ -178,7 +181,6 @@ export default function App() {
       smoothLayer = {
         sample: i => {
           if (eligibility(i) !== 'inside') return null;
-          if (mode === 'combined') return combined.evaluateAt(i).compatibility;
           if (mode === 'compatibility') return parameter?.scoreAt(i) ?? null;
           const raw = activeRaster?.values[i] ?? NaN;
           return Number.isFinite(raw) ? raw : null;
@@ -234,7 +236,7 @@ export default function App() {
             }else for(let i=0;i<indices.length;i++)values[i]=sample(indices[i])??NaN;
             return {values,weight:p.weight};
           }):[];
-          return nativeClient.render({z,x,y,mode,fields,extraScores,eligibility:mask,maskLand:Boolean(landFraction&&nativeClient.keys.has('land')),hasLandDomain:Boolean(landFraction),smooth:smooth&&mode!=='coverage'},signal);
+          return nativeClient.render({z,x,y,mode,strategy,fields,extraScores,eligibility:mask,maskLand:Boolean(landFraction&&nativeClient.keys.has('land')),hasLandDomain:Boolean(landFraction),smooth:smooth&&mode!=='coverage'},signal);
         },
       } : undefined,
       attribution: Array.from(new Set((mode === 'combined' || mode === 'coverage'
@@ -258,7 +260,7 @@ export default function App() {
         return activeFeature.rawColor(raw);
       },
     };
-  }, [activeRaster, visible, mode, parameter, landFraction, activeFeature, combined, store, settings, countries, selectedCountries, imagery, restrictImagery, showImagery, eligibility, useDetail, nativeClient, detailFields, smooth, parameters,extraParameters]);
+  }, [activeRaster, visible, mode, parameter, landFraction, activeFeature, combined, store, settings, countries, selectedCountries, imagery, restrictImagery, showImagery, eligibility, useDetail, nativeClient, detailFields, smooth, parameters,extraParameters,strategy]);
   const displayedValue = location && overlay?.smooth
     ? smoothSampler(GLOBAL_GRID, overlay.smooth)(location.lat, location.lon) : null;
 
@@ -459,7 +461,7 @@ export default function App() {
   }
 
   return <div className="app">
-    <header><div><h1>GeoAtlas</h1><p>Geographic inference & exploration</p></div><span className="version">0.0.16 · on-demand local library</span></header>
+    <header><div><h1>GeoAtlas</h1><p>Geographic inference & exploration</p></div><span className="version">0.0.17 · intersection & detailed maps</span></header>
     <main>
       <aside>
         <div className="sidebar-tabs" role="group" aria-label="Workspace">
@@ -479,6 +481,8 @@ export default function App() {
               <button type="button" aria-pressed={mode==='combined'&&!showImagery} onClick={()=>{setMode('combined');setShowImagery(false);setVisible(true);}}>Combined heatmap</button>
               <button type="button" aria-pressed={mode==='coverage'&&!showImagery} onClick={()=>{setMode('coverage');setShowImagery(false);setVisible(true);}}>Evidence</button>
             </div>
+            <label>Combine clues<select value={strategy} onChange={e=>setStrategy(e.target.value as InferenceMode)}><option value="geometric">Intersection (geometric)</option><option value="arithmetic">Average (arithmetic)</option></select></label>
+            <p className="muted">{strategy==='geometric'?'Known zero vetoes the match; weak clues reduce it strongly. Unknown evidence is reported separately.':'Strong clues can compensate for weak matches. Unknown evidence is reported separately.'}</p>
             <div className="quick-opacity"><label htmlFor="quick-opacity">Overlay {Math.round(opacity*100)}%</label><input id="quick-opacity" type="range" min="0" max="1" step="0.05" value={opacity} onChange={e=>setOpacity(Number(e.target.value))}/></div>
             <p className="muted">{useDetail?'Native zoom available: '+detailFields.filter(f=>f.native).map(f=>feature(f.id).label+' (z'+nativeMinZoom(f.native!)+')').join(', ')+'. Other clues remain coarse.':isDemo?'Demo uses artificial 0.1° cells.':'0.1° overview; no active finer source.'}</p>
             {!isDemo&&detailError&&<p className="muted">{detailError}</p>}
@@ -554,7 +558,7 @@ export default function App() {
           {detailConnecting && <p className="muted">Reading GeoTIFF metadata…</p>}
           {detailError && <p className="error" role="alert">{detailError}</p>}
           {nativeClient && <>
-            <p className="muted">{nativeClient.keys.size} detail raster(s) loaded. Tile zoom 6–12 (original cover from 9); native sample spacing remains unchanged.</p>
+            <p className="muted">{nativeClient.keys.size} detail raster(s) loaded. Tile zoom 6–14 (original cover from 9); native sample spacing remains unchanged.</p>
             <label className="check-label"><input type="checkbox" checked={detailEnabled} onChange={e => setDetailEnabled(e.target.checked)}/> Use finer data automatically on zoom</label>
             {nativeClient.keys.has('variability') && <label className="check-label"><input type="checkbox" checked={useFixedStd} onChange={e=>setUseFixedStd(e.target.checked)}/> Experimental 10 km neighbourhood std at detail zoom</label>}
             {useDetail ? <p className="muted">Fine: {detailFields.filter(f=>f.native).map(f=>feature(f.id).label).join(', ')}. {detailFields.some(f=>!f.native)?'Coarse: '+detailFields.filter(f=>!f.native).map(f=>feature(f.id).label).join(', ')+'. ':''}Location inspector remains coarse.</p> :
@@ -645,7 +649,7 @@ export default function App() {
           </> : <p className="muted">Click the map to inspect a location.</p>}
         </section></div>
       </aside>
-      <div className="map-panel"><WorldMap onSelect={setLocation} onStatus={setStatus} overlay={overlay} opacity={opacity}/><div className="map-status" role="status">{isDemo?'SYNTHETIC DEMO · ':''}{status} · {overlay ? (showImagery ? 'SYNTHETIC coverage — TEST ONLY' : (mode === 'relief' ? metricName : mode === 'combined' ? 'Combined compatibility' : mode === 'coverage' ? 'Evidence coverage' : metricName + ' compatibility') + (useDetail ? ' · native detail on zoom' : overlay.smooth ? ' · smooth / 0.1° data' : ' · 0.1° cells')) : 'No visible scientific layer'}</div>
+      <div className="map-panel"><WorldMap onSelect={setLocation} onStatus={setStatus} overlay={overlay} opacity={opacity}/><div className="map-status" role="status">{isDemo?'SYNTHETIC DEMO · ':''}{status} · {overlay ? (showImagery ? 'SYNTHETIC coverage — TEST ONLY' : (mode === 'relief' ? metricName : mode === 'combined' ? 'Combined compatibility ('+strategy+')' : mode === 'coverage' ? 'Evidence coverage' : metricName + ' compatibility') + (useDetail ? ' · native detail on zoom' : overlay.smooth ? ' · smooth / 0.1° data' : ' · 0.1° cells')) : 'No visible scientific layer'}</div>
       {overlay&&!showImagery&&<div className="map-key" aria-label="Map legend">
         <strong>{mode==='relief'?metricName:mode==='coverage'?'Evidence coverage':'Compatibility'}</strong>
         <div className="map-key-gradient" style={{background:'linear-gradient(90deg, '+(mode==='relief'?activeFeature.legend:COMPATIBILITY_PALETTE).map(s=>'rgb('+s.color.join(',')+')').join(', ')+')'}}/>
