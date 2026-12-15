@@ -166,3 +166,21 @@ For OpenFreeMap Liberty and Positron, coastline display now preferentially uses 
 Stages all 16 core observations and optional countries at E:/GeoAtlasData/public-release/overview-v1. Use --pilot for terrain and tree cover only, or --output to choose another external directory. No source download, regeneration, upload or Git data commit. Gzip compression preserves Float32 bytes, NaN and scientific metadata; both compressed and decoded SHA-256 are recorded. The exporter rejects mismatched source sizes/hashes, invalid manifests, existing release IDs and packages over the default 150 MB budget. Fine TIFFs are not included. Test the exporter with `.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_export_catalogue.py -v`. The output is a staging artifact, not a browser-readable remote library yet. Review source citations and scientific validity before publication.
 
 STEP 22.3: the exported catalogue can now be served locally from frontend/public/catalogue/overview-v1 and opened through the application's published library button. See data/catalogue/README.md for the PowerShell copy and verification commands. No data re-export is required.
+
+## STEP 23.1 — coast distance and climate variability
+
+Four additional range observations: coastDistance (km), temperatureRange (CHELSA BIO7, °C), precipitationSeasonality (BIO15, coefficient of variation ×100, %), driestMonth (BIO14, mm/month). These are independent measurements; presets are exploratory and related climate clues should not be double-weighted. Annual temperature range is not monthly temperature standard deviation. Dry-month precipitation does not identify the calendar month. CHELSA v2.1 baseline remains 1981–2010; see https://www.chelsa-climate.org/datasets/chelsa_bioclim. Source endpoints follow the existing historical CHELSA directory. Actual new TIFF metadata and availability are not verified; the pipeline checks 30 arc-second global extent, CRS, scale=0.1, offset=0 and plausible nonnegative values before writing. If a file differs, inspect the original metadata instead of forcing scaling. Source hashes and declared nodata/mask metadata are preserved. Public redistribution/provenance review is still required.
+
+Coastal distance uses Natural Earth 1:10m coastline from the v5.1.2 repository tag, not the display mask. The source includes the Caspian Sea (https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-coastline/). Ordinary inland lakes are excluded. Existing terrain or land fraction defines eligibility. Densify line segments to at most 5 km spacing using a conservative angular bound, wrap antimeridian crossings, index 3D unit-sphere points with SciPy cKDTree, convert nearest chord to spherical kilometres, evaluate land-eligible cell centres in bounded row batches. Approximate, not exact vector-segment or road distance; coarse cell centres can lie offshore and generalized coast misses small islands. No native detail for these four observations. New SciPy dependency in pipeline requirements; no new frontend dependencies.
+
+From the repository root in PowerShell:
+
+```powershell
+cd pipeline
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe coast_distance.py --data-dir "E:/GeoAtlasData"
+.\.venv\Scripts\python.exe climate_seasonality.py --data-dir "E:/GeoAtlasData"
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_geography.py -v
+```
+
+The scripts download missing originals only; the coastal vector is small relative to climate TIFFs. The climate script can run one layer at a time with --layers temperature-range, --layers precipitation-seasonality or --layers driest-month. Existing data remain in place. Reopen the local GeoAtlasData library to discover the new folders. Demo values are synthetic. New tests cover antimeridian distance, masking, climate scaling and frontend preset/slider registration. Full tests and real-data processing have not been executed in the editing environment (Git clone blocked by DNS).
