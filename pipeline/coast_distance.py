@@ -1,4 +1,4 @@
-"""Approximate spherical distance to Natural Earth marine coastline."""
+"""Approximate spherical distance to Natural Earth mapped coastline."""
 import argparse
 import json
 import os
@@ -29,7 +29,7 @@ def sampled_coast(data, max_step=MAX_STEP_KM):
     for f in data['features']:
         g = f['geometry']
         if g['type'] not in ('LineString', 'MultiLineString'):
-            raise ValueError('Expected marine coastline lines')
+            raise ValueError('Expected coastline lines')
         lines = [g['coordinates']] if g['type'] == 'LineString' else g['coordinates']
         for line in lines:
             p = np.asarray(line, dtype=float)
@@ -53,9 +53,11 @@ def distance_grid(tree, land):
     out=np.full(land.shape,np.nan,dtype='<f4')
     for start in range(0,height,32):
         row,col=np.nonzero(land[start:start+32]>0)
+        if not len(row):
+            continue
         lat=90-(row+start+0.5)*180/height
         lon=-180+(col+0.5)*360/width
-        chord,_=tree.query(xyz(lon,lat),workers=-1)
+        chord,_=tree.query(xyz(lon,lat),workers=4)
         out[row+start,col]=(2*RADIUS_KM*np.arcsin(np.clip(chord/2,0,1))).astype('<f4')
         if start%256==0:
             print(f'Coast distance: {start}/{height} rows',flush=True)
@@ -94,12 +96,12 @@ def main():
     out=processed/'coast-distance'
     out.mkdir(parents=True,exist_ok=True)
     m=write_raster(out,'coast-distance.f32',data,'natural-earth-v5.1.2-coast-distance-km','km',
-        {'name':'Natural Earth 1:10m marine coastline, v5.1.2 repository release','url':URL,
+        {'name':'Natural Earth 1:10m coastline, v5.1.2 repository release','url':URL,
          'sha256':sha256(path),'license':'Public domain','landMaskSha256':manifest['sha256']},
         'Nearest densified coastline sample on unit sphere; great-circle kilometres from cell centre',
         'Approximate spherical distance; samples at most 5 km apart along generalized lon/lat lines. '
         'Coastal cell centres may lie offshore; small islands and coast geometry can be missing. '
-        'Inland lakes are not sea coastline. Outside land domain remains unknown.')
+        'Natural Earth includes the Caspian Sea; other inland lake shores are not included. Outside land domain remains unknown.')
     tmp=out/'manifest.json.part'
     tmp.write_text(json.dumps(m,indent=2)+'\n',encoding='utf-8')
     tmp.replace(out/'manifest.json')
