@@ -338,7 +338,7 @@ export default function App() {
     try {
       const files=await loadLibraryNativeFiles(handle,true);
       if(!files.length)return {client:null,message:'No finer rasters found; using 0.1° data.'};
-      try{return {client:await NativeDetailClient.open(files),message:''};}
+      try{const client=await NativeDetailClient.open(files);return {client,message:client.warnings.length?'Some finer sources unavailable; their overviews are retained: '+client.warnings.join(' · '):''};}
       catch(error){
         const prepared=await loadLibraryNativeFiles(handle,true,false);
         if(prepared.length&&prepared.length<files.length)return {client:await NativeDetailClient.open(prepared),message:'Original vegetation detail could not open; prepared detail retained: '+(error instanceof Error?error.message:String(error))};
@@ -440,6 +440,7 @@ export default function App() {
       }
       const client = await NativeDetailClient.open(files);
       setNativeClient(client); setDetailEnabled(true);
+      setDetailError(client.warnings.join(' · '));
     } catch (e) {
       setDetailError(e instanceof Error ? e.message : 'Detail file import failed');
     } finally { setDetailConnecting(false); }
