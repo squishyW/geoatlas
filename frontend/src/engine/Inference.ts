@@ -39,3 +39,10 @@ function combine(evidence: readonly WeightedEvidence[], geometric: boolean): Inf
 export const weightedArithmetic: InferenceStrategy = evidence => combine(evidence, false);
 export const weightedGeometric: InferenceStrategy = evidence => combine(evidence, true);
 export const defaultInferenceStrategy = weightedArithmetic;
+
+// Serializable selection shared by overview, inspector and native tile workers.
+export type InferenceMode = 'geometric' | 'arithmetic';
+export const preferredInferenceMode:InferenceMode='geometric';
+export function inferenceStrategy(mode:InferenceMode=preferredInferenceMode):InferenceStrategy{
+  return mode==='geometric'?weightedGeometric:weightedArithmetic;
+}
