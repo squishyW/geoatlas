@@ -1,4 +1,4 @@
-import type { StyleSpecification } from 'maplibre-gl';
+import type { StyleSpecification, FillLayerSpecification } from 'maplibre-gl';
 
 export const streetStyle = 'https://tiles.openfreemap.org/styles/liberty';
 export const BASEMAP_OPTIONS = {
@@ -31,4 +31,17 @@ export function bundledStyle(landUrl: string): StyleSpecification {
       { id: 'land', type: 'fill', source: 'land', paint: { 'fill-color': '#edeae1' } },
     ],
   };
+}
+
+// The two OpenFreeMap styles use the same explicit OpenMapTiles water layer.
+ // Repaint that geometry immediately above the scientific raster, while
+ // keeping the original style, roads, labels and attribution intact.
+export const WATER_COVER_PREFIX='geoatlas-water-cover-';
+export function waterCoverLayers(mode:BasemapMode,layers:StyleSpecification['layers']):FillLayerSpecification[]{
+  if(mode!=='streets'&&mode!=='light')return [];
+  return layers.flatMap(layer=>{
+    if(layer.type!=='fill'||layer['source-layer']!=='water'||layer.layout?.visibility==='none'||
+       layer.id.startsWith(WATER_COVER_PREFIX)||layer.paint?.['fill-pattern'])return [];
+    return [{...layer,id:WATER_COVER_PREFIX+layer.id,paint:{...layer.paint,'fill-opacity':1}}];
+  });
 }
