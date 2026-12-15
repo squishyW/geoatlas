@@ -100,6 +100,7 @@ export default function App() {
   const [strategy,setStrategy]=useState<InferenceMode>(preferredInferenceMode);
   // 0 = off. This is a display preference, not part of applied observations.
   const [minimumCoverage,setMinimumCoverage]=useState(0);
+  const [evidenceSettingsOpen,setEvidenceSettingsOpen]=useState(false);
   const [mode, setMode] = useState<'relief' | 'compatibility' | 'combined' | 'coverage'>('relief');
   const [extraDrafts,setExtraDrafts]=useState(defaultExtras);
   const [extraApplied,setExtraApplied]=useState(defaultExtras);
@@ -540,14 +541,11 @@ export default function App() {
             </div>
             <label className="combine-clues">Combine clues<select value={strategy} onChange={e=>setStrategy(e.target.value as InferenceMode)}><option value="geometric">Intersection (geometric)</option><option value="arithmetic">Average (arithmetic)</option></select></label>
             <p className="muted">{strategy==='geometric'?'Known zero vetoes the match; weak clues reduce it strongly. Unknown evidence is reported separately.':'Strong clues can compensate for weak matches. Unknown evidence is reported separately.'}</p>
-            <details className="evidence-settings">
-              <summary>Minimum evidence coverage <strong>{minimumCoverage===0?'Off':Math.round(minimumCoverage*100)+'%'}</strong></summary>
-              <p className="muted">Not every location contains data for every observation. Scientific datasets have different geographical coverage and missing values. Evidence coverage is the share of selected observation weight with known values at a location, not the chance of a match.</p>
-              <label htmlFor="minimum-coverage">Required coverage: {minimumCoverage===0?'Any (filter off)':Math.round(minimumCoverage*100)+'%'}</label>
-              <input id="minimum-coverage" type="range" min="0" max="100" step="5" value={Math.round(minimumCoverage*100)} onChange={event=>setMinimumCoverage(Number(event.target.value)/100)}/>
-              <div className="evidence-choices" role="group" aria-label="Coverage shortcuts">{[0,.5,.75,1].map(value=><button type="button" key={value} aria-pressed={minimumCoverage===value} onClick={()=>setMinimumCoverage(value)}>{value===0?'Off':Math.round(value*100)+'%'}</button>)}</div>
-              <p className="muted">Only the combined heatmap is filtered. Locations below the threshold have no heatmap colour; their scores are unchanged. The Evidence map remains unfiltered. Missing evidence is not a mismatch. Known values can still be uncertain or biased.</p>
-            </details>
+            {minimumCoverage>0&&<div className="active-coverage-filter">
+              <small>Evidence filter: ≥ {Math.round(minimumCoverage*100)}%{mode!=='combined'?' (combined only)':''}</small>
+              <button type="button" onClick={()=>setMinimumCoverage(0)} aria-label="Turn off minimum evidence coverage">Off</button>
+              <button type="button" onClick={()=>{setSidebar('data');setEvidenceSettingsOpen(true);}}>Edit</button>
+            </div>}
             <div className="quick-opacity"><label htmlFor="quick-opacity">Overlay {Math.round(opacity*100)}%</label><input id="quick-opacity" type="range" min="0" max="1" step="0.05" value={opacity} onChange={e=>setOpacity(Number(e.target.value))}/></div>
             <p className="muted">{useDetail?'Native zoom available: '+detailFields.filter(f=>f.native).map(f=>feature(f.id).label+' (z'+nativeMinZoom(f.native!)+')').join(', ')+'. Other clues remain coarse.':isDemo?'Demo uses artificial 0.1° cells.':'0.1° overview; no active finer source.'}</p>
             {!isDemo&&detailError&&<p className="muted">{detailError}</p>}
@@ -601,6 +599,14 @@ export default function App() {
               <button type="button" aria-pressed={!showImagery && mode === 'combined'} onClick={() => {setShowImagery(false); setMode('combined'); setVisible(true);}}>Combined</button>
               <button type="button" aria-pressed={!showImagery && mode === 'coverage'} onClick={() => {setShowImagery(false); setMode('coverage'); setVisible(true);}}>Evidence coverage</button>
             </div>
+            <details className="evidence-settings" open={evidenceSettingsOpen} onToggle={event=>setEvidenceSettingsOpen(event.currentTarget.open)}>
+              <summary>Minimum evidence coverage <strong>{minimumCoverage===0?'Off':Math.round(minimumCoverage*100)+'%'}</strong></summary>
+              <p className="muted">Not every location contains data for every observation. Scientific datasets have different geographical coverage and missing values. Evidence coverage is the share of selected observation weight with known values at a location, not the chance of a match.</p>
+              <label htmlFor="minimum-coverage">Required coverage: {minimumCoverage===0?'Any (filter off)':Math.round(minimumCoverage*100)+'%'}</label>
+              <input id="minimum-coverage" type="range" min="0" max="100" step="5" value={Math.round(minimumCoverage*100)} onChange={event=>setMinimumCoverage(Number(event.target.value)/100)}/>
+              <div className="evidence-choices" role="group" aria-label="Coverage shortcuts">{[0,.5,.75,1].map(value=><button type="button" key={value} aria-pressed={minimumCoverage===value} onClick={()=>setMinimumCoverage(value)}>{value===0?'Off':Math.round(value*100)+'%'}</button>)}</div>
+              <p className="muted">Only the combined heatmap is filtered. Locations below the threshold have no heatmap colour; their scores are unchanged. The Evidence map remains unfiltered. Missing evidence is not a mismatch. Known values can still be uncertain or biased.</p>
+            </details>
             <div className="view-switch" role="group" aria-label="Map rendering">
               <button type="button" aria-pressed={smooth} onClick={()=>setSmooth(true)}>Smooth map</button>
               <button type="button" aria-pressed={!smooth} onClick={()=>setSmooth(false)}>Discrete cells</button>

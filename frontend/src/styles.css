@@ -164,3 +164,8 @@ button:disabled { opacity:.5; cursor:default; }
 .evidence-choices button[aria-pressed=true] { background:#416573; border-color:#79b2bb; }
 .inspector-evidence { border:1px solid #52636c; border-radius:8px; padding:8px; margin:8px 0; }
 .inspector-evidence p { margin:5px 0; }
+
+/* Only show a compact reminder in the observation workflow when filtering. */
+.active-coverage-filter { display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin:7px 0; }
+.active-coverage-filter small { flex:1; min-width:0; color:#aab9c1; font-size:12px; }
+.active-coverage-filter button { padding:3px 7px; font-size:11px; }

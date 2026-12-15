@@ -70,10 +70,10 @@ const landscapeScore=(id,values)=>weightedGeometric(get(id).clues.map(c=>({
 }))).compatibility;
 
 test('green hills and dry shrubland favor sufficiently warm summers over tundra',()=>{
-  const hills={localRelief:200,grassCover:60,aridityIndex:.9,warmestMonthTemperature:21};
+  const hills={localRelief:200,grassCover:60,aridityIndex:.9,warmestMonthTemperature:21,coldestMonthTemperature:3};
   assert.equal(landscapeScore('green-hills',hills),1);
   assert.equal(landscapeScore('green-hills',{...hills,warmestMonthTemperature:10}),0);
-  const shrubs={shrubCover:50,treeCover:10,aridityIndex:.4,warmestMonthTemperature:25};
+  const shrubs={shrubCover:50,treeCover:10,aridityIndex:.4,warmestMonthTemperature:25,coldestMonthTemperature:2};
   assert.equal(landscapeScore('dry-shrubland',shrubs),1);
   assert.equal(landscapeScore('dry-shrubland',{...shrubs,warmestMonthTemperature:10}),0);
 });
@@ -96,4 +96,22 @@ test('settled countryside requires nonzero measured built-up cover',()=>{
   const sparse=landscapeScore('settled-countryside',{...farm,builtUpCover:.25});
   assert.ok(sparse>0&&sparse<1);
   assert.equal(landscapeScore('settled-countryside',{...farm,builtUpCover:20}),0);
+});
+
+test('winter warmth distinguishes temperate hills and shrubs from equally warm subarctic summers',()=>{
+  const hills={localRelief:200,grassCover:60,aridityIndex:.9,warmestMonthTemperature:21,coldestMonthTemperature:3};
+  const shrubs={shrubCover:50,treeCover:10,aridityIndex:.4,warmestMonthTemperature:25,coldestMonthTemperature:2};
+  for(const [id,values,boundary,weight] of [
+    ['green-hills',hills,-13,.75],['dry-shrubland',shrubs,-20,.75]
+  ]){
+    const winter=get(id).clues.find(c=>c.id==='coldestMonthTemperature');
+    assert.equal(winter.weight,weight);
+    assert.equal(landscapeScore(id,values),1);
+    assert.equal(landscapeScore(id,{...values,coldestMonthTemperature:-30}),0);
+    assert.equal(landscapeScore(id,{...values,coldestMonthTemperature:boundary}),0);
+    const transition=landscapeScore(id,{...values,coldestMonthTemperature:boundary+2});
+    assert.ok(transition>0&&transition<1);
+    assert.equal(landscapeScore(id,{...values,coldestMonthTemperature:NaN}),1);
+    assert.deepEqual(missingLandscapeClues(get(id),FEATURES.filter(k=>k!=='coldestMonthTemperature')),['coldestMonthTemperature']);
+  }
 });
