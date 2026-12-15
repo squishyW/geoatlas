@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import WorldMap, { type Location } from './map/WorldMap';
 import ObservationPanel from './components/ObservationPanel';
+import {loadLandscapeDrafts,type LandscapePreset,type LandscapeLoadMode} from './features/LandscapePresets';
 import {EXTRA_IDS,EXTRA_FEATURES,defaultExtras,extraRaster,bindExtra,validateExtras,unpackRGB,isOccurrence,type ExtraId,type ExtraSetting} from './features/ExtraFeatures';
 import { demoPoint, prepareDemoSelection, type DemoKey } from './layers/DemoLibrary';
 import { requestDemoRasters } from './layers/DemoWorker';
@@ -311,6 +312,15 @@ export default function App() {
     setFilterError('');
   }
 
+  function loadLandscape(preset:LandscapePreset,mode:LandscapeLoadMode){
+    try{
+      const next=loadLandscapeDrafts(preset,drafts,available,mode);
+      setDrafts(next);
+      if(mode==='replace')setExtraDrafts(old=>Object.fromEntries(EXTRA_IDS.map(id=>[id,{...old[id],enabled:false}])) as typeof old);
+      setFilterError('');
+    }catch(error){setFilterError(error instanceof Error?error.message:'Could not load landscape preset');}
+  }
+
   function updatePlantQuality(from:PlantProximityId,to:PlantProximityId){
     setDrafts(old=>switchPlantQuality(old,from,to,available));
     setFilterError('');
@@ -530,7 +540,7 @@ export default function App() {
             <p className="muted">{useDetail?'Native zoom available: '+detailFields.filter(f=>f.native).map(f=>feature(f.id).label+' (z'+nativeMinZoom(f.native!)+')').join(', ')+'. Other clues remain coarse.':isDemo?'Demo uses artificial 0.1° cells.':'0.1° overview; no active finer source.'}</p>
             {!isDemo&&detailError&&<p className="muted">{detailError}</p>}
             <ObservationPanel available={available} extraAvailable={extraAvailable} extraDrafts={extraDrafts} extraApplied={extraApplied} onExtraPatch={updateExtra} drafts={drafts} settings={settings} inspected={metric}
-              onPatch={updateDraft} onPlantQuality={updatePlantQuality} onInspect={inspectFeature} onApply={applyObservation} onClear={clearObservations} error={filterError}
+              onPatch={updateDraft} onLandscapeLoad={loadLandscape} onPlantQuality={updatePlantQuality} onInspect={inspectFeature} onApply={applyObservation} onClear={clearObservations} error={filterError}
               disabled={libraryLoading||loading||domainLoading||detailConnecting}/>
           </>}
         </div>

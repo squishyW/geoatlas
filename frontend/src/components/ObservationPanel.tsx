@@ -1,5 +1,7 @@
 import {useState} from 'react';
 import ExtraObservationCards from './ExtraObservationCards';
+import LandscapePresetPicker from './LandscapePresetPicker';
+import type {LandscapePreset,LandscapeLoadMode} from '../features/LandscapePresets';
 import {EXTRA_FEATURES,type ExtraId,type ExtraSettings,type ExtraSetting} from '../features/ExtraFeatures';
 import {FEATURES,feature,findPreset,type FeatureId} from '../features/FeatureRegistry';
 import {presetForDraft,selectPreset,type ObservationDraft,type ObservationDrafts,type ObservationSettings} from '../features/ObservationSettings';
@@ -18,6 +20,7 @@ interface Props{
   inspected:FeatureId;
   onPatch:(id:FeatureId,patch:Partial<ObservationDraft>)=>void;
   onPlantQuality:(from:PlantProximityId,to:PlantProximityId)=>void;
+  onLandscapeLoad:(preset:LandscapePreset,mode:LandscapeLoadMode)=>void;
   onInspect:(id:FeatureId,mode:'relief'|'compatibility')=>void;
   onApply:()=>void;
   onClear:()=>void;
@@ -91,7 +94,7 @@ function RangeCard({id,draft,applied,selected,onPatch,onInspect,disabled,plantQu
   </article>;
 }
 
-export default function ObservationPanel({available,extraAvailable,extraDrafts,extraApplied,onExtraPatch,drafts,settings,inspected,onPatch,onPlantQuality,onInspect,onApply,onClear,error,disabled=false}:Props){
+export default function ObservationPanel({available,extraAvailable,extraDrafts,extraApplied,onExtraPatch,drafts,settings,inspected,onPatch,onLandscapeLoad,onPlantQuality,onInspect,onApply,onClear,error,disabled=false}:Props){
   const [category,setCategory]=useState('All');
   const [query,setQuery]=useState('');
   const [plantPreferences,setPlantPreferences]=useState<PlantQualityPreferences>({});
@@ -113,6 +116,7 @@ export default function ObservationPanel({available,extraAvailable,extraDrafts,e
   return <section className="observation-panel">
     <div className="observation-title"><h2>Landscape observations</h2><small>{activeCount} selected</small></div>
     <p className="muted">Choose only what you can infer from the scene. Unselected clues do not influence the heatmap.</p>
+    <LandscapePresetPicker available={available} drafts={drafts} activeCount={activeCount} disabled={disabled} onLoad={(preset,mode)=>{onLandscapeLoad(preset,mode);setCategory('All');setQuery('');}}/>
     <div className="category-tabs" role="group" aria-label="Filter observations">
       {categories.map(c=><button key={c} type="button" aria-pressed={effectiveCategory===c} onClick={()=>setCategory(c)}>{c}</button>)}
     </div>

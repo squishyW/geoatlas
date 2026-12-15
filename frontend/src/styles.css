@@ -140,3 +140,16 @@ button:disabled { opacity:.5; cursor:default; }
 .map-status{max-width:calc(100% - 370px);overflow-wrap:anywhere;}
 @media(max-width:1050px){.map-status{top:90px;max-width:calc(100% - 65px);}}
 .coastline-note{grid-column:1/-1;color:#aab9c1;overflow-wrap:anywhere;}
+
+/* Composite presets reuse the existing observation controls. */
+.landscape-presets { border:1px solid rgba(145,180,196,.35); border-radius:8px; padding:10px; margin:8px 0; }
+.landscape-presets summary { cursor:pointer; }
+.landscape-presets summary small { margin-left:6px; opacity:.75; }
+.landscape-presets p { margin:8px 0; font-size:.85rem; }
+.landscape-select { display:grid; gap:4px; font-size:.82rem; margin:8px 0; }
+.landscape-select select { width:100%; min-width:0; }
+.landscape-preview { display:grid; gap:5px; }
+.landscape-preview > div { display:grid; gap:3px; border-bottom:1px solid rgba(145,180,196,.2); padding:5px 0; }
+.landscape-preview strong { font-size:.82rem; }
+.landscape-preview small { font-size:.75rem; opacity:.8; }
+.landscape-presets > button { width:100%; }

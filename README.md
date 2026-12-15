@@ -36,3 +36,7 @@ Country filtering and a synthetic imagery-coverage fixture are available. Real S
 See the [architecture and coastline design](docs/ARCHITECTURE.md), [public delivery proposal](data/catalogue/README.md), [data sources and attribution](docs/DATA_SOURCES.md) and [roadmap](ROADMAP.md). Application code uses the [MIT licence](LICENSE). Each dataset retains its own licence.
 
 The basemap selector on the map also offers Positron, the previous world reference and the bundled offline outline. Use Reload map / Retry streets to recover after network failures; expand Map resource warning for details.
+
+### Composite landscape presets (STEP 24.1)
+
+Open Landscape presets in the observation panel. Choose one of 14 exploratory recipes, preview the exact clues and weights, then Load. Replace clears other draft selections (including extras); Merge adds missing clues and preserves active user edits. No duplicate feature weights are accumulated. Recipes are disabled when required datasets are missing; no partial application. Edit the resulting individual observations and click Apply to load and score them. Presets reuse existing layers, not additional data. Thresholds are uncalibrated landscape hypotheses; validate against representative scenes and avoid combining correlated evidence uncritically.
