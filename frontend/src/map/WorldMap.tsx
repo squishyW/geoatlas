@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
-import { basemapStyle, BASEMAP_OPTIONS, BASEMAP_STARTUP_TIMEOUT, overlayAnchor, type BasemapMode } from './Basemap';
+import { basemapStyle, BASEMAP_OPTIONS, BASEMAP_STARTUP_TIMEOUT, overlayAnchor, waterCoverLayers, type BasemapMode } from './Basemap';
 import { renderSmoothTile, SMOOTH_MAX_ZOOM } from '../layers/SmoothTiles';
 import { encodePixels, renderRasterTile, RELIEF_MAX_ZOOM, TILE_SIZE, type RasterOverlay } from '../layers/ReliefTiles';
 
@@ -32,10 +32,11 @@ export default function WorldMap({ onSelect, onStatus, overlay, opacity, locatio
 
   const [coastline,setCoastline]=useState<{client:CoastlineClient;file:File|null}|null>(null);
   const [coastNote,setCoastNote]=useState('');
-  const coastClient=clipCoast&&coastline&&coastline.file===coastlineFile?coastline.client:null;
+  const useStreetWater=clipCoast&&readyMap!==null&&mapRef.current===readyMap&&waterCoverLayers(basemap,readyMap.getStyle().layers).length>0;
+  const coastClient=clipCoast&&!useStreetWater&&coastline&&coastline.file===coastlineFile?coastline.client:null;
   useEffect(()=>{
     setCoastline(null);setCoastNote('');
-    if(!clipCoast)return;
+    if(!clipCoast||!readyMap||mapRef.current!==readyMap||useStreetWater)return;
     const controller=new AbortController();
     let cancelled=false;
     let client:CoastlineClient;
@@ -53,7 +54,7 @@ export default function WorldMap({ onSelect, onStatus, overlay, opacity, locatio
       client.dispose();
     }).finally(()=>window.clearTimeout(timer));
     return ()=>{cancelled=true;window.clearTimeout(timer);controller.abort();client.dispose();};
-  },[clipCoast,coastlineFile]);
+  },[clipCoast,coastlineFile,readyMap,useStreetWater]);
 
   function chooseBasemap(mode:BasemapMode){
     setFallbackReason('');
@@ -121,6 +122,7 @@ export default function WorldMap({ onSelect, onStatus, overlay, opacity, locatio
     const map = readyMap;
     if (!map || mapRef.current !== map || !overlay) return;
     const protocol = 'geoatlasrelief' + (++protocolCounter);
+    const waterLayers=useStreetWater?waterCoverLayers(basemap,map.getStyle().layers):[];
     const maxZoom=Math.max(overlay.detail?.maxZoom??0,overlay.smooth?SMOOTH_MAX_ZOOM:RELIEF_MAX_ZOOM,coastClient?COAST_MAX_ZOOM:0);
     maplibregl.addProtocol(protocol, async (params, abortController) => {
       const match = params.url.match(/\/([0-9]+)\/([0-9]+)\/([0-9]+)$/);
@@ -161,6 +163,7 @@ export default function WorldMap({ onSelect, onStatus, overlay, opacity, locatio
     });
     const dispose = () => {
       if (mapRef.current === map) {
+        for(const water of waterLayers)if(map.getLayer(water.id))map.removeLayer(water.id);
         if (map.getLayer(LAYER)) map.removeLayer(LAYER);
         if (map.getSource(LAYER)) map.removeSource(LAYER);
       }
@@ -177,19 +180,20 @@ export default function WorldMap({ onSelect, onStatus, overlay, opacity, locatio
         id: LAYER, type: 'raster', source: LAYER,
         paint: { 'raster-opacity': 0.8, 'raster-resampling': 'nearest', 'raster-fade-duration': 0 },
       }, anchor);
+      for(const water of waterLayers)map.addLayer(water,anchor);
     } catch (error) {
       dispose();
       onStatus(error instanceof Error ? error.message : 'Raster overlay failed');
       return;
     }
     return dispose;
-  }, [readyMap, overlay, onStatus,coastClient]);
+  }, [readyMap, overlay, onStatus,coastClient,useStreetWater,basemap]);
 
   useEffect(() => {
     if (readyMap && mapRef.current === readyMap && readyMap.getLayer(LAYER)) {
       readyMap.setPaintProperty(LAYER, 'raster-opacity', opacity);
     }
-  }, [readyMap, overlay, opacity,coastClient]);
+  }, [readyMap, overlay, opacity,coastClient,useStreetWater,basemap]);
 
   useEffect(()=>{
     if(!readyMap||mapRef.current!==readyMap||!location)return;
@@ -205,7 +209,7 @@ export default function WorldMap({ onSelect, onStatus, overlay, opacity, locatio
         {Object.entries(BASEMAP_OPTIONS).map(([key,option])=><option key={key} value={key}>{option.label}</option>)}
       </select>
       <button type="button" onClick={()=>chooseBasemap(basemap==='outline'?'streets':basemap)}>{basemap==='outline'?'Retry streets':'Reload map'}</button>
-      {clipCoast&&coastNote&&<small className="coastline-note">{coastNote}</small>}
+      {clipCoast&&(useStreetWater||coastNote)&&<small className="coastline-note">{useStreetWater?'Coastline: street map water polygons':coastNote}</small>}
       {(fallbackReason||basemapWarning)&&<details className="basemap-warning"><summary>Map resource warning</summary><p>{fallbackReason||basemapWarning}</p>{fallbackReason&&basemapWarning&&<p>{basemapWarning}</p>}</details>}
     </div>
   </>;
