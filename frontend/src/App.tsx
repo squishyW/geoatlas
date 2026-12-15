@@ -17,6 +17,7 @@ import { combineParameters } from './engine/CombinedInference';
 import { NativeDetailClient } from './layers/NativeDetailClient';
 import { interpolateScalar, smoothSampler } from './layers/SmoothTiles';
 import { librarySupported, chooseLibrary, rememberedLibrary, rememberLibrary, openLocalLibrary, prepareLocalSelection, loadLibraryNativeFiles, type LibraryHandle, type LoadedLibrary, type LocalCatalogue, type OpenedLocalLibrary } from './layers/LocalLibrary';
+import { openRemoteLibrary } from './layers/RemoteLibrary';
 import { DETAIL_MIN_ZOOM, DETAIL_MAX_ZOOM, tileIndices, nativeMinZoom, type NativeFeature, type TileField } from './layers/NativeTileModel';
 import { countryStatus, imageryStatus, imageryColor, intersectDomains, loadExplorationDomain, type CountryDomain, type ImageryDomain } from './layers/ExplorationDomain';
 
@@ -373,6 +374,24 @@ export default function App() {
     setVisible(true);
   }
 
+  async function openPublishedLibrary(){
+    selectionRequest.current?.abort();
+    const request=new AbortController();
+    selectionRequest.current=request;
+    setLibraryLoading(true);setLibraryError('');
+    try{
+      const url=new URL('catalogue/overview-v1/catalogue.json',document.baseURI);
+      const loaded=await openRemoteLibrary(url,request.signal);
+      request.signal.throwIfAborted();
+      applyLoadedLibrary(loaded,null,'Published overview: 0.1° data; native detail requires a local library.');
+      setLibraryMessage('Published release '+loaded.catalogue.release+' opened. Other observations download on Apply or inspection.');
+    }catch(error){
+      if(!request.signal.aborted)setLibraryError('Could not open published data: '+(error instanceof Error?error.message:String(error)));
+    }finally{
+      if(selectionRequest.current===request){selectionRequest.current=null;setLibraryLoading(false);}
+    }
+  }
+
   async function openLibrary(saved: boolean) {
     setLibraryLoading(true); setLibraryError(''); setLibraryMessage('');
     try {
@@ -468,7 +487,7 @@ export default function App() {
   }
 
   return <div className="app">
-    <header><div><h1>GeoAtlas</h1><p>Geographic inference & exploration</p></div><span className="version">0.0.19 · basemap-aligned coastlines</span></header>
+    <header><div><h1>GeoAtlas</h1><p>Geographic inference & exploration</p></div><span className="version">0.0.20 · downloadable scientific overviews</span></header>
     <main>
       <aside>
         <div className="sidebar-tabs" role="group" aria-label="Workspace">
@@ -479,8 +498,9 @@ export default function App() {
         {loading && selectionRequest.current && <p role="status">{isDemo?'Preparing synthetic layers…':'Loading selected scientific layers…'}</p>}
         <div hidden={sidebar!=='observations'}>
           {!hasData?<section className="start-panel"><h2>Start exploring</h2>
-            <p className="muted">Open your scientific dataset library, or load a synthetic demo to explore the interface without downloading data.</p>
-            <button type="button" className="primary-button" disabled={libraryLoading||loading||domainLoading||detailConnecting} onClick={()=>void (librarySupported()?openLibrary(Boolean(libraryHandle)):Promise.resolve(setSidebar('data')))}>Open dataset library</button>
+            <p className="muted">Open published scientific data on demand, use your own local library, or try the synthetic demo.</p>
+            <button type="button" className="primary-button" disabled={libraryLoading||loading||domainLoading||detailConnecting} onClick={()=>void openPublishedLibrary()}>Open published datasets</button>
+            <button type="button" disabled={libraryLoading||loading||domainLoading||detailConnecting} onClick={()=>void (librarySupported()?openLibrary(Boolean(libraryHandle)):Promise.resolve(setSidebar('data')))}>Open local dataset library</button>
             <button type="button" disabled={libraryLoading||loading||domainLoading||detailConnecting} onClick={loadDemo}>Load demo datasets</button>
             {libraryError&&<p className="error">{libraryError}</p>}
           </section>:<>
@@ -501,6 +521,10 @@ export default function App() {
         <div hidden={sidebar!=='data'}>
         <section>
           <h2>Dataset library</h2>
+          <div className="library-controls">
+            <button type="button" className="primary-button" disabled={libraryLoading||loading||domainLoading||detailConnecting} onClick={()=>void openPublishedLibrary()}>Open published datasets</button>
+            {catalogue?.release&&<small>Published release: {catalogue.release} · {catalogue.attributionUrl&&<a href={catalogue.attributionUrl} target="_blank" rel="noreferrer">Source attribution</a>}</small>}
+          </div>
           <button type="button" className="demo-button" disabled={libraryLoading||loading||domainLoading||detailConnecting} onClick={loadDemo}>Load demo datasets (test only)</button>
           <p className="muted">Choose GeoAtlasData (or its processed folder) once. The catalogue is discovered from manifests; scientific arrays load when selected. The terrain bundle and country domain remain available. Files stay on your computer.</p>
           {librarySupported() && <div className="library-controls">
@@ -549,7 +573,7 @@ export default function App() {
             <label className="check-label"><input type="checkbox" checked={clipCoast} disabled={!isDemo&&!landFraction} onChange={e=>setClipCoast(e.target.checked)}/> Clip heatmap to coastline{isDemo?' (demo preview)':''}</label>
             <p className="muted">{isDemo?'Artificial data; clipping is a visual preview only.':landFraction?'Street-map water geometry clips the display when available. Coarse land eligibility still controls inference; clipping cannot restore missing scientific data.':'No land domain loaded. Coastline clipping is disabled to preserve unmasked source values.'}</p>
             {coastlineWarning&&<p className="muted">{coastlineWarning}</p>}
-            <details className="advanced-settings"><summary>Dataset inventory</summary><div className="dataset-list">{(catalogue?catalogue.entries.flatMap(e=>e.manifests):Array.from(store.rasters.values()).map(r=>r.manifest)).map(m => <div key={m.id}><strong>{m.id}</strong><p className="muted">{m.sourceName} · {(m.bytes / 1e6).toFixed(2)} MB · {store.rasters.has(m.id)?'Loaded':'Not loaded'}</p><p className="muted">{m.limitations}</p></div>)}</div>
+            <details className="advanced-settings"><summary>Dataset inventory</summary><div className="dataset-list">{catalogue?.release&&<p className="muted">Compressed transfer size per bundle: {catalogue.entries.map(e=>e.folder+' '+((e.transferBytes??0)/1e6).toFixed(2)+' MB').join(' · ')}. Loaded arrays are retained only while required.</p>}{(catalogue?catalogue.entries.flatMap(e=>e.manifests):Array.from(store.rasters.values()).map(r=>r.manifest)).map(m => <div key={m.id}><strong>{m.id}</strong><p className="muted">{m.sourceName} · {(m.bytes / 1e6).toFixed(2)} MB · {store.rasters.has(m.id)?'Loaded':'Not loaded'}</p><p className="muted">{m.limitations}</p></div>)}</div>
             <button type="button" disabled={loading || libraryLoading} onClick={() => {setStore(emptyStore()); setCatalogue(null); setCoastlineFile(null); setCoastlineWarning(''); setLibraryFolders([]); setNativeClient(null); setCountries(null); setSelectedCountries(new Set()); setImagery(null); setRestrictImagery(false); setLibraryMessage(''); resetObservations(initialMetric); setError('');}}>Unload scientific datasets</button>
             </details>
           </>}
