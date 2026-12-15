@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {bundledStyle} from '../src/map/Basemap.ts';
+import {bundledStyle,streetStyle,overlayAnchor} from '../src/map/Basemap.ts';
 
 function json(relative) {
   return JSON.parse(readFileSync(new URL(relative, import.meta.url), 'utf8'));
@@ -30,4 +30,16 @@ test('fallback style uses the bundled world polygons without remote resources', 
   assert.equal(land.type, 'FeatureCollection');
   assert.ok(land.features.length > 50);
   assert.ok(land.features.every(f => ['Polygon', 'MultiPolygon'].includes(f.geometry.type)));
+});
+
+test('detailed street basemap and scientific overlay order preserve roads and labels',()=>{
+  assert.equal(streetStyle,'https://tiles.openfreemap.org/styles/liberty');
+  assert.equal(overlayAnchor([
+    {id:'land',type:'fill'},
+    {id:'water',type:'fill'},
+    {id:'road',type:'line','source-layer':'transportation'},
+    {id:'city',type:'symbol'}
+  ]),'road');
+  assert.equal(overlayAnchor([{id:'land',type:'fill'},{id:'city',type:'symbol'}]),'city');
+  assert.equal(overlayAnchor(bundledStyle('local').layers),undefined);
 });
