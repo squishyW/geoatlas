@@ -8,6 +8,7 @@ import type { EvaluatedParameter } from './Parameter.ts';
 import { precipitationFeature } from './PrecipitationFeature.ts';
 import { temperatureFeature } from './TemperatureFeature.ts';
 import { coverFeature } from './LandCoverFeatures.ts';
+import { coastDistanceFeature,temperatureRangeFeature,precipitationSeasonalityFeature,driestMonthFeature } from './GeographyFeatures.ts';
 
 export interface RangeFeature {
   readonly kind: 'range';
@@ -73,6 +74,10 @@ export const FEATURE_REGISTRY = {
   evergreenBroadleaf: coverFeature('evergreenBroadleaf'),
   deciduousBroadleaf: coverFeature('deciduousBroadleaf'),
   mixedForest: coverFeature('mixedForest'),
+  coastDistance:coastDistanceFeature,
+  temperatureRange:temperatureRangeFeature,
+  precipitationSeasonality:precipitationSeasonalityFeature,
+  driestMonth:driestMonthFeature,
 } satisfies Record<string, RangeFeature>;
 
 export type FeatureId = keyof typeof FEATURE_REGISTRY;
