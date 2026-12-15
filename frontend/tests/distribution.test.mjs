@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {bundledStyle,streetStyle,overlayAnchor,basemapStyle,BASEMAP_OPTIONS,BASEMAP_STARTUP_TIMEOUT} from '../src/map/Basemap.ts';
+import {bundledStyle,streetStyle,overlayAnchor,basemapStyle,BASEMAP_OPTIONS,BASEMAP_STARTUP_TIMEOUT,waterCoverLayers,WATER_COVER_PREFIX} from '../src/map/Basemap.ts';
 
 function json(relative) {
   return JSON.parse(readFileSync(new URL(relative, import.meta.url), 'utf8'));
@@ -51,4 +51,28 @@ test('online street styles can be selected again after offline fallback',()=>{
   assert.deepEqual(basemapStyle('outline','local'),bundledStyle('local'));
   assert.equal(BASEMAP_OPTIONS.outline.url,null);
   assert.equal(BASEMAP_STARTUP_TIMEOUT,30000);
+});
+
+test('street clipping reuses the basemap water geometry rather than a generalized land polygon',()=>{
+  const water={id:'water',type:'fill',source:'openmaptiles','source-layer':'water',
+    filter:['!=',['get','brunnel'],'tunnel'],paint:{'fill-color':'#abc','fill-opacity':0.8}};
+  const layers=[water,{id:'land',type:'fill',source:'openmaptiles','source-layer':'landcover'},
+    {id:'water-name',type:'symbol',source:'openmaptiles','source-layer':'water_name'},
+    {...water,id:'hidden-water',layout:{visibility:'none'}},
+    {...water,id:'pattern-water',paint:{'fill-pattern':'wave'}}];
+  for(const mode of ['streets','light']){
+    const covers=waterCoverLayers(mode,layers);
+    assert.equal(covers.length,1);
+    assert.equal(covers[0].id,WATER_COVER_PREFIX+'water');
+    assert.equal(covers[0].source,water.source);
+    assert.equal(covers[0]['source-layer'],water['source-layer']);
+    assert.deepEqual(covers[0].filter,water.filter);
+    assert.equal(covers[0].paint['fill-color'],'#abc');
+    assert.equal(covers[0].paint['fill-opacity'],1);
+    assert.equal(water.paint['fill-opacity'],0.8);
+    assert.equal(waterCoverLayers(mode,[...layers,...covers]).length,1);
+  }
+  assert.deepEqual(waterCoverLayers('outline',layers),[]);
+  assert.deepEqual(waterCoverLayers('world',layers),[]);
+  assert.deepEqual(waterCoverLayers('streets',[layers[1]]),[]);
 });
