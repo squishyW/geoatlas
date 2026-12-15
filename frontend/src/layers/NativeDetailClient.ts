@@ -1,7 +1,7 @@
 import { encodePixels } from './ReliefTiles.ts';
 import { NATIVE_FILES, type NativeKey, type NativeTileJob } from './NativeTileModel.ts';
 
-interface Reply { id:number; keys?:NativeKey[]; pixels?:ArrayBuffer; error?:string }
+interface Reply { id:number; keys?:NativeKey[]; warnings?:string[]; pixels?:ArrayBuffer; error?:string }
 interface Work {
   id:number; job:NativeTileJob; signal:AbortSignal;
   resolve:(pixels:ArrayBuffer)=>void; reject:(reason:unknown)=>void;
@@ -12,13 +12,15 @@ const abortError=()=>new DOMException('Tile request cancelled','AbortError');
 
 export class NativeDetailClient {
   readonly keys:ReadonlySet<NativeKey>;
+  readonly warnings:readonly string[];
   private slots:Slot[];
   private queue:Work[]=[];
   private sequence=0;
   private disposed=false;
 
-  private constructor(workers:Worker[],keys:NativeKey[]){
+  private constructor(workers:Worker[],keys:NativeKey[],warnings:string[]){
     this.keys=new Set(keys);
+    this.warnings=warnings;
     this.slots=workers.map(worker=>({worker,active:null}));
     for(const slot of this.slots){
       slot.worker.onmessage=(event:MessageEvent<Reply>)=>{
@@ -43,22 +45,26 @@ export class NativeDetailClient {
     const workers:Worker[]=[];
     try{
       for(let i=0;i<2;i++)workers.push(new Worker(new URL('./nativeDetail.worker.ts',import.meta.url),{type:'module'}));
-      const lists=await Promise.all(workers.map(worker=>new Promise<NativeKey[]>((resolve,reject)=>{
+      const lists=await Promise.all(workers.map(worker=>new Promise<{keys:NativeKey[];warnings:string[]}>((resolve,reject)=>{
         const timeout=setTimeout(()=>reject(new Error('Detail metadata read timed out')),30000);
-        const done=(error?:unknown,keys?:NativeKey[])=>{
+        const done=(error?:unknown,keys?:NativeKey[],warnings:string[]=[])=>{
           clearTimeout(timeout);
-          if(error)reject(error);else resolve(keys!);
+          if(error)reject(error);else resolve({keys:keys!,warnings});
         };
         worker.onmessage=(e:MessageEvent<Reply>)=>{
           if(e.data.id!==0)return;
           if(e.data.error||!e.data.keys)done(new Error(e.data.error??'Invalid detail catalogue'));
-          else done(undefined,e.data.keys);
+          else done(undefined,e.data.keys,e.data.warnings??[]);
         };
         worker.onerror=()=>done(new Error('Could not initialize GeoTIFF worker'));
         worker.onmessageerror=()=>done(new Error('Could not read detail metadata'));
         worker.postMessage({type:'init',id:0,files});
       })));
-      return new NativeDetailClient(workers,lists[0]);
+      const keys=lists[0].keys.filter(key=>lists.every(list=>list.keys.includes(key)));
+      const warnings=[...new Set(lists.flatMap(list=>list.warnings))];
+      for(const key of new Set(lists.flatMap(list=>list.keys)))if(!keys.includes(key))warnings.push('Inconsistent worker metadata for '+key+'; using overview.');
+      if(!keys.length)throw new Error(warnings.join(' · ')||'No usable native detail sources');
+      return new NativeDetailClient(workers,keys,warnings);
     }catch(error){workers.forEach(w=>w.terminate());throw error;}
   }
 
