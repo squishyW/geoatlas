@@ -18,6 +18,7 @@ def audit(stream, taxon, country, max_uncertainty=1000):
     species=Counter()
     accepted_species=Counter()
     cells=set()
+    unknown_uncertainty_cells=set()
     for record in reader:
         if (record.get('countryCode') or '').strip().upper()!=country:
             continue
@@ -34,11 +35,26 @@ def audit(stream, taxon, country, max_uncertainty=1000):
         reason,coords=classify_record(record,max_uncertainty)
         if reason:
             counts[reason]+=1
+            if reason=='missing or nonnumeric coordinates/uncertainty':
+                # Counterfactual audit only: never assign an uncertainty estimate to output data.
+                if not record['coordinateUncertaintyInMeters'].strip():
+                    # Substitute a valid value only to isolate the blank uncertainty filter.
+                    other_reason, other_coords=classify_record(
+                        {**record,'coordinateUncertaintyInMeters':'1'},max_uncertainty)
+                    if other_reason is None:
+                        counts['audit: otherwise qualifying with blank uncertainty']+=1
+                        unknown_uncertainty_cells.add(global_cell(*other_coords,3600,1800))
+                    else:
+                        counts['audit: blank uncertainty and other coordinate problem']+=1
+                else:
+                    counts['audit: other missing/nonnumeric coordinate or uncertainty']+=1
             continue
         counts['qualifying records']+=1
         accepted_species[record.get('species') or record.get('scientificName') or '(unknown)']+=1
         cells.add(global_cell(*coords,3600,1800))
     counts['qualifying occupied cells']=len(cells)
+    counts['audit: additional cells from blank uncertainty candidates']=len(unknown_uncertainty_cells-cells)
+    counts['audit: total cells including blank uncertainty candidates']=len(unknown_uncertainty_cells|cells)
     return counts,species,accepted_species
 
 
@@ -60,7 +76,10 @@ def main():
     for key in ('candidate records','qualifying records','qualifying occupied cells'):
         print(f'  {key}: {counts.pop(key,0):,}')
     for key,n in counts.most_common():
-        print(f'  {key}: {n:,}')
+        if not key.startswith('audit:'):print(f'  {key}: {n:,}')
+    print('Counterfactual only — blank uncertainty, otherwise passes import filters:')
+    for key in ('otherwise qualifying with blank uncertainty','blank uncertainty and other coordinate problem','other missing/nonnumeric coordinate or uncertainty','additional cells from blank uncertainty candidates','total cells including blank uncertainty candidates'):
+        print(f'  {key}: {counts["audit: "+key]:,}')
     print('Top interpreted species / names (before quality filtering):')
     for name,n in species.most_common(15):print(f'  {name}: {n:,}')
     print('Top qualifying species / names:')
