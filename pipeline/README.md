@@ -150,3 +150,7 @@ Existing processed files remain compatible; no regeneration or downloads are nec
 ## Map/inference update (STEP 21A)
 
 No new source files required. Inference defaults to weighted geometric compatibility in the interactive app; arithmetic can be selected. Smooth/native display tiles extend through zoom 14 without changing source resolution. A failed native metadata source is reported separately so other valid native sources remain available. Forest-class shares remain 0.1°; independent coastline clipping is pending. The online street basemap uses OpenFreeMap Liberty, retaining the bundled offline outline fallback.
+
+## Coastline display (STEP 21B)
+
+No new preprocessing required. Opening the GeoAtlasData root automatically makes raw/land/ne_10m_land.geojson available to the display-mask worker. If absent or invalid, the app uses the bundled generalized world outline. Data & map → Clip heatmap to coastline toggles the mask. Clipping is visual only, and the original land/terrain bundle remains the analytical domain. The artificial demo defaults to unclipped; enable clipping to preview the mask without scientific datasets.
