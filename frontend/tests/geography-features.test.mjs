@@ -56,3 +56,16 @@ test('aridity is dimensionless, nonnegative, preserves zero and permits humid va
   assert.equal(rangeControl('aridityIndex',drafts.aridityIndex).step,.01);
   assert.ok(Number.isFinite(demoSample(54,18).aridityIndex));
 });
+
+test('seasonal rainfall preference is signed, bounded and independently visualized',()=>{
+  const f=feature('seasonalRainfallPreference'),drafts=draftsFrom(defaultSettings());
+  assert.equal(f.unit,'1');assert.equal(f.category,'Climate');assert.equal(f.defaultEnabled,false);
+  const evaluate=f.compile({min:.35,max:1,tolerance:.25});
+  assert.equal(evaluate(-.5),0);assert.equal(evaluate(.5),1);assert.equal(evaluate(NaN),null);
+  assert.equal(evaluate(1.01),null);assert.equal(evaluate(-1.01),null);
+  assert.throws(()=>f.validate({min:-1.1,max:0,tolerance:.1}));
+  assert.throws(()=>f.validate({min:0,max:1.1,tolerance:.1}));
+  assert.deepEqual(rangeControl('seasonalRainfallPreference',drafts.seasonalRainfallPreference),{min:-1,max:1,step:.01});
+  assert.notDeepEqual(f.rawColor(-1),f.rawColor(1));assert.deepEqual(f.rawColor(NaN),[0,0,0,0]);
+  assert.ok(Math.abs(demoSample(54,18).seasonalRainfallPreference)<=1);
+});

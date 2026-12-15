@@ -34,6 +34,7 @@ TERRAIN = [
 CLIMATE = {'precipitation': ('chelsa-v2.1-bio12-1981-2010', 'mm/year'),
            'temperature': ('chelsa-v2.1-bio1-1981-2010', '°C')}
 OPTIONAL = {
+    'seasonal-rainfall-preference': ('seasonalRainfallPreference', 'chelsa-v2.1-bio18-bio19-seasonal-rainfall-preference-v1', '1'),
     'warmest-month-temperature': ('warmestMonthTemperature', 'chelsa-v2.1-bio5-1981-2010', '°C'),
     'coldest-month-temperature': ('coldestMonthTemperature', 'chelsa-v2.1-bio6-1981-2010', '°C'),
     'shrub-cover': ('shrubCover', 'copernicus-lc100-v3.0.1-2019-shrub-cover', '%'),
@@ -91,7 +92,7 @@ Compression is lossless; spatial aggregation was performed by the existing pipel
   Land classification and terrain aggregation by GeoAtlas using Natural Earth.
 - Natural Earth 1:10m land and country polygons, public domain:
   https://www.naturalearthdata.com/about/terms-of-use/
-- CHELSA climatologies v2.1, 1981–2010, BIO1/BIO5/BIO6/BIO7/BIO12/BIO14/BIO15:
+- CHELSA climatologies v2.1, 1981–2010, BIO1/BIO5/BIO6/BIO7/BIO12/BIO14/BIO15/BIO18/BIO19:
   https://www.chelsa-climate.org/datasets/chelsa_climatologies ; CC0 1.0.
   Karger et al. (2021), Climatologies at high resolution for the earth’s land
   surface areas, https://doi.org/10.16904/envidat.228 ; aggregated by GeoAtlas.

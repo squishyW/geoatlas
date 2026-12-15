@@ -43,8 +43,7 @@ def aggregate(source, maximum, width=WIDTH,height=HEIGHT,bounds=BOUNDS):
     return data
 
 
-def prepare(root,key):
-    bio,unit,label,maximum=LAYERS[key]
+def obtain_bio(root,bio):
     filename=f'CHELSA_{bio}_1981-2010_V.2.1.tif'
     path=root/'raw'/'climate'/filename
     url=BASE+filename
@@ -58,6 +57,13 @@ def prepare(root,key):
             tmp.replace(path)
         finally:
             tmp.unlink(missing_ok=True)
+    return path,url
+
+
+def prepare(root,key):
+    bio,unit,label,maximum=LAYERS[key]
+    path,url=obtain_bio(root,bio)
+    filename=path.name
     with rasterio.open(path) as src:
         print(f'{filename}: {src.width} x {src.height}; dtype={src.dtypes[0]}; scale={src.scales[0]}; offset={src.offsets[0]}; nodata={src.nodata}; masks={src.mask_flag_enums[0]}',flush=True)
         if not (np.isclose(src.res[0],1/120,atol=1e-8) and np.isclose(src.res[1],1/120,atol=1e-8)

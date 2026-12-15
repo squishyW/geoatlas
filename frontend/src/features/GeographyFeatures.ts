@@ -5,7 +5,7 @@ import { elevationParameter,type ElevationObservation } from './ElevationParamet
 import { temperatureColor,temperatureFeature } from './TemperatureFeature.ts';
 import { compatibilityColor,COMPATIBILITY_PALETTE } from '../layers/CompatibilityPalette.ts';
 
-export const GEOGRAPHY_FOLDERS=['coast-distance','temperature-range','precipitation-seasonality','driest-month','warmest-month-temperature','coldest-month-temperature','aridity-index'] as const;
+export const GEOGRAPHY_FOLDERS=['coast-distance','temperature-range','precipitation-seasonality','driest-month','warmest-month-temperature','coldest-month-temperature','aridity-index','seasonal-rainfall-preference'] as const;
 const preset=(id:string,label:string,min:number,max:number,tolerance:number)=>({id,label,observation:{min,max,tolerance}});
 function nonnegativeFeature(id:string,label:string,category:string,unit:string,description:string,displayMax:number,presets:ReturnType<typeof preset>[]):RangeFeature{
   const valid=(v:number)=>Number.isFinite(v)&&v>=0;
@@ -81,3 +81,35 @@ const aiBase=nonnegativeFeature('global-ai-v3-1970-2000','Aridity index','Climat
     preset('humid','Humid (0.65–10)',0.65,10,0.15)]);
 export const aridityFeature:RangeFeature={...aiBase,defaultObservation:aiBase.presets[2].observation,
   observationHint:'Long-term climatic dryness, not current weather. Lower index means drier climate.',formatValue:v=>v.toFixed(3)};
+
+// Signed quarter-rainfall contrast. Raw map uses a distinct diverging palette;
+// compatibility continues to use the normal match-score palette.
+const seasonalId='chelsa-v2.1-bio18-bio19-seasonal-rainfall-preference-v1';
+const seasonalValid=(v:number)=>Number.isFinite(v)&&v>=-1&&v<=1;
+const seasonalCompile=(o:ElevationObservation)=>{
+  if(o.min< -1||o.max>1)throw new RangeError('Expected seasonal rainfall bounds between -1 and 1');
+  const evaluate=elevationParameter.compile(o);
+  return (v:number)=>seasonalValid(v)?evaluate(v):null;
+};
+const seasonalPresets=[
+  preset('summer-strong','Strong warm-season rainfall',-1,-.5,.15),
+  preset('summer','Warm-season rainfall',-.5,-.2,.15),
+  preset('balanced','Similar quarter rainfall',-.2,.2,.15),
+  preset('winter','Cold-season rainfall',.2,.5,.15),
+  preset('winter-strong','Strong cold-season rainfall',.5,1,.15),
+];
+function seasonalColor(v:number):[number,number,number,number]{
+  if(!seasonalValid(v))return [0,0,0,0];
+  const neutral=[224,224,210],end=v<0?[202,113,42]:[39,109,174],t=Math.abs(v);
+  return [Math.round(neutral[0]+t*(end[0]-neutral[0])),Math.round(neutral[1]+t*(end[1]-neutral[1])),Math.round(neutral[2]+t*(end[2]-neutral[2])),255];
+}
+export const seasonalRainfallFeature:RangeFeature={kind:'range',label:'Seasonal rainfall preference',category:'Climate',unit:'1',datasetIds:[seasonalId],
+  description:'(BIO19 − BIO18) / (BIO19 + BIO18), using regional mean monthly precipitation during the coldest and warmest quarters (CHELSA 1981–2010). Negative means warm-season rainfall, positive means cold-season rainfall. Zero means equal quarter means, not necessarily even rainfall through the year. Zero total is unknown. Does not distinguish a dry climate with a small absolute contrast; combine with annual rainfall.',
+  observationHint:'−1: warm-season rainfall · +1: cold-season rainfall. Not a measure of total precipitation.',
+  defaultEnabled:false,defaultObservation:seasonalPresets[2].observation,presets:seasonalPresets,
+  compile:seasonalCompile,validate:o=>{seasonalCompile(o);},
+  bind(raster,o){
+    if(raster.manifest.id!==seasonalId||raster.manifest.unit!=='1'||raster.values.length!==GLOBAL_GRID.cellCount||
+      Object.entries(GLOBAL_GRID.definition).some(([k,v])=>raster.manifest.grid[k as keyof typeof GLOBAL_GRID.definition]!==v))throw new Error('Expected aligned seasonal rainfall preference raster');
+    return bindParameter({id:seasonalId,name:'Seasonal rainfall preference',compile:seasonalCompile},{grid:GLOBAL_GRID,readCell:i=>seasonalValid(raster.values[i])?raster.values[i]:null},o);
+  },rawColor:seasonalColor,legend:[-1,-.5,0,.5,1].map(value=>({value,color:seasonalColor(value).slice(0,3)})),formatValue:v=>v.toFixed(2)};

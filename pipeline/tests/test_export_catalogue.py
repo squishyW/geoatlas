@@ -111,3 +111,7 @@ class ExportCatalogueTests(unittest.TestCase):
         self.make_pilot()
         with self.assertRaisesRegex(ValueError, 'supported maximum'):
             exporter.export_release(self.root,self.output,'oversized-budget',pilot=True,max_bytes=350_000_001)
+
+    def test_seasonal_rainfall_registration(self):
+        self.assertEqual(exporter.OPTIONAL['seasonal-rainfall-preference'],
+                         ('seasonalRainfallPreference','chelsa-v2.1-bio18-bio19-seasonal-rainfall-preference-v1','1'))

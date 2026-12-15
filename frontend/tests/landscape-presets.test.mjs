@@ -51,3 +51,13 @@ test('duplicate features and invalid weights are rejected',()=>{
   assert.throws(()=>validateLandscapePreset({...p,clues:[p.clues[0],p.clues[0]]}),/duplicate/);
   assert.throws(()=>validateLandscapePreset({...p,clues:[{...p.clues[0],weight:0}]}),/weight/);
 });
+
+test('Mediterranean recipe discriminates warm-season rainfall and very dry annual totals',()=>{
+  const p=get('mediterranean');
+  const evidence={warmestMonthTemperature:28,coldestMonthTemperature:5,seasonalRainfallPreference:.7,precipitation:600,driestMonth:10};
+  const score=values=>p.clues.reduce((s,c)=>s*Math.pow(feature(c.id).compile(c.observation)(values[c.id]),c.weight),1);
+  assert.equal(score(evidence),1);
+  assert.equal(score({...evidence,seasonalRainfallPreference:-.7}),0);
+  assert.equal(score({...evidence,precipitation:75}),0);
+  assert.deepEqual(missingLandscapeClues(p,FEATURES.filter(id=>id!=='seasonalRainfallPreference')),['seasonalRainfallPreference']);
+});
