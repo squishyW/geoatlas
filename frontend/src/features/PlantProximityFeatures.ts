@@ -31,7 +31,7 @@ export function plantProximityFeature(key:PlantProximityId):RangeFeature {
   ];
   return {kind:'range',label:label+' nearby',category:'Vegetation',subcategory:'Plant proximity',
     unit:'km',datasetIds:[id],defaultEnabled:false,defaultObservation:presets[1].observation,presets,
-    observationHint:'Distance to recorded GBIF cells; weak proximity is not absence. Not a species range model.',
+    observationHint:'Registered GBIF observations only. Not a species distribution or abundance map. Low scores can reflect missing records, not absence.',
     description:'Great-circle distance to the centre of the nearest occupied 0.1° cell. Historical and cultivated records, sampling bias and straight-line crossings of water apply. The score fades outside the selected distance band but has a 0.15 floor to avoid a hard exclusion from missing records. The floor and distance presets are heuristic. Do not combine with the same taxon’s recorded-presence layer.',
     compile,validate:o=>{compile(o);},
     bind(raster,o){

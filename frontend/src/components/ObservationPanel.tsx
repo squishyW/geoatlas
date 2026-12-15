@@ -4,6 +4,7 @@ import {EXTRA_FEATURES,type ExtraId,type ExtraSettings,type ExtraSetting} from '
 import {FEATURES,feature,findPreset,type FeatureId} from '../features/FeatureRegistry';
 import {presetForDraft,selectPreset,type ObservationDraft,type ObservationDrafts,type ObservationSettings} from '../features/ObservationSettings';
 import {rangeControl,sliderBounds,moveRangeThumb} from '../features/ObservationControls';
+import {PLANT_PROXIMITY} from '../features/PlantProximityFeatures';
 
 interface Props{
   available:readonly FeatureId[];
@@ -105,6 +106,7 @@ export default function ObservationPanel({available,extraAvailable,extraDrafts,e
       {categories.map(c=><button key={c} type="button" aria-pressed={effectiveCategory===c} onClick={()=>setCategory(c)}>{c}</button>)}
     </div>
     <input aria-label="Find a parameter" placeholder="Find a parameter…" value={query} onChange={e=>setQuery(e.target.value)}/>
+    {(active.some(id=>Object.hasOwn(PLANT_PROXIMITY,id))||applied.some(id=>Object.hasOwn(PLANT_PROXIMITY,id))||activeExtras.some(id=>id!=='soilColour')||appliedExtras.some(id=>id!=='soilColour'))&&<p className="muted"><strong>Plant data warning:</strong> Registered GBIF observations only. Sparse reporting, filtered records and plantations can distort the map. A low score or no record does not establish absence.</p>}
     <div className="observation-actions">
       <button type="button" className="primary-button" disabled={disabled} onClick={onApply}>Apply {activeCount} observation{activeCount===1?'':'s'}</button>
       <button type="button" disabled={disabled} onClick={onClear}>Clear</button>
@@ -120,6 +122,7 @@ export default function ObservationPanel({available,extraAvailable,extraDrafts,e
       const ids=matching.filter(id=>feature(id).subcategory===group);
       return <details key={group} className="clue-subcategory" open={query.trim()!==''?true:undefined}>
         <summary>{group} <small>{ids.filter(id=>drafts[id].enabled).length} selected / {ids.length}</small></summary>
+        {group==='Plant proximity'&&<p className="muted"><strong>Registered observations only.</strong> These maps show distance to reported GBIF records, not actual plant distribution or abundance. Coverage is uneven across countries.</p>}
         {ids.map(id=><RangeCard key={id} id={id} draft={drafts[id]} applied={settings[id]} selected={id===inspected}
           disabled={disabled} onPatch={patch=>onPatch(id,patch)} onInspect={mode=>onInspect(id,mode)}/>)}
       </details>;
