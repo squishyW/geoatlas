@@ -194,7 +194,10 @@ def export_bundle(processed, stage, folder, keys, expected, countries=False):
             'nativeLevels': []}
 
 
-def export_release(data_dir, output, release, pilot=False, max_bytes=250_000_000, local_preview=False):
+MAX_RELEASE_BYTES = 350_000_000
+
+
+def export_release(data_dir, output, release, pilot=False, max_bytes=MAX_RELEASE_BYTES, local_preview=False):
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]{0,63}', release):
         raise ValueError('Invalid release ID')
     processed = (data_dir / 'processed').resolve()
@@ -203,8 +206,8 @@ def export_release(data_dir, output, release, pilot=False, max_bytes=250_000_000
         raise ValueError('Output must be outside processed data')
     if pilot and local_preview:
         raise ValueError('Local preview requires the full overview, not pilot mode')
-    if max_bytes <= 0:
-        raise ValueError('Invalid export byte budget')
+    if not 0 < max_bytes <= MAX_RELEASE_BYTES:
+        raise ValueError(f'Invalid export byte budget; supported maximum is {MAX_RELEASE_BYTES:,} bytes')
     output.mkdir(parents=True, exist_ok=True)
     destination = output / release
     if destination.exists():
@@ -260,7 +263,7 @@ def main():
     parser.add_argument('--release', required=True, help='Immutable release identifier')
     parser.add_argument('--pilot', action='store_true', help='Only terrain, tree cover and optional countries')
     parser.add_argument('--local-preview', action='store_true', help='Include local-evaluation GBIF and aridity layers; never deploy this release')
-    parser.add_argument('--max-mb', type=int, default=250, help='Maximum total output in decimal MB')
+    parser.add_argument('--max-mb', type=int, default=MAX_RELEASE_BYTES // 1_000_000, help='Maximum total output in decimal MB (up to 350)')
     args = parser.parse_args()
     export_release(args.data_dir, args.output or args.data_dir / 'public-release', args.release,
                    pilot=args.pilot, max_bytes=args.max_mb * 1_000_000, local_preview=args.local_preview)

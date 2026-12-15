@@ -9,7 +9,7 @@ import { matches,prepareLocalSelection,type LocalCatalogue,type LocalEntry,type 
 // V1 uses only immutable same-origin gzip overviews. Native transport will
 // be added separately; never advertise unsupported resolution levels.
 const MAX_METADATA=1024*1024;
-const MAX_RELEASE=250_000_000;
+const MAX_RELEASE=350_000_000;
 const MAX_RASTER=GLOBAL_GRID.cellCount*4;
 type Obj=Record<string,unknown>;
 type Asset={url:string;bytes:number;sha256:string};

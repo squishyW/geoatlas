@@ -105,3 +105,9 @@ class ExportCatalogueTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'exceeds budget'):
             exporter.export_release(self.root, self.output, 'too-big', pilot=True, max_bytes=1)
         self.assertEqual(list(self.output.iterdir()), [])
+
+    def test_release_budget_matches_supported_maximum(self):
+        self.assertEqual(exporter.MAX_RELEASE_BYTES, 350_000_000)
+        self.make_pilot()
+        with self.assertRaisesRegex(ValueError, 'supported maximum'):
+            exporter.export_release(self.root,self.output,'oversized-budget',pilot=True,max_bytes=350_000_001)
