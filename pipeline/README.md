@@ -154,3 +154,5 @@ No new source files required. Inference defaults to weighted geometric compatibi
 ## Coastline display (STEP 21B)
 
 No new preprocessing required. Opening the GeoAtlasData root automatically makes raw/land/ne_10m_land.geojson available to the display-mask worker. If absent or invalid, the app uses the bundled generalized world outline. Data & map → Clip heatmap to coastline toggles the mask. Clipping is visual only, and the original land/terrain bundle remains the analytical domain. The artificial demo defaults to unclipped; enable clipping to preview the mask without scientific datasets.
+
+For OpenFreeMap Liberty and Positron, coastline display now preferentially uses the existing street map's water polygons; the local Natural Earth file is only used for independent fallback clipping. The 0.1-degree analytical domain and all processed files remain unchanged.
