@@ -6,7 +6,9 @@ import {rangeControl} from '../src/features/ObservationControls.ts';
 import {PLANT_PROXIMITY,MIN_PROXIMITY_SCORE} from '../src/features/PlantProximityFeatures.ts';
 test('plant proximity is soft evidence with a nonzero floor and unknown preserved',()=>{
   const drafts=draftsFrom(defaultSettings());
-  assert.equal(Object.keys(PLANT_PROXIMITY).length,5);
+  assert.equal(Object.keys(PLANT_PROXIMITY).length,10);
+  assert.notEqual(feature('eucalyptusNearby').datasetIds[0],feature('eucalyptusNearbyExtended').datasetIds[0]);
+  assert.match(feature('eucalyptusNearbyExtended').observationHint,/unspecified/);
   for(const key of Object.keys(PLANT_PROXIMITY)){
     const f=feature(key), evaluate=f.compile(f.defaultObservation);
     assert.equal(f.unit,'km');

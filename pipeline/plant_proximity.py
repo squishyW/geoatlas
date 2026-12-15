@@ -63,7 +63,7 @@ def distance_to_presence(presence, land):
     return result
 
 
-def prepare(root, taxa):
+def prepare(root, taxa, extended=False):
     processed = root / 'processed'
     base = next((processed / k for k in ('terrain', 'land')
                  if (processed / k / 'manifest.json').exists()), None)
@@ -72,22 +72,24 @@ def prepare(root, taxa):
     mask = json.loads((base / 'manifest.json').read_text(encoding='utf-8'))['landFraction']
     land = read_raster(base, mask, 'natural-earth-land-fraction', '1')
     for key in dict.fromkeys(taxa):
-        folder = processed / key
+        suffix = '-extended' if extended else ''
+        folder = processed / (key + suffix)
         manifest = json.loads((folder / 'manifest.json').read_text(encoding='utf-8'))
-        presence = read_raster(folder, manifest, 'gbif-presence-' + key + '-v1', 'presence')
+        presence = read_raster(folder, manifest, 'gbif-presence-' + key + suffix + '-v1', 'presence')
         source = dict(manifest['source'])
         source.update(name=source['name'] + '; nearest occupied-cell distance by GeoAtlas',
                       occurrenceRasterSHA256=manifest['sha256'], landMaskSHA256=mask['sha256'])
         print(f'{key}: indexing {manifest["validCells"]:,} occupied cells', flush=True)
         result = distance_to_presence(presence, land)
-        out = processed / (key + '-proximity')
+        out = processed / (key + '-proximity' + suffix)
         out.mkdir(parents=True, exist_ok=True)
-        m = write_raster(out, key + '-proximity.f32', result,
-                         'gbif-proximity-' + key + '-v1', 'km', source,
+        m = write_raster(out, key + '-proximity' + suffix + '.f32', result,
+                         'gbif-proximity-' + key + suffix + '-v1', 'km', source,
                          'Nearest occupied 0.1-degree cell centre on unit sphere; great-circle kilometres; land-only output',
                          'Distance to qualifying recorded occurrences, not actual plant distance, abundance, habitat suitability, or probability. '
                          'Sampling bias, historical and cultivated records, coordinate uncertainty and grid approximation apply. '
-                         'Long distance is weak recording proximity, not evidence of species absence. Straight-line distance may cross water.')
+                         'Long distance is weak recording proximity, not evidence of species absence. Straight-line distance may cross water.' +
+                         (' Extended coverage includes records with unknown positional uncertainty.' if extended else ''))
         tmp = out / 'manifest.json.part'
         tmp.write_text(json.dumps(m, indent=2) + '\n', encoding='utf-8')
         tmp.replace(out / 'manifest.json')
@@ -98,8 +100,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--data-dir', type=Path, default=Path(os.environ.get('GEOATLAS_DATA_DIR', 'data')))
     parser.add_argument('--taxa', nargs='+', choices=TAXA, default=list(TAXA))
+    parser.add_argument('--extended', action='store_true', help='Use separate extended occurrence rasters')
     args = parser.parse_args()
-    prepare(args.data_dir, args.taxa)
+    prepare(args.data_dir, args.taxa, args.extended)
 
 
 if __name__ == '__main__':

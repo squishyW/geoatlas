@@ -322,9 +322,12 @@ export default function App() {
   function applyObservation() {
     try {
       const next = applyDrafts(drafts, settings, available, metric);
+      const selectedPlantTaxa=new Set<string>();
       for(const [key,p] of Object.entries(PLANT_PROXIMITY)){
-        if(next[key as FeatureId].enabled&&extraAvailable.includes(p.taxon)&&extraDrafts[p.taxon].enabled)
-          throw new Error('Choose either '+p.label+' proximity or recorded occurrences, not both.');
+        if(!next[key as FeatureId].enabled)continue;
+        if(selectedPlantTaxa.has(p.taxon)||(extraAvailable.includes(p.taxon)&&extraDrafts[p.taxon].enabled))
+          throw new Error('Choose only one '+p.label+' clue: strict, extended or recorded occurrences.');
+        selectedPlantTaxa.add(p.taxon);
       }
       const apply = (library: DatasetStore) => {
         const extras = validateExtras(extraDrafts, library.rasters);

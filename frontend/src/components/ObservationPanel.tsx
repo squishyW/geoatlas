@@ -122,7 +122,7 @@ export default function ObservationPanel({available,extraAvailable,extraDrafts,e
       const ids=matching.filter(id=>feature(id).subcategory===group);
       return <details key={group} className="clue-subcategory" open={query.trim()!==''?true:undefined}>
         <summary>{group} <small>{ids.filter(id=>drafts[id].enabled).length} selected / {ids.length}</small></summary>
-        {group==='Plant proximity'&&<p className="muted"><strong>Registered observations only.</strong> These maps show distance to reported GBIF records, not actual plant distribution or abundance. Coverage is uneven across countries.</p>}
+        {group.startsWith('Plant proximity')&&<p className="muted"><strong>Registered observations only.</strong> These maps show distance to reported GBIF records, not actual plant distribution or abundance. Coverage is uneven across countries. {group.endsWith('extended')?'Includes otherwise qualifying records with unknown positional uncertainty.':'Only records with known positional uncertainty within the import limit.'} Choose one mode per plant.</p>}
         {ids.map(id=><RangeCard key={id} id={id} draft={drafts[id]} applied={settings[id]} selected={id===inspected}
           disabled={disabled} onPatch={patch=>onPatch(id,patch)} onInspect={mode=>onInspect(id,mode)}/>)}
       </details>;

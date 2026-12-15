@@ -46,7 +46,7 @@ def open_export(path):
     else:
         with path.open(encoding='utf-8-sig',newline='') as stream:yield stream
 
-def classify_record(record,max_uncertainty=1000):
+def classify_record(record,max_uncertainty=1000,allow_unknown_uncertainty=False):
     """Same first-failure quality filters for import and read-only audits."""
     if any(record.get(field) is None for field in FIELDS):
         return 'missing fields',None
@@ -59,15 +59,18 @@ def classify_record(record,max_uncertainty=1000):
     if not record['datasetKey'].strip() or BAD_ISSUES.intersection(record['issue'].replace(',',';').split(';')):
         return 'missing dataset key or flagged issue',None
     try:
-        lat,lon,uncertainty=(float(record[key]) for key in ('decimalLatitude','decimalLongitude','coordinateUncertaintyInMeters'))
+        lat,lon=(float(record[key]) for key in ('decimalLatitude','decimalLongitude'))
+        unknown=allow_unknown_uncertainty and not record['coordinateUncertaintyInMeters'].strip()
+        uncertainty=None if unknown else float(record['coordinateUncertaintyInMeters'])
     except (ValueError,TypeError):
         return 'missing or nonnumeric coordinates/uncertainty',None
-    if not (math.isfinite(lat) and math.isfinite(lon) and math.isfinite(uncertainty)
-            and -90<=lat<=90 and -180<=lon<=180 and 0<uncertainty<=max_uncertainty) or (lat==0 and lon==0):
+    if not (math.isfinite(lat) and math.isfinite(lon)
+            and -90<=lat<=90 and -180<=lon<=180
+            and (unknown or (math.isfinite(uncertainty) and 0<uncertainty<=max_uncertainty))) or (lat==0 and lon==0):
         return 'invalid coordinates or uncertainty outside limit',None
     return None,(lat,lon)
 
-def aggregate_records(stream,keys,max_uncertainty=1000,width=WIDTH,height=HEIGHT,diagnostics=None):
+def aggregate_records(stream,keys,max_uncertainty=1000,width=WIDTH,height=HEIGHT,diagnostics=None,allow_unknown_uncertainty=False,unknown_counts=None):
     if not math.isfinite(max_uncertainty) or max_uncertainty<=0 or width<=0 or height<=0:
         raise ValueError('Invalid coordinate uncertainty or grid')
     reader=csv.DictReader(stream,delimiter='\t')
@@ -79,7 +82,7 @@ def aggregate_records(stream,keys,max_uncertainty=1000,width=WIDTH,height=HEIGHT
         if diagnostics is not None: diagnostics[key]=diagnostics.get(key,0)+1
     for record in reader:
         tally('records read')
-        reason, coordinates = classify_record(record,max_uncertainty)
+        reason, coordinates = classify_record(record,max_uncertainty,allow_unknown_uncertainty)
         if reason is not None:
             tally(reason);continue
         lat,lon=coordinates
@@ -90,6 +93,8 @@ def aggregate_records(stream,keys,max_uncertainty=1000,width=WIDTH,height=HEIGHT
             if record[field]==name:
                 arrays[k][row,col]=1
                 counts[k]+=1;datasets[k].add(record['datasetKey']);matched=True
+                if unknown_counts is not None and not record['coordinateUncertaintyInMeters'].strip():
+                    unknown_counts[k]=unknown_counts.get(k,0)+1
         tally('qualifying records' if matched else 'no selected taxon match')
     return arrays,counts,datasets
 
@@ -100,14 +105,16 @@ def main():
     parser.add_argument('--doi',required=True,help='DOI issued by GBIF for this exact download')
     parser.add_argument('--taxa',nargs='+',choices=TAXA,default=list(TAXA))
     parser.add_argument('--max-uncertainty',type=float,default=1000)
+    parser.add_argument('--extended',action='store_true',help='Include otherwise qualifying blank uncertainty; write separate extended rasters')
     args=parser.parse_args()
     doi=args.doi.removeprefix('https://doi.org/')
     if not re.fullmatch(r'10\.15468/dl\.[a-zA-Z0-9]+',doi):
         parser.error('Provide the DOI issued for the exact GBIF download (10.15468/dl.… )')
     keys=list(dict.fromkeys(args.taxa))
     diagnostics={}
+    unknown_counts={}
     with open_export(args.source) as stream:
-        arrays,counts,datasets=aggregate_records(stream,keys,args.max_uncertainty,diagnostics=diagnostics)
+        arrays,counts,datasets=aggregate_records(stream,keys,args.max_uncertainty,diagnostics=diagnostics,allow_unknown_uncertainty=args.extended,unknown_counts=unknown_counts)
     print('GBIF import diagnostics:')
     for key,count in diagnostics.items():print(f'  {key}: {count:,}')
     digest=sha256(args.source)
@@ -115,15 +122,19 @@ def main():
         if not counts[k]:
             print(f'{k}: no qualifying records; no output written (existing file unchanged)')
             continue
-        out=args.data_dir/'processed'/k;out.mkdir(parents=True,exist_ok=True)
+        suffix='-extended' if args.extended else ''
+        out=args.data_dir/'processed'/(k+suffix);out.mkdir(parents=True,exist_ok=True)
         source={'name':f'GBIF occurrence download {doi}, {TAXA[k][1]}; adapted by GeoAtlas',
                 'doi':doi,'url':'https://doi.org/'+doi,'license':'CC0 or CC BY 4.0 (per-record filtering; cite contributing datasets)',
                 'datasetKeys':sorted(datasets[k]),'sourceSHA256':digest,'qualifyingRecords':counts[k],
-                'maxCoordinateUncertaintyMetres':args.max_uncertainty,'taxon':TAXA[k][1]}
-        manifest=write_raster(out,k+'.f32',data,'gbif-presence-'+k+'-v1','presence',source,
+                'maxCoordinateUncertaintyMetres':args.max_uncertainty,'taxon':TAXA[k][1],
+                'coordinateQualityMode':'extended' if args.extended else 'strict',
+                'unknownUncertaintyRecords':unknown_counts.get(k,0)}
+        manifest=write_raster(out,k+suffix+'.f32',data,'gbif-presence-'+k+suffix+'-v1','presence',source,
             'At least one qualifying recorded presence in a 0.1-degree cell; all other cells NaN',
             'Presence-only observations, potentially historic, cultivated or introduced. Sampling bias and coordinate uncertainty apply. '
-            'Unrecorded cells are unknown, not absence, and records are not an abundance or probability model.')
+            'Unrecorded cells are unknown, not absence, and records are not an abundance or probability model.' +
+            (' Extended coverage includes otherwise qualifying records with unspecified positional uncertainty; accuracy is not established.' if args.extended else ''))
         tmp=out/'manifest.json.part';tmp.write_text(json.dumps(manifest,indent=2)+'\n',encoding='utf-8');tmp.replace(out/'manifest.json')
-        print(f'{k}: {counts[k]:,} qualifying records, {manifest["validCells"]:,} cells')
+        print(f'{k}: {counts[k]:,} qualifying records, {manifest["validCells"]:,} cells; {unknown_counts.get(k,0):,} with unspecified uncertainty')
 if __name__=='__main__':main()

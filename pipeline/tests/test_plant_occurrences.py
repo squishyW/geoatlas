@@ -65,6 +65,31 @@ class PlantTests(unittest.TestCase):
         self.assertEqual(diagnostics['not positive occurrence status'],4)
         self.assertEqual(diagnostics['qualifying records'],4)
 
+    def test_extended_only_relaxes_blank_uncertainty(self):
+        stream=io.StringIO()
+        writer=csv.DictWriter(stream,fieldnames=sorted(FIELDS),delimiter='\t')
+        writer.writeheader()
+        base=dict(kingdom='Plantae',family='Arecaceae',occurrenceStatus='Detected',
+                  decimalLatitude=20,decimalLongitude=40,coordinateUncertaintyInMeters=25,
+                  license='CC0_1_0',datasetKey='fixture')
+        for patch in ({},{'coordinateUncertaintyInMeters':'','decimalLongitude':-40},
+                      {'coordinateUncertaintyInMeters':'bad'},
+                      {'coordinateUncertaintyInMeters':1001},
+                      {'coordinateUncertaintyInMeters':'','decimalLatitude':'bad'},
+                      {'coordinateUncertaintyInMeters':'','issue':'COUNTRY_COORDINATE_MISMATCH'}):
+            writer.writerow({**base,**patch})
+        stream.seek(0)
+        strict,counts,_=aggregate_records(stream,['palms'],width=36,height=18)
+        self.assertEqual(counts['palms'],1)
+        stream.seek(0)
+        unknown={}
+        extended,counts,_=aggregate_records(stream,['palms'],width=36,height=18,
+                                             allow_unknown_uncertainty=True,unknown_counts=unknown)
+        self.assertEqual(counts['palms'],2)
+        self.assertEqual(unknown['palms'],1)
+        self.assertEqual(np.isfinite(extended['palms']).sum(),2)
+        self.assertTrue(np.all(extended['palms'][np.isfinite(strict['palms'])]==1))
+
     def test_missing_export_fields_rejected(self):
         with self.assertRaisesRegex(ValueError,'required taxonomy'):
             aggregate_records(io.StringIO('latitude\tlongitude\n20\t40\n'),['palms'],width=2,height=2)

@@ -5,19 +5,24 @@ import {elevationParameter,type ElevationObservation} from './ElevationParameter
 import {compatibilityColor,COMPATIBILITY_PALETTE} from '../layers/CompatibilityPalette.ts';
 
 export const PLANT_PROXIMITY = {
-  palmsNearby:{taxon:'palms',label:'Palms'},
-  eucalyptusNearby:{taxon:'eucalyptus',label:'Eucalyptus'},
-  birchNearby:{taxon:'birch',label:'Birch'},
-  oliveNearby:{taxon:'olive',label:'Olive trees'},
-  cactusNearby:{taxon:'cactus',label:'Cacti'},
+  palmsNearby:{taxon:'palms',label:'Palms',extended:false},
+  eucalyptusNearby:{taxon:'eucalyptus',label:'Eucalyptus',extended:false},
+  birchNearby:{taxon:'birch',label:'Birch',extended:false},
+  oliveNearby:{taxon:'olive',label:'Olive trees',extended:false},
+  cactusNearby:{taxon:'cactus',label:'Cacti',extended:false},
+  palmsNearbyExtended:{taxon:'palms',label:'Palms',extended:true},
+  eucalyptusNearbyExtended:{taxon:'eucalyptus',label:'Eucalyptus',extended:true},
+  birchNearbyExtended:{taxon:'birch',label:'Birch',extended:true},
+  oliveNearbyExtended:{taxon:'olive',label:'Olive trees',extended:true},
+  cactusNearbyExtended:{taxon:'cactus',label:'Cacti',extended:true},
 } as const;
 export type PlantProximityId=keyof typeof PLANT_PROXIMITY;
-export const PLANT_PROXIMITY_FOLDERS=Object.values(PLANT_PROXIMITY).map(p=>p.taxon+'-proximity');
+export const PLANT_PROXIMITY_FOLDERS=Object.values(PLANT_PROXIMITY).map(p=>p.taxon+'-proximity'+(p.extended?'-extended':''));
 export const MIN_PROXIMITY_SCORE=0.15;
 
 export function plantProximityFeature(key:PlantProximityId):RangeFeature {
-  const {taxon,label}=PLANT_PROXIMITY[key];
-  const id='gbif-proximity-'+taxon+'-v1';
+  const {taxon,label,extended}=PLANT_PROXIMITY[key];
+  const id='gbif-proximity-'+taxon+(extended?'-extended':'')+'-v1';
   const valid=(v:number)=>Number.isFinite(v)&&v>=0&&v<=20100;
   const compile=(o:ElevationObservation)=>{
     if(o.min<0||o.max>20100)throw new RangeError('Expected distance between 0 and 20100 km');
@@ -29,10 +34,10 @@ export function plantProximityFeature(key:PlantProximityId):RangeFeature {
     {id:'regional',label:'Nearby records',observation:{min:0,max:25,tolerance:100}},
     {id:'broad',label:'Broad region',observation:{min:0,max:100,tolerance:200}},
   ];
-  return {kind:'range',label:label+' nearby',category:'Vegetation',subcategory:'Plant proximity',
+  return {kind:'range',label:label+' nearby'+(extended?' (extended)':' (strict)'),category:'Vegetation',subcategory:extended?'Plant proximity — extended':'Plant proximity — strict',
     unit:'km',datasetIds:[id],defaultEnabled:false,defaultObservation:presets[1].observation,presets,
-    observationHint:'Registered GBIF observations only. Not a species distribution or abundance map. Low scores can reflect missing records, not absence.',
-    description:'Great-circle distance to the centre of the nearest occupied 0.1° cell. Historical and cultivated records, sampling bias and straight-line crossings of water apply. The score fades outside the selected distance band but has a 0.15 floor to avoid a hard exclusion from missing records. The floor and distance presets are heuristic. Do not combine with the same taxon’s recorded-presence layer.',
+    observationHint:'Registered GBIF observations only. '+(extended?'Includes records with unspecified positional uncertainty. ':'Known coordinate uncertainty within import limit. ')+'Not a species distribution or abundance map. Low scores can reflect missing records, not absence.',
+    description:'Great-circle distance to the centre of the nearest occupied 0.1° cell. Historical and cultivated records, sampling bias and straight-line crossings of water apply. The score fades outside the selected distance band but has a 0.15 floor to avoid a hard exclusion from missing records. The floor and distance presets are heuristic. Do not combine strict and extended modes or recorded presence of the same taxon.',
     compile,validate:o=>{compile(o);},
     bind(raster,o){
       if(raster.manifest.id!==id||raster.manifest.unit!=='km'||raster.values.length!==GLOBAL_GRID.cellCount||
