@@ -380,7 +380,9 @@ export default function App() {
     selectionRequest.current=request;
     setLibraryLoading(true);setLibraryError('');
     try{
-      const url=new URL('catalogue/overview-v1/catalogue.json',document.baseURI);
+      const release=new URLSearchParams(window.location.search).get('release')??'overview-v1';
+      if(!/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(release))throw new Error('Invalid published release ID');
+      const url=new URL('catalogue/'+release+'/catalogue.json',document.baseURI);
       const loaded=await openRemoteLibrary(url,request.signal);
       request.signal.throwIfAborted();
       applyLoadedLibrary(loaded,null,'Published overview: 0.1° data; native detail requires a local library.');
@@ -487,7 +489,7 @@ export default function App() {
   }
 
   return <div className="app">
-    <header><div><h1>GeoAtlas</h1><p>Geographic inference & exploration</p></div><span className="version">0.0.21 · responsive tile caching</span></header>
+    <header><div><h1>GeoAtlas</h1><p>Geographic inference & exploration</p></div><span className="version">0.0.22 · climate & coastal geography</span></header>
     <main>
       <aside>
         <div className="sidebar-tabs" role="group" aria-label="Workspace">
