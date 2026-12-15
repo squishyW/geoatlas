@@ -1,12 +1,12 @@
 import { GLOBAL_GRID } from '../grid/GridDefinition.ts';
 import { feature, type FeatureId } from '../features/FeatureRegistry.ts';
 import type { ElevationObservation } from '../features/ElevationParameter.ts';
-import { defaultInferenceStrategy } from '../engine/Inference.ts';
+import { defaultInferenceStrategy,inferenceStrategy,type InferenceMode } from '../engine/Inference.ts';
 import { compatibilityColor } from './CompatibilityPalette.ts';
 import { TILE_SIZE, tilePixelCoordinate, type RasterColor } from './ReliefTiles.ts';
 
 export const DETAIL_MIN_ZOOM = 6;
-export const DETAIL_MAX_ZOOM = 12;
+export const DETAIL_MAX_ZOOM = 14;
 export const PIXELS = TILE_SIZE * TILE_SIZE;
 export const COVER_NATIVE_FILES = {
   treeCover:'PROBAV_LC100_global_v3.0.1_2019-nrt_Tree-CoverFraction-layer_EPSG-4326.tif',
@@ -45,6 +45,7 @@ export interface NativeTileJob {
   readonly maskLand:boolean;
   readonly hasLandDomain?:boolean;
   readonly smooth?:boolean;
+  readonly strategy?:InferenceMode;
 }
 export function tileIndices(z:number,x:number,y:number):Int32Array {
   const n=2**z;
@@ -74,6 +75,7 @@ export function renderNativePixels(job:NativeTileJob, data:ReadonlyMap<NativeKey
   const result=new Uint8ClampedArray(PIXELS*4);
   const unknown:RasterColor=(job.hasLandDomain??job.maskLand)?[156,156,156,255]:[0,0,0,0];
   const extras=job.extraScores??[];
+  const combine=job.strategy?inferenceStrategy(job.strategy):defaultInferenceStrategy;
   const evidence=[...fields,...extras].map(f=>({score:null as number|null,weight:f.weight}));
   for(let i=0;i<PIXELS;i++){
     if(job.eligibility[i]===0 || (land && land[i]===0)) continue;
@@ -90,7 +92,7 @@ export function renderNativePixels(job:NativeTileJob, data:ReadonlyMap<NativeKey
     }else{
       for(let j=0;j<fields.length;j++) evidence[j].score=fields[j].evaluate(fields[j].values[i]);
       for(let j=0;j<extras.length;j++){const v=extras[j].values[i];evidence[fields.length+j].score=Number.isFinite(v)&&v>=0&&v<=1?v:null;}
-      const combined=defaultInferenceStrategy(evidence);
+      const combined=combine(evidence);
       const score=job.mode==='coverage'?combined.coverage:combined.compatibility;
       color=score===null?unknown:compatibilityColor(score);
     }
