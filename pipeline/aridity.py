@@ -17,23 +17,32 @@ FILENAME = 'ai_v3_yr.tif'
 DATASET_ID = 'global-ai-v3-1970-2000'
 DECODE = 0.0001
 
+def effective_nodata(src):
+    """Infer background only for the untagged uint16 encoding of annual Global-AI v3."""
+    if src.nodata is not None or MaskFlags.all_valid not in src.mask_flag_enums[0]:
+        return src.nodata
+    if src.dtypes[0] == 'uint16':
+        return 0
+    raise ValueError('No source nodata or validity mask; inspect original encoding before aggregation')
+
 def aggregate_aridity(src, width=WIDTH, height=HEIGHT, bounds=BOUNDS):
     if src.crs != CRS.from_epsg(4326) or src.count != 1 or np.dtype(src.dtypes[0]).kind not in 'iu':
         raise ValueError('Expected single-band integer EPSG:4326 Global-AI v3 raster')
     if not (np.isclose(src.scales[0], 1) or np.isclose(src.scales[0], DECODE)) or not np.isclose(src.offsets[0], 0):
         raise ValueError('Unexpected scale/offset; inspect original source metadata')
-    if src.nodata is None and MaskFlags.all_valid in src.mask_flag_enums[0]:
-        raise ValueError('No source nodata or validity mask; inspect original encoding before aggregation')
+    nodata = effective_nodata(src)
     if width <= 0 or height <= 0:
         raise ValueError('Invalid target dimensions')
-    # Check source blocks to prevent negative sentinels contaminating valid averages.
-    # Do not drop valid zeros or impose an arbitrary upper limit on the ratio.
-    for _, window in src.block_windows(1):
-        a = src.read(1, window=window, masked=True)
-        if np.any(a.compressed() < 0):
-            raise ValueError('Unexpected negative encoded aridity; inspect source nodata')
+    # Negative sentinels cannot occur in unsigned rasters; avoid a redundant full read.
+    # Preserve explicitly valid zeros; for the untagged uint16 source alone,
+    # zero is ambiguous and excluded as inferred background before aggregation.
+    if np.dtype(src.dtypes[0]).kind == 'i':
+        for _, window in src.block_windows(1):
+            a = src.read(1, window=window, masked=True)
+            if np.any(a.compressed() < 0):
+                raise ValueError('Unexpected negative encoded aridity; inspect source nodata')
     data = np.full((height, width), np.nan, dtype='<f4')
-    reproject(source=rasterio.band(src,1), destination=data, src_nodata=src.nodata,
+    reproject(source=rasterio.band(src,1), destination=data, src_nodata=nodata,
         dst_nodata=np.nan, dst_crs=CRS.from_epsg(4326),
         dst_transform=from_bounds(*bounds,width,height), resampling=Resampling.average,
         warp_mem_limit=128, num_threads=2)
@@ -58,12 +67,18 @@ def main():
                 and abs(src.bounds.left+180)<0.02 and abs(src.bounds.right-180)<0.02
                 and src.bounds.top>75 and src.bounds.bottom<-55):
             raise ValueError('Expected near-global original 30 arc-second grid')
+        nodata=effective_nodata(src)
+        inferred_zero=src.nodata is None and nodata == 0
+        if inferred_zero:
+            print('Using inferred zero background for untagged uint16 annual Global-AI v3; genuine encoded zeros cannot be distinguished.',flush=True)
         data=aggregate_aridity(src)
         source={'name':'Global Aridity Index v3 (1970–2000), adapted by GeoAtlas',
                 'doi':DOI,'url':'https://doi.org/'+DOI,'citation':'Zomer, Xu & Trabucco (2022), Scientific Data 9, 409; doi:10.1038/s41597-022-01493-1',
                 'sha256':sha256(path),'baseline':'1970–2000','resolution':'30 arc-seconds',
                 'decodeMultiplier':DECODE,'sourceScale':src.scales[0],'sourceOffset':src.offsets[0],
-                'dtype':src.dtypes[0],'nodata':src.nodata,'maskFlags':[flag.name for flag in src.mask_flag_enums[0]],
+                'dtype':src.dtypes[0],'nodata':src.nodata,'effectiveNodata':nodata,
+                'nodataPolicy':'Inferred zero background from ocean sample checks; encoded land zeros ambiguous' if inferred_zero else 'Source validity metadata',
+                'maskFlags':[flag.name for flag in src.mask_flag_enums[0]],
                 'license':'Local evaluation only; exact version redistribution terms require verification'}
     out=args.data_dir/'processed'/'aridity-index'
     out.mkdir(parents=True,exist_ok=True)
@@ -71,7 +86,8 @@ def main():
         'GDAL overlap-weighted mean of valid annual local AI ratios; integer encoding decoded once by 0.0001',
         'Annual precipitation divided by reference evapotranspiration (FAO-56 Penman–Monteith); WorldClim 1970–2000, not CHELSA 1981–2010. '
         'Regional mean of local ratios, not ratio of regional means. Not soil moisture, current drought, irrigation or roadside conditions. '
-        'High ratios are valid; source gaps remain unknown. Local use pending redistribution terms review.')
+        'High ratios are valid; source gaps remain unknown. Local use pending redistribution terms review. ' +
+        ('Untagged zero treated as inferred background before aggregation; genuine encoded zero values cannot be separated from missing data.' if inferred_zero else 'Source validity metadata used; valid zeros retained.'))
     tmp=out/'manifest.json.part'
     tmp.write_text(json.dumps(m,indent=2)+'\n',encoding='utf-8')
     tmp.replace(out/'manifest.json')
