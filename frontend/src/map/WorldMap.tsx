@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
-import { bundledStyle, demoStyle } from './Basemap';
+import { bundledStyle, streetStyle,overlayAnchor } from './Basemap';
 import { encodeSmoothTile, SMOOTH_MAX_ZOOM } from '../layers/SmoothTiles';
 import { encodeRasterTile, RELIEF_MAX_ZOOM, TILE_SIZE, type RasterOverlay } from '../layers/ReliefTiles';
 
@@ -26,7 +26,7 @@ export default function WorldMap({ onSelect, onStatus, overlay, opacity }: Props
     try {
       map = new maplibregl.Map({
         container: container.current,
-        style: bundled ? bundledStyle(new URL('./ne_110m_land.geojson', import.meta.url).href) : demoStyle,
+        style: bundled ? bundledStyle(new URL('./ne_110m_land.geojson', import.meta.url).href) : streetStyle,
         center: [0, 20], zoom: 1.4, minZoom: 0,
         renderWorldCopies: false,
       });
@@ -40,13 +40,13 @@ export default function WorldMap({ onSelect, onStatus, overlay, opacity }: Props
     const fallback = () => {
       if (mapRef.current === map && !loaded && !bundled) setBundled(true);
     };
-    const timer = bundled ? undefined : window.setTimeout(fallback, 4000);
+    const timer = bundled ? undefined : window.setTimeout(fallback, 12000);
     map.on('load', () => {
       if (mapRef.current !== map) return;
       loaded = true;
       window.clearTimeout(timer);
       setReadyMap(map);
-      onStatus(bundled ? 'Bundled world outline' : 'Basemap ready');
+      onStatus(bundled ? 'Bundled world outline (offline fallback)' : 'Street map ready');
     });
     map.on('error', event => {
       if (mapRef.current !== map) return;
@@ -94,11 +94,11 @@ export default function WorldMap({ onSelect, onStatus, overlay, opacity }: Props
         tileSize: TILE_SIZE, maxzoom: Math.max(overlay.detail?.maxZoom ?? 0, overlay.smooth ? SMOOTH_MAX_ZOOM : RELIEF_MAX_ZOOM),
         attribution: overlay.attribution,
       });
-      const firstSymbol = map.getStyle().layers.find(layer => layer.type === 'symbol');
+      const anchor = overlayAnchor(map.getStyle().layers);
       map.addLayer({
         id: LAYER, type: 'raster', source: LAYER,
         paint: { 'raster-opacity': 0.8, 'raster-resampling': 'nearest', 'raster-fade-duration': 0 },
-      }, firstSymbol?.id);
+      }, anchor);
     } catch (error) {
       dispose();
       onStatus(error instanceof Error ? error.message : 'Raster overlay failed');
