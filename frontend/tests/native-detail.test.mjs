@@ -43,7 +43,8 @@ test('detail grid lookup follows the existing analytical grid',()=>{
   const c=GLOBAL_GRID.coordinateToCell(p.lat,p.lon);
   assert.equal(indices[30*256+20],GLOBAL_GRID.cellToIndex(c.row,c.column));
   assert.equal(tileIndices(12,2048,2048).length,PIXELS);
-  assert.throws(()=>tileIndices(13,0,0),RangeError);
+  assert.equal(tileIndices(14,8192,8192).length,PIXELS);
+  assert.throws(()=>tileIndices(15,0,0),RangeError);
 });
 
 test('LC100 finer cover is delayed until bounded close-zoom reads',()=>{
@@ -75,4 +76,19 @@ test('native combined mode retains colour and occurrence evidence without treati
   const coverage=renderNativePixels({...mixed,mode:'coverage'},data);
   assert.deepEqual(pixel(coverage,0),[...compatibilityColor(0.75)]);
   assert.deepEqual(pixel(coverage,1),[...compatibilityColor(1)]);
+});
+
+test('intersection is applied to mixed native and coarse clues, with coverage unchanged',()=>{
+  const fine=filled(1000);
+  const fields=[field('elevation','elevation',filled(0),observation,2),
+    {...field('treeCover',undefined,filled(0.25),observation,1),coarseIsScore:true}];
+  fields[1].coarse[1]=0;fields[1].coarse[2]=NaN;
+  const data=new Map([['elevation',fine],['land',filled(1)]]);
+  const geometric={...job,fields,strategy:'geometric'};
+  const pixels=renderNativePixels(geometric,data);
+  assert.deepEqual(pixel(pixels,0),[...compatibilityColor(Math.pow(0.25,1/3))]);
+  assert.deepEqual(pixel(pixels,1),[...compatibilityColor(0)]);
+  assert.deepEqual(pixel(pixels,2),[...compatibilityColor(1)]);
+  assert.deepEqual(pixel(renderNativePixels({...geometric,strategy:'arithmetic'},data),0),[...compatibilityColor(0.75)]);
+  assert.deepEqual(pixel(renderNativePixels({...geometric,mode:'coverage'},data),2),[...compatibilityColor(2/3)]);
 });
