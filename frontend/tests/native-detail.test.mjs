@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import {NativeDetailClient} from '../src/layers/NativeDetailClient.ts';
 import assert from 'node:assert/strict';
-import {PIXELS,tileIndices,renderNativePixels,nativeMinZoom} from '../src/layers/NativeTileModel.ts';
+import {PIXELS,tileIndices,renderNativePixels,nativeMinZoom,nativeAllowedForMode,COVER_NATIVE_FILES} from '../src/layers/NativeTileModel.ts';
 import {compatibilityColor} from '../src/layers/CompatibilityPalette.ts';
 import {GLOBAL_GRID} from '../src/grid/GridDefinition.ts';
 import {tilePixelCoordinate} from '../src/layers/ReliefTiles.ts';
@@ -114,4 +114,22 @@ test('native metadata client keeps common valid layers and reports rejected sour
   assert.ok(client.warnings.some(w=>w.includes('grassCover')));
   client.dispose();
   assert.ok(workers.every(w=>w.terminated));
+});
+
+test('regional cover compatibility and coverage never switch to native pixel semantics',()=>{
+  for(const key of Object.keys(COVER_NATIVE_FILES)){
+    assert.equal(nativeAllowedForMode(key,'relief'),true);
+    for(const mode of ['compatibility','combined','coverage'])assert.equal(nativeAllowedForMode(key,mode),false);
+  }
+  for(const key of ['elevation','temperature','precipitation','variability']){
+    assert.equal(nativeAllowedForMode(key,'combined'),true);
+  }
+  const observation={min:5,max:25,tolerance:10};
+  const native= nativeAllowedForMode('builtUpCover','combined')?'builtUpCover':undefined;
+  const fields=[field('builtUpCover',native,filled(15),observation)];
+  const data=new Map([['builtUpCover',filled(100)],['land',filled(1)]]);
+  for(const z of [8,9,12]){
+    const result=renderNativePixels({...job,z,fields,strategy:'geometric'},data);
+    assert.deepEqual(pixel(result,0),[...compatibilityColor(1)]);
+  }
 });

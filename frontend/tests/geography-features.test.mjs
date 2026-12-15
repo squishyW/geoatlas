@@ -24,6 +24,7 @@ test('new geography features have explicit units, presets and slider ranges',()=
     assert.throws(()=>f.validate({min:-1,max:10,tolerance:1}));
   }
   assert.equal(feature('coastDistance').unit,'km');
+  assert.equal(feature('coastDistance').category,'Terrain');
   assert.equal(feature('temperatureRange').unit,'°C');
   assert.equal(feature('precipitationSeasonality').unit,'%');
   assert.equal(feature('driestMonth').unit,'mm/month');

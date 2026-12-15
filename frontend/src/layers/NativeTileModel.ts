@@ -30,6 +30,13 @@ export function isNativeCover(key:NativeKey):boolean{return Object.hasOwn(COVER_
 export function nativeMinZoom(key:NativeKey):number{return isNativeCover(key)?9:DETAIL_MIN_ZOOM;}
 export type DetailMode = 'relief'|'compatibility'|'combined'|'coverage';
 
+// A regional cover observation is defined at the analytical cell scale.
+// A native 100 m cover percentage answers a different question; permit it
+// only in raw inspection, not in observation matching or evidence coverage.
+export function nativeAllowedForMode(key:NativeKey,mode:DetailMode):boolean {
+  return !isNativeCover(key)||mode==='relief';
+}
+
 export interface TileField {
   readonly id: FeatureId;
   readonly weight: number;

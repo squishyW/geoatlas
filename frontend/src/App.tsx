@@ -20,7 +20,7 @@ import { NativeDetailClient } from './layers/NativeDetailClient';
 import { interpolateScalar, smoothSampler } from './layers/SmoothTiles';
 import { librarySupported, chooseLibrary, rememberedLibrary, rememberLibrary, openLocalLibrary, prepareLocalSelection, loadLibraryNativeFiles, type LibraryHandle, type LoadedLibrary, type LocalCatalogue, type OpenedLocalLibrary } from './layers/LocalLibrary';
 import { openRemoteLibrary } from './layers/RemoteLibrary';
-import { DETAIL_MIN_ZOOM, DETAIL_MAX_ZOOM, tileIndices, nativeMinZoom, type NativeFeature, type TileField } from './layers/NativeTileModel';
+import { DETAIL_MIN_ZOOM, DETAIL_MAX_ZOOM, tileIndices, nativeMinZoom, nativeAllowedForMode, type NativeFeature, type TileField } from './layers/NativeTileModel';
 import { countryStatus, imageryStatus, imageryColor, intersectDomains, loadExplorationDomain, type CountryDomain, type ImageryDomain } from './layers/ExplorationDomain';
 
 type Metric = FeatureId;
@@ -128,7 +128,7 @@ export default function App() {
       else if (id === 'precipitation' || id === 'temperature') key = id;
       else if (id === 'variability' && useFixedStd) key = 'variability';
       else if (id==='treeCover'||id==='bareCover'||id==='grassCover'||id==='cropCover'||id==='shrubCover'||id==='builtUpCover') key=id;
-      const native = key && nativeClient?.keys.has(key) ? key : undefined;
+      const native = key && nativeAllowedForMode(key,mode) && nativeClient?.keys.has(key) ? key : undefined;
       return [{id,raster,native,weight:settings[id].weight,observation:settings[id].observation}];
     });
   }, [store, available, settings, metric, mode, nativeClient, useFixedStd]);
@@ -596,7 +596,7 @@ export default function App() {
         </section>
         {!isDemo&&<section>
           <details className="advanced-settings"><summary>Advanced native zoom detail</summary>
-          <p className="muted">Prepared detail TIFFs and original Copernicus cover TIFFs are discovered automatically when the saved library opens. Smooth and discrete rendering both support native resolution; no Python runtime server.</p>
+          <p className="muted">Prepared detail TIFFs and original Copernicus cover TIFFs are discovered automatically when the saved library opens. Native land-cover resolution is available in raw-layer inspection only; cover compatibility and coverage keep the regional 0.1° scale. Other supported detail sources can refine on zoom. No Python runtime server.</p>
           {libraryHandle && <button type="button" disabled={detailConnecting || libraryLoading || loading} onClick={()=>void importNative([],true)}>Load native detail from saved library</button>}
           <label htmlFor="detail-files">Select detail .tif files together (including detail-land.tif)</label>
           <input id="detail-files" type="file" accept=".tif,.tiff" multiple disabled={detailConnecting || libraryLoading || loading} onChange={e=>{
@@ -608,7 +608,7 @@ export default function App() {
           {detailError && <p className="error" role="alert">{detailError}</p>}
           {nativeClient && <>
             <p className="muted">{nativeClient.keys.size} detail raster(s) loaded. Tile zoom 6–14 (original cover from 9); native sample spacing remains unchanged.</p>
-            <label className="check-label"><input type="checkbox" checked={detailEnabled} onChange={e => setDetailEnabled(e.target.checked)}/> Use finer data automatically on zoom</label>
+            <label className="check-label"><input type="checkbox" checked={detailEnabled} onChange={e => setDetailEnabled(e.target.checked)}/> Use finer data automatically on zoom (where appropriate)</label>
             {nativeClient.keys.has('variability') && <label className="check-label"><input type="checkbox" checked={useFixedStd} onChange={e=>setUseFixedStd(e.target.checked)}/> Experimental 10 km neighbourhood std at detail zoom</label>}
             {useDetail ? <p className="muted">Fine: {detailFields.filter(f=>f.native).map(f=>feature(f.id).label).join(', ')}. {detailFields.some(f=>!f.native)?'Coarse: '+detailFields.filter(f=>!f.native).map(f=>feature(f.id).label).join(', ')+'. ':''}Location inspector remains coarse.</p> :
               <p className="muted">{'No enabled native source in this view, or native detail is disabled.'}</p>}

@@ -25,7 +25,7 @@ function nonnegativeFeature(id:string,label:string,category:string,unit:string,d
     legend:COMPATIBILITY_PALETTE.map(s=>({value:s.value*displayMax,color:s.color,suffix:s.value===1?'+':''})),
     formatValue:v=>v.toFixed(1)+' '+unit};
 }
-export const coastDistanceFeature=nonnegativeFeature('natural-earth-v5.1.2-coast-distance-km','Distance to coastline','Hydrology','km',
+export const coastDistanceFeature=nonnegativeFeature('natural-earth-v5.1.2-coast-distance-km','Distance to coastline','Terrain','km',
   'Approximate great-circle distance from the cell centre to Natural Earth coastline (ocean and Caspian Sea); not road distance or ordinary lake proximity. Generalized coastline and coarse grid limit near-shore precision.',1500,[
     preset('coastal','Coastal (0–25 km)',0,25,15),preset('near-coast','Near coast (0–100 km)',0,100,50),
     preset('regional','100–500 km inland',100,500,100),preset('inland','Far inland',500,20000,200)]);

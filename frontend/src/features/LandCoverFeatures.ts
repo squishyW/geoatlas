@@ -63,7 +63,7 @@ export function coverFeature(id:CoverFeatureId):RangeFeature {
   };
   return {
     kind:'range',label:layer.label,category:builtUp?'Human geography':'Vegetation',subcategory:forest?'Forest types':undefined,unit:'%',datasetIds:[datasetId],
-    description:layer.description+(forest?' Share of classified terrestrial pixels, not canopy cover or species presence. Do not double-weight overlapping forest clues.':'')+' Copernicus LC100, 2019; regional average. Presets are exploratory.',
+    description:layer.description+(forest?' Share of classified terrestrial pixels, not canopy cover or species presence. Do not double-weight overlapping forest clues.':'')+' Copernicus LC100, 2019; regional 0.1° average for compatibility at all zoom levels. Native cover pixels, where available, are for raw inspection only. Presets are exploratory.',
     defaultEnabled:false,defaultObservation:{...presets[forest?0:builtUp?1:2].observation},presets,
     compile:o=>parameter.compile(o),validate:o=>{parameter.compile(o);},
     bind(raster,observation){
