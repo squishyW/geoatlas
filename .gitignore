@@ -8,5 +8,5 @@ __pycache__/
 data/raw/
 data/processed/
 
-# Generated public release assets are staged locally, not committed.
+# Legacy local catalogue copies (not needed with GEOATLAS_CATALOGUE_DIR).
 frontend/public/catalogue/
