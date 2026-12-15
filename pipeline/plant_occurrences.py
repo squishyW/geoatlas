@@ -46,7 +46,7 @@ def open_export(path):
     else:
         with path.open(encoding='utf-8-sig',newline='') as stream:yield stream
 
-def aggregate_records(stream,keys,max_uncertainty=1000,width=WIDTH,height=HEIGHT):
+def aggregate_records(stream,keys,max_uncertainty=1000,width=WIDTH,height=HEIGHT,diagnostics=None):
     if not math.isfinite(max_uncertainty) or max_uncertainty<=0 or width<=0 or height<=0:
         raise ValueError('Invalid coordinate uncertainty or grid')
     reader=csv.DictReader(stream,delimiter='\t')
@@ -54,24 +54,36 @@ def aggregate_records(stream,keys,max_uncertainty=1000,width=WIDTH,height=HEIGHT
         raise ValueError('Expected GBIF Simple CSV (tab-separated) with required taxonomy, licence, coordinates and issue fields')
     arrays={k:np.full((height,width),np.nan,dtype='<f4') for k in keys}
     counts={k:0 for k in keys};datasets={k:set() for k in keys}
+    def tally(key):
+        if diagnostics is not None: diagnostics[key]=diagnostics.get(key,0)+1
     for record in reader:
-        if any(record.get(field) is None for field in FIELDS):continue
-        if record['kingdom']!='Plantae' or record['occurrenceStatus'].upper()!='PRESENT' or not allowed_license(record['license']):
-            continue
+        tally('records read')
+        if any(record.get(field) is None for field in FIELDS):
+            tally('missing fields');continue
+        if record['kingdom']!='Plantae':
+            tally('non-plant kingdom');continue
+        # GBIF replaced Present/Absent with Detected/NotDetected in 2026.
+        if record['occurrenceStatus'].strip().upper() not in {'PRESENT','DETECTED'}:
+            tally('not positive occurrence status');continue
+        if not allowed_license(record['license']):
+            tally('unsupported licence');continue
         if not record['datasetKey'].strip() or BAD_ISSUES.intersection(record['issue'].replace(',',';').split(';')):
-            continue
+            tally('missing dataset key or flagged issue');continue
         try:
             lat,lon,uncertainty=(float(record[key]) for key in ('decimalLatitude','decimalLongitude','coordinateUncertaintyInMeters'))
-        except (ValueError,TypeError):continue
+        except (ValueError,TypeError):
+            tally('missing or nonnumeric coordinates/uncertainty');continue
         if not (math.isfinite(lat) and math.isfinite(lon) and math.isfinite(uncertainty)
                 and -90<=lat<=90 and -180<=lon<=180 and 0<uncertainty<=max_uncertainty) or (lat==0 and lon==0):
-            continue
+            tally('invalid coordinates or uncertainty outside limit');continue
         row, col = global_cell(lat, lon, width, height)
+        matched=False
         for k in keys:
             field,name=TAXA[k]
             if record[field]==name:
                 arrays[k][row,col]=1
-                counts[k]+=1;datasets[k].add(record['datasetKey'])
+                counts[k]+=1;datasets[k].add(record['datasetKey']);matched=True
+        tally('qualifying records' if matched else 'no selected taxon match')
     return arrays,counts,datasets
 
 def main():
@@ -86,8 +98,11 @@ def main():
     if not re.fullmatch(r'10\.15468/dl\.[a-zA-Z0-9]+',doi):
         parser.error('Provide the DOI issued for the exact GBIF download (10.15468/dl.… )')
     keys=list(dict.fromkeys(args.taxa))
+    diagnostics={}
     with open_export(args.source) as stream:
-        arrays,counts,datasets=aggregate_records(stream,keys,args.max_uncertainty)
+        arrays,counts,datasets=aggregate_records(stream,keys,args.max_uncertainty,diagnostics=diagnostics)
+    print('GBIF import diagnostics:')
+    for key,count in diagnostics.items():print(f'  {key}: {count:,}')
     digest=sha256(args.source)
     for k,data in arrays.items():
         if not counts[k]:

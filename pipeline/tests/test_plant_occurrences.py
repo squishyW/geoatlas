@@ -48,6 +48,23 @@ class PlantTests(unittest.TestCase):
         self.assertTrue(allowed_license('https://creativecommons.org/licenses/by/4.0/'))
         self.assertFalse(allowed_license('https://creativecommons.org/licenses/by-nc/4.0/'))
 
+    def test_current_and_legacy_positive_status(self):
+        stream=io.StringIO()
+        writer=csv.DictWriter(stream,fieldnames=sorted(FIELDS),delimiter='\t')
+        writer.writeheader()
+        base=dict(kingdom='Plantae',family='Arecaceae',decimalLatitude=20,
+                  decimalLongitude=40,coordinateUncertaintyInMeters=25,
+                  license='CC0_1_0',datasetKey='fixture')
+        for status in ('Present','PRESENT','Detected','DETECTED','Absent','NotDetected','NOT_DETECTED',''):
+            writer.writerow({**base,'occurrenceStatus':status})
+        stream.seek(0)
+        diagnostics={}
+        _,counts,_=aggregate_records(stream,['palms'],width=36,height=18,diagnostics=diagnostics)
+        self.assertEqual(counts,{'palms':4})
+        self.assertEqual(diagnostics['records read'],8)
+        self.assertEqual(diagnostics['not positive occurrence status'],4)
+        self.assertEqual(diagnostics['qualifying records'],4)
+
     def test_missing_export_fields_rejected(self):
         with self.assertRaisesRegex(ValueError,'required taxonomy'):
             aggregate_records(io.StringIO('latitude\tlongitude\n20\t40\n'),['palms'],width=2,height=2)
