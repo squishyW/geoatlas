@@ -32,6 +32,8 @@ export function demoSample(lat:number,lon:number):Record<FeatureId,number>&{land
   const deciduousBroadleaf=broadleafForest-evergreenBroadleaf;
   const soilClay=5+40*wet,soilSilt=10+30*ridge,soilSand=100-soilClay-soilSilt;
   return {land,elevation,variability,localRelief:variability*3,
+    // Artificial proximity fields are fixtures, not a real distance calculation.
+    palmsNearby:300*(1-wet),eucalyptusNearby:350*ridge,birchNearby:400*(1-ridge),oliveNearby:250*Math.abs(wave),cactusNearby:350*wet,
     redSoil:100*(.04*wet*ridge)/(.04*wet*ridge+.06*wet+.01),yellowSoil:100*(.06*wet)/(.04*wet*ridge+.06*wet+.01),
     soilClay,soilSilt,soilSand,hematite:2*wet*ridge,goethite:8*wet,calcite:20*(1-wet),kaolinite:25*wet,quartz:35*ridge,gypsum:2*(1-wet)**4,smectite:15*ridge,feldspars:12*(1-wet),illite:20*ridge,chlorite:8*wet,vermiculite:7*ridge,mica:10*(1-wet),
     precipitation:80+2600*wet,temperature:clamp(12+24*wave-0.003*elevation,-80,60),

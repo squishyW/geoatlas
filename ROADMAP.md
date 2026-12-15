@@ -63,3 +63,5 @@ The steps below record the state at each milestone. The [README](README.md) desc
 - STEP 23.2c: user generated all 15 soil rasters (1,496,747 valid texture cells, 1,481,517 mineral cells, zero invalid texture sums). Registered in Soil & geology, grouped pigments/texture/mineralogy, with exploratory ranges and synthetic demo fields. Optional overview export and attribution supported; existing releases unchanged. Local frontend tests, visual validation and release staging pending.
 
 - STEP 23.2e: experimental red/yellow soil observation cards and native clay pigment index rasters, advanced mineralogy grouping, intuitive texture shortcuts, local/demo/optional catalogue registration. No direct global colour claims. Validate indices geographically before treating them as useful clues; no public deployment.
+
+- STEP 23.3a: five GBIF proximity layers from validated occupied cells, local/demo registry and distance presets. Retain raw presence, defer baobab, block same-taxon duplicate evidence on Apply. Proximity is not absence or a species range model; validate local maps, then extend the catalogue (STEP 23.3b) and composite landscape presets (STEP 24).

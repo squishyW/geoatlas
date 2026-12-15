@@ -12,6 +12,7 @@ import { coastDistanceFeature,temperatureRangeFeature,precipitationSeasonalityFe
 
 import { soilFeature } from './SoilFeatures.ts';
 import { pigmentFeature } from './PigmentFeatures.ts';
+import { plantProximityFeature } from './PlantProximityFeatures.ts';
 
 export interface RangeFeature {
   readonly kind: 'range';
@@ -99,6 +100,11 @@ export const FEATURE_REGISTRY = {
   chlorite:soilFeature('chlorite'),
   vermiculite:soilFeature('vermiculite'),
   mica:soilFeature('mica'),
+  palmsNearby:plantProximityFeature('palmsNearby'),
+  eucalyptusNearby:plantProximityFeature('eucalyptusNearby'),
+  birchNearby:plantProximityFeature('birchNearby'),
+  oliveNearby:plantProximityFeature('oliveNearby'),
+  cactusNearby:plantProximityFeature('cactusNearby'),
 } satisfies Record<string, RangeFeature>;
 
 export type FeatureId = keyof typeof FEATURE_REGISTRY;

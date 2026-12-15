@@ -203,3 +203,14 @@ STEP 23.2c follow-up: all 15 soil folders now registered for local, synthetic de
 Run `./.venv/Scripts/python.exe soil_mineralogy.py --data-dir "E:/GeoAtlasData" --layers red-soil yellow-soil` from pipeline. No downloads or regeneration of existing layers. Each index is 0–100 (not percent/probability): red=100*2H/(2H+G+0.01), yellow=100*G/(2H+G+0.01), where H/G are clay-only mass fractions. Compute at native grid before average resampling. Valid zero pigments yield zero; invalid or missing either pigment yields NaN. Factor 2 gives hematite greater heuristic weight, regularizer suppresses traces; neither is calibrated. No sand/coating/organic/moisture model. Visible clues have presets; technical minerals remain under Advanced mineralogy. Compare known locations; do not treat low scores as proof of absence. Browser and actual data validation pending.
 
 GBIF compatibility: positive occurrence statuses `Detected` and legacy `Present` are both accepted (case-insensitive). The importer reports first-failure rejection counts; coordinate uncertainty, licence and taxonomic requirements remain unchanged. No need to redownload a newer Simple CSV solely for this status change.
+
+## STEP 23.3a — Plant proximity
+
+After importing the five GBIF presence rasters, run from pipeline:
+
+```powershell
+.\.venv\Scripts\python.exe plant_proximity.py --data-dir "E:/GeoAtlasData"
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_plant_proximity.py -v
+```
+
+No new source downloads. Reuses SciPy and verifies the original occurrence and land-mask manifests, checksums and values. Computes distance to the nearest occupied 0.1-degree cell centre on a unit sphere, including across the antimeridian, in bounded row batches. Land-only output in five new folders (palms/eucalyptus/birch/olive/cactus-proximity); source DOI, contributor keys and occurrence raster hash are retained. The original presence layers are unchanged. Baobab is deferred. Reopen local library and choose Vegetation → Plant proximity. Default distance band 0–25 km with 100 km linear falloff and 0.15 compatibility floor; these are exploratory, not probabilities. Raw view is distance, not habitat. Apply rejects simultaneous proximity and recorded presence of the same taxon. Demo fields are synthetic placeholders. Remote catalogue registration and redistribution review remain pending. Local real-data execution and frontend tests are not yet verified.

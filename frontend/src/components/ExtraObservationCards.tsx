@@ -27,8 +27,8 @@ export default function ExtraObservationCards({ids,drafts,applied,onPatch,disabl
       <small>{applied.soilColour.enabled?'Applied · '+applied.soilColour.hex:'Not applied'}</small>
     </article>}
     {plants.length>0&&<details className="clue-subcategory" open={searching?true:undefined}>
-      <summary>Individual trees & plants <small>{plants.filter(id=>drafts[id].enabled).length} selected / {plants.length}</small></summary>
-      <p className="muted">Recorded presence only. Unrecorded cells are unknown, not absence. Records can include cultivated plants.</p>
+      <summary>Recorded plant occurrences (advanced) <small>{plants.filter(id=>drafts[id].enabled).length} selected / {plants.length}</small></summary>
+      <p className="muted">Recorded presence only. Unrecorded cells are unknown, not absence. Records can include cultivated plants. Use the Plant proximity group for a smoother distance-based clue; do not select both for the same taxon.</p>
       {plants.map(id=><article key={id} className={'clue-card'+(drafts[id].enabled?' clue-active':'')}>
         <label className="check-label"><input type="checkbox" checked={drafts[id].enabled} disabled={disabled}
           onChange={e=>toggle(id,e.target.checked)}/><strong>{EXTRA_FEATURES[id].label}</strong></label>

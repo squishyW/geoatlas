@@ -9,6 +9,7 @@ import { COMPATIBILITY_PALETTE, compatibilityColor } from './layers/Compatibilit
 import { GLOBAL_GRID } from './grid/GridDefinition';
 
 import { FEATURES, feature, type FeatureId } from './features/FeatureRegistry';
+import { PLANT_PROXIMITY } from './features/PlantProximityFeatures';
 import { emptyStore, importDatasets, datasetFor, availableFeatures, landFractionFor, domainFor, type DatasetStore } from './layers/DatasetStore';
 import type { EvaluatedParameter } from './features/Parameter';
 import { METRICS, METRIC_LABELS, defaultSettings, draftsFrom, applyDrafts, type ObservationDraft } from './features/ObservationSettings';
@@ -321,6 +322,10 @@ export default function App() {
   function applyObservation() {
     try {
       const next = applyDrafts(drafts, settings, available, metric);
+      for(const [key,p] of Object.entries(PLANT_PROXIMITY)){
+        if(next[key as FeatureId].enabled&&extraAvailable.includes(p.taxon)&&extraDrafts[p.taxon].enabled)
+          throw new Error('Choose either '+p.label+' proximity or recorded occurrences, not both.');
+      }
       const apply = (library: DatasetStore) => {
         const extras = validateExtras(extraDrafts, library.rasters);
         setStore(library);
