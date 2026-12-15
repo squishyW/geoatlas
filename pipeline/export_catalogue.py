@@ -1,0 +1,199 @@
+"""Stage a versioned, losslessly compressed GeoAtlas overview release locally.
+
+This does not publish, download, modify the source data, or advertise native
+assets. Run the existing scientific validation before releasing the staged data.
+"""
+import argparse
+import gzip
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import tempfile
+
+GRID = {'id': 'global-wgs84-3600x1800', 'crs': 'EPSG:4326',
+        'west': -180, 'east': 180, 'south': -90, 'north': 90,
+        'width': 3600, 'height': 1800}
+LAYOUT = 'north-to-south, west-to-east, row-major'
+COVER = {
+    'tree-cover': 'treeCover', 'bare-cover': 'bareCover',
+    'grass-cover': 'grassCover', 'crop-cover': 'cropCover',
+    'needleleaf-forest': 'needleleafForest', 'broadleaf-forest': 'broadleafForest',
+    'evergreen-needleleaf': 'evergreenNeedleleaf', 'deciduous-needleleaf': 'deciduousNeedleleaf',
+    'evergreen-broadleaf': 'evergreenBroadleaf', 'deciduous-broadleaf': 'deciduousBroadleaf',
+    'mixed-forest': 'mixedForest',
+}
+TERRAIN = [
+    ('', 'etopo-2022-v1-60s-land-mean', 'm'),
+    ('landFraction', 'natural-earth-land-fraction', '1'),
+    ('variability', 'etopo-2022-v1-60s-land-std', 'm'),
+    ('localRelief', 'etopo-2022-v1-60s-land-range', 'm'),
+]
+CLIMATE = {'precipitation': ('chelsa-v2.1-bio12-1981-2010', 'mm/year'),
+           'temperature': ('chelsa-v2.1-bio1-1981-2010', '°C')}
+ATTRIBUTION = """# GeoAtlas overview data attribution
+
+These are GeoAtlas adaptations, not the original publisher files.
+The original scientific manifests are retained alongside compressed rasters.
+Compression is lossless; spatial aggregation was performed by the existing pipelines.
+
+- NOAA NCEI ETOPO 2022: https://doi.org/10.25921/fd45-gt74 ; CC0 1.0.
+  Land classification and terrain aggregation by GeoAtlas using Natural Earth.
+- Natural Earth 1:10m land and country polygons, public domain:
+  https://www.naturalearthdata.com/about/terms-of-use/
+- CHELSA climatologies v2.1, 1981–2010, BIO1/BIO12:
+  https://www.chelsa-climate.org/datasets/chelsa_climatologies ; CC0 1.0.
+  See publisher citation and original manifests; aggregated by GeoAtlas.
+- Copernicus Global Land Service LC100 Collection 3, 2019, v3.0.1,
+  https://doi.org/10.5281/zenodo.3939050 ; CC BY 4.0
+  (https://creativecommons.org/licenses/by/4.0/).
+  Cover fractions and discrete forest-class shares aggregated by GeoAtlas.
+  Credit the authors and source listed on the dataset record; no endorsement implied.
+
+This staged release is not a licence for unrelated datasets. Before publication,
+verify exact source versions, citations, terms and scientific validity.
+"""
+
+
+def sha(path):
+    with path.open('rb') as f:
+        return hashlib.file_digest(f, 'sha256').hexdigest()
+
+
+def descriptor(path, root):
+    return {'url': path.relative_to(root).as_posix(), 'bytes': path.stat().st_size,
+            'sha256': sha(path)}
+
+
+def checked_metadata(m, expected_id=None, unit=None, countries=False):
+    if not isinstance(m, dict) or m.get('grid') != GRID or m.get('layout') != LAYOUT:
+        raise ValueError('Unsupported grid/layout')
+    cells = GRID['width'] * GRID['height']
+    if m.get('byteOrder') != 'little' or m.get('dtype') != ('uint16' if countries else 'float32'):
+        raise ValueError('Unsupported binary encoding')
+    if countries:
+        if m.get('schema') != 'geoatlas-domain-v1' or m.get('kind') != 'countries' or not m.get('countries'):
+            raise ValueError('Expected country domain')
+        if m.get('file') != 'countries.u16':
+            raise ValueError('Unexpected countries filename')
+    else:
+        if m.get('id') != expected_id or m.get('unit') != unit or m.get('nodata') != 'NaN':
+            raise ValueError('Unexpected scientific raster identity')
+        if not isinstance(m.get('validCells'), int) or not 0 <= m['validCells'] <= cells:
+            raise ValueError('Invalid validCells')
+        if not re.fullmatch(r'[A-Za-z0-9_-]+\.f32', str(m.get('file', ''))):
+            raise ValueError('Unsafe raster filename')
+    if m.get('bytes') != cells * (2 if countries else 4) or not re.fullmatch(r'[a-f0-9]{64}', str(m.get('sha256', ''))):
+        raise ValueError('Invalid payload size/checksum')
+    source = m.get('source')
+    if not isinstance(source, dict) or not isinstance(source.get('name'), str) or not source['name'] or not isinstance(m.get('limitations'), str):
+        raise ValueError('Missing provenance')
+    if 'synthetic' in source['name'].lower():
+        raise ValueError('Synthetic data cannot be included in this release')
+    return m
+
+
+def compress_asset(src, target, root, metadata):
+    if src.stat().st_size != metadata['bytes']:
+        raise ValueError(f'Incorrect source size: {src}')
+    digest = hashlib.sha256()
+    count = 0
+    with src.open('rb') as f, target.open('wb') as out:
+        with gzip.GzipFile(filename='', mode='wb', fileobj=out, compresslevel=6, mtime=0) as zipped:
+            for chunk in iter(lambda: f.read(1024 * 1024), b''):
+                count += len(chunk)
+                digest.update(chunk)
+                zipped.write(chunk)
+    if count != metadata['bytes'] or digest.hexdigest() != metadata['sha256']:
+        raise ValueError(f'Source SHA-256 mismatch: {src}')
+    return {'file': metadata['file'], 'encoding': 'gzip',
+            'decodedBytes': count, 'decodedSha256': digest.hexdigest(),
+            **descriptor(target, root)}
+
+
+def export_bundle(processed, stage, folder, keys, expected, countries=False):
+    src = processed / folder
+    mf = src / 'manifest.json'
+    if mf.stat().st_size > 1024 * 1024:
+        raise ValueError('Manifest too large: ' + folder)
+    raw = mf.read_bytes()
+    m = json.loads(raw)
+    members = [checked_metadata(m, countries=True)] if countries else [
+        checked_metadata(m[nested] if nested else m, identifier, unit)
+        for nested, identifier, unit in expected]
+    if len({v['file'] for v in members}) != len(members):
+        raise ValueError('Duplicate bundle filenames: ' + folder)
+    out = stage / 'bundles' / folder
+    out.mkdir(parents=True)
+    (out / 'manifest.json').write_bytes(raw)
+    assets = [compress_asset(src / v['file'], out / (v['file'] + '.gz'), stage, v) for v in members]
+    size = sum(a['bytes'] for a in assets)
+    print(f'{folder}: {sum(a["decodedBytes"] for a in assets)/1e6:.2f} MB -> {size/1e6:.2f} MB', flush=True)
+    return {'id': folder, 'kind': 'countries' if countries else 'scientific',
+            'features': keys, 'required': folder == 'terrain',
+            'overview': {'grid': GRID, 'resolutionDegrees': 0.1,
+                         'manifest': descriptor(out / 'manifest.json', stage), 'assets': assets},
+            'nativeLevels': []}
+
+
+def export_release(data_dir, output, release, pilot=False, max_bytes=150_000_000):
+    if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]{0,63}', release):
+        raise ValueError('Invalid release ID')
+    processed = (data_dir / 'processed').resolve()
+    output = output.resolve()
+    if output == processed or processed in output.parents:
+        raise ValueError('Output must be outside processed data')
+    if max_bytes <= 0:
+        raise ValueError('Invalid export byte budget')
+    output.mkdir(parents=True, exist_ok=True)
+    destination = output / release
+    if destination.exists():
+        raise FileExistsError(f'Release already exists: {destination}; choose a new release ID')
+    stage = Path(tempfile.mkdtemp(prefix='.geoatlas-stage-', dir=output))
+    try:
+        bundles = [export_bundle(processed, stage, 'terrain',
+                    ['elevation', 'variability', 'localRelief'], TERRAIN)]
+        for folder, key in COVER.items():
+            if pilot and folder != 'tree-cover':
+                continue
+            bundles.append(export_bundle(processed, stage, folder, [key],
+                [('', 'copernicus-lc100-v3.0.1-2019-' + folder, '%')]))
+        if not pilot:
+            for folder, (identifier, unit) in CLIMATE.items():
+                bundles.append(export_bundle(processed, stage, folder, [folder], [('', identifier, unit)]))
+        if (processed / 'countries').is_dir():
+            bundles.append(export_bundle(processed, stage, 'countries', [], [], countries=True))
+        (stage / 'ATTRIBUTION.md').write_text(ATTRIBUTION, encoding='utf-8')
+        catalogue = {'schema': 'geoatlas-catalogue-v1', 'release': release,
+                     'attribution': descriptor(stage / 'ATTRIBUTION.md', stage),
+                     'bundles': bundles}
+        (stage / 'catalogue.json').write_text(json.dumps(catalogue, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
+        total = sum(p.stat().st_size for p in stage.rglob('*') if p.is_file())
+        if total > max_bytes:
+            raise ValueError(f'Release exceeds budget: {total:,} > {max_bytes:,} bytes')
+        if destination.exists():
+            raise FileExistsError(destination)
+        stage.rename(destination)
+        print(f'Staged {len(bundles)} bundles ({total/1e6:.2f} MB) at {destination}')
+        return destination
+    finally:
+        if stage.exists():
+            shutil.rmtree(stage)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--data-dir', type=Path, default=Path(os.environ.get('GEOATLAS_DATA_DIR', 'data')))
+    parser.add_argument('--output', type=Path, help='External staging directory (default: DATA_DIR/public-release)')
+    parser.add_argument('--release', required=True, help='Immutable release identifier')
+    parser.add_argument('--pilot', action='store_true', help='Only terrain, tree cover and optional countries')
+    parser.add_argument('--max-mb', type=int, default=150, help='Maximum total output in decimal MB')
+    args = parser.parse_args()
+    export_release(args.data_dir, args.output or args.data_dir / 'public-release', args.release,
+                   pilot=args.pilot, max_bytes=args.max_mb * 1_000_000)
+
+
+if __name__ == '__main__':
+    main()
