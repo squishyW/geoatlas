@@ -10,6 +10,8 @@ const controls:Partial<Record<FeatureId,RangeControl>>={
   precipitation:{min:0,max:10000,step:25},
   temperature:{min:-100,max:70,step:1},
   coastDistance:{min:0,max:3000,step:5},
+  warmestMonthTemperature:{min:-100,max:70,step:1},
+  coldestMonthTemperature:{min:-100,max:70,step:1},
   temperatureRange:{min:0,max:100,step:1},
   precipitationSeasonality:{min:0,max:400,step:5},
   driestMonth:{min:0,max:1000,step:5},

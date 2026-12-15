@@ -8,7 +8,7 @@ import type { EvaluatedParameter } from './Parameter.ts';
 import { precipitationFeature } from './PrecipitationFeature.ts';
 import { temperatureFeature } from './TemperatureFeature.ts';
 import { coverFeature } from './LandCoverFeatures.ts';
-import { coastDistanceFeature,temperatureRangeFeature,precipitationSeasonalityFeature,driestMonthFeature } from './GeographyFeatures.ts';
+import { coastDistanceFeature,temperatureRangeFeature,precipitationSeasonalityFeature,driestMonthFeature,warmestMonthFeature,coldestMonthFeature } from './GeographyFeatures.ts';
 
 import { soilFeature } from './SoilFeatures.ts';
 import { pigmentFeature } from './PigmentFeatures.ts';
@@ -82,6 +82,8 @@ export const FEATURE_REGISTRY = {
   deciduousBroadleaf: coverFeature('deciduousBroadleaf'),
   mixedForest: coverFeature('mixedForest'),
   coastDistance:coastDistanceFeature,
+  warmestMonthTemperature:warmestMonthFeature,
+  coldestMonthTemperature:coldestMonthFeature,
   temperatureRange:temperatureRangeFeature,
   precipitationSeasonality:precipitationSeasonalityFeature,
   driestMonth:driestMonthFeature,

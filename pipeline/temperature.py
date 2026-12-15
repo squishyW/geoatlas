@@ -46,9 +46,9 @@ def aggregate_temperature(source, width=WIDTH, height=HEIGHT, bounds=BOUNDS):
     if source.crs != CRS.from_epsg(4326) or source.count != 1:
         raise ValueError('Expected single-band EPSG:4326 CHELSA raster')
     if source.dtypes[0] != 'uint16':
-        raise ValueError('Expected uint16 BIO1 encoding')
+        raise ValueError('Expected uint16 CHELSA temperature encoding')
     if not np.isclose(source.scales[0], 0.1) or not np.isclose(source.offsets[0], -273.15, atol=1e-4):
-        raise ValueError(f'Unexpected BIO1 scale/offset: {source.scales[0]}, {source.offsets[0]}; expected 0.1, -273.15')
+        raise ValueError(f'Unexpected CHELSA temperature scale/offset: {source.scales[0]}, {source.offsets[0]}; expected 0.1, -273.15')
     # Unlike BIO12, encoded zero would mean absolute zero, not a valid climate normal.
     # Only use the fallback when the source has neither a nodata tag nor a mask.
     nodata = effective_nodata(source)
@@ -63,7 +63,7 @@ def aggregate_temperature(source, width=WIDTH, height=HEIGHT, bounds=BOUNDS):
     data += np.float32(source.offsets[0])
     finite = data[np.isfinite(data)]
     if np.isinf(data).any() or np.any((finite < -100) | (finite > 70)):
-        raise ValueError('Implausible annual temperature values; check source encoding and nodata')
+        raise ValueError('Implausible CHELSA temperature values; check source encoding and nodata')
     return data
 
 

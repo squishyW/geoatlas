@@ -6,7 +6,8 @@ from rasterio.transform import from_bounds
 from scipy.spatial import cKDTree
 
 from coast_distance import xyz, sampled_coast, distance_grid, RADIUS_KM
-from climate_seasonality import aggregate
+from climate_seasonality import aggregate, LAYERS
+from temperature import aggregate_temperature
 
 
 class GeographyTests(unittest.TestCase):
@@ -40,3 +41,20 @@ class GeographyTests(unittest.TestCase):
                 src.scales=(1.,)
                 with self.assertRaisesRegex(ValueError,'scale/offset'):
                     aggregate(src,400,width=1,height=1,bounds=(-2,-2,2,2))
+
+    def test_absolute_temperature_extremes_use_offset_and_signed_values(self):
+        self.assertEqual(LAYERS['warmest-month-temperature'][0], 'bio5')
+        self.assertEqual(LAYERS['coldest-month-temperature'][0], 'bio6')
+        with MemoryFile() as mem:
+            with mem.open(driver='GTiff',width=2,height=2,count=1,dtype='uint16',
+                          crs='EPSG:4326',transform=from_bounds(-2,-2,2,2,2,2),nodata=0) as src:
+                src.write(np.array([[2532,2932],[0,2732]],dtype='uint16'),1)
+                src.scales=(0.1,)
+                src.offsets=(-273.15,)
+                result=aggregate_temperature(src,width=2,height=2,bounds=(-2,-2,2,2))
+                np.testing.assert_allclose(result,[[-19.95,20.05],[np.nan,0.05]],atol=0.0001,equal_nan=True)
+                mean=aggregate_temperature(src,width=1,height=1,bounds=(-2,-2,2,2))
+                self.assertAlmostEqual(float(mean[0,0]),0.05,places=4)
+                src.offsets=(0.,)
+                with self.assertRaisesRegex(ValueError,'scale/offset'):
+                    aggregate_temperature(src,width=1,height=1,bounds=(-2,-2,2,2))

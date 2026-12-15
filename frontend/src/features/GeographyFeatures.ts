@@ -2,9 +2,10 @@ import type { RangeFeature } from './FeatureRegistry.ts';
 import { GLOBAL_GRID } from '../grid/GridDefinition.ts';
 import { bindParameter } from './Parameter.ts';
 import { elevationParameter,type ElevationObservation } from './ElevationParameter.ts';
+import { temperatureColor,temperatureFeature } from './TemperatureFeature.ts';
 import { compatibilityColor,COMPATIBILITY_PALETTE } from '../layers/CompatibilityPalette.ts';
 
-export const GEOGRAPHY_FOLDERS=['coast-distance','temperature-range','precipitation-seasonality','driest-month'] as const;
+export const GEOGRAPHY_FOLDERS=['coast-distance','temperature-range','precipitation-seasonality','driest-month','warmest-month-temperature','coldest-month-temperature'] as const;
 const preset=(id:string,label:string,min:number,max:number,tolerance:number)=>({id,label,observation:{min,max,tolerance}});
 function nonnegativeFeature(id:string,label:string,category:string,unit:string,description:string,displayMax:number,presets:ReturnType<typeof preset>[]):RangeFeature{
   const valid=(v:number)=>Number.isFinite(v)&&v>=0;
@@ -41,3 +42,33 @@ export const driestMonthFeature=nonnegativeFeature('chelsa-v2.1-bio14-1981-2010'
   'CHELSA BIO14: precipitation in the driest climatological month, including snow water equivalent. Does not identify which month is driest. 1981–2010 normal.',200,[
     preset('dry','Very dry month',0,10,10),preset('dry-season','Dry month',0,30,15),
     preset('moist','Moderate dry-month rainfall',30,80,20),preset('wet','Wet even in driest month',80,1000,30)]);
+
+// Absolute temperature normals require signed Celsius values, unlike BIO7.
+function extremeTemperatureFeature(bio:'bio5'|'bio6',label:string,description:string,presets:ReturnType<typeof preset>[],defaultIndex:number):RangeFeature {
+  const id='chelsa-v2.1-'+bio+'-1981-2010';
+  const valid=(v:number)=>Number.isFinite(v)&&v>=-100&&v<=70;
+  const compile=(o:ElevationObservation)=>{
+    if(o.min < -100 || o.max > 70)throw new RangeError('Expected Celsius bounds between -100 and 70');
+    const evaluate=elevationParameter.compile(o);
+    return (v:number)=>valid(v)?evaluate(v):null;
+  };
+  return {kind:'range',label,category:'Climate',subcategory:'Seasonal temperatures',unit:'°C',datasetIds:[id],
+    description:description+' CHELSA 1981–2010 normal; regional average of local indices, not absolute records or current weather. Presets are exploratory. BIO7 is derived from BIO5 and BIO6; avoid double-weighting.',
+    defaultEnabled:false,defaultObservation:presets[defaultIndex].observation,presets,compile,validate:o=>{compile(o);},
+    bind(raster,o){
+      if(raster.manifest.id!==id||raster.manifest.unit!=='°C'||raster.values.length!==GLOBAL_GRID.cellCount||
+        Object.entries(GLOBAL_GRID.definition).some(([k,v])=>raster.manifest.grid[k as keyof typeof GLOBAL_GRID.definition]!==v))
+        throw new Error('Expected aligned '+label+' raster in °C');
+      return bindParameter({id,name:label,compile},{grid:GLOBAL_GRID,readCell:i=>valid(raster.values[i])?raster.values[i]:null},o);
+    },
+    rawColor:v=>temperatureColor(valid(v)?v:NaN),legend:temperatureFeature.legend,formatValue:v=>v.toFixed(1)+' °C'};
+}
+export const warmestMonthFeature=extremeTemperatureFeature('bio5','Warmest-month daytime temperature',
+  'Mean daily maximum of the warmest month.',[
+    preset('cold','Cold even in warmest month',-100,10,5),preset('cool','Cool summers',10,20,4),
+    preset('warm','Warm summers',20,30,4),preset('hot','Hot summers',30,38,4),preset('extreme','Very hot summers',38,70,4)],2);
+export const coldestMonthFeature=extremeTemperatureFeature('bio6','Coldest-month nighttime temperature',
+  'Mean daily minimum of the coldest month (not a frost-free guarantee).',[
+    preset('severe','Severe winter cold',-100,-20,5),preset('cold','Cold winters',-20,-5,4),
+    preset('near-freezing','Near-freezing winters',-5,5,3),preset('mild','Mild winters',5,15,3),
+    preset('warm','Warm winters',15,70,4)],2);

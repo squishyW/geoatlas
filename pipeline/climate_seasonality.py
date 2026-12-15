@@ -12,9 +12,13 @@ from rasterio.transform import from_bounds
 from rasterio.warp import reproject, Resampling
 from elevation import WIDTH, HEIGHT, BOUNDS, sha256
 from land import write_raster
+from temperature import aggregate_temperature, effective_nodata
 
 BASE='https://os.zhdk.cloud.switch.ch/chelsav2/GLOBAL/climatologies/1981-2010/bio/'
+TEMPERATURE_EXTREMES={'warmest-month-temperature','coldest-month-temperature'}
 LAYERS={
+    'warmest-month-temperature':('bio5','°C','Mean daily maximum temperature of warmest month',70),
+    'coldest-month-temperature':('bio6','°C','Mean daily minimum temperature of coldest month',70),
     'temperature-range':('bio7','°C','Annual temperature range',150),
     'precipitation-seasonality':('bio15','%','Monthly precipitation coefficient of variation times 100',400),
     'driest-month':('bio14','mm/month','Precipitation in driest climatological month',6553.5),
@@ -60,19 +64,25 @@ def prepare(root,key):
                 and abs(src.bounds.left+180)<0.02 and abs(src.bounds.right-180)<0.02
                 and src.bounds.top>80 and src.bounds.bottom<-55):
             raise ValueError('Expected near-global original CHELSA 30 arc-second grid')
-        data=aggregate(src,maximum)
+        data=aggregate_temperature(src) if key in TEMPERATURE_EXTREMES else aggregate(src,maximum)
+        if not np.isfinite(data).any():
+            raise ValueError('No valid CHELSA cells')
         source={'name':f'CHELSA v2.1 {bio.upper()} (1981–2010)','url':url,'sha256':sha256(path),
             'reference':'https://www.chelsa-climate.org/datasets/chelsa_bioclim',
             'baseline':'1981–2010','resolution':'30 arc-seconds',
             'scale':src.scales[0],'offset':src.offsets[0],'dtype':src.dtypes[0],
             'nodata':src.nodata,'maskFlags':[f.name for f in src.mask_flag_enums[0]]}
+        if key in TEMPERATURE_EXTREMES:
+            source['effectiveNodata']=effective_nodata(src)
     out=root/'processed'/key
     out.mkdir(parents=True,exist_ok=True)
     m=write_raster(out,key+'.f32',data,f'chelsa-v2.1-{bio}-1981-2010',unit,source,
+        'GDAL overlap-weighted mean of valid encoded samples; scale and offset applied once' if key in TEMPERATURE_EXTREMES else
         'GDAL overlap-weighted mean of valid encoded samples, scale applied once',
         f'{label}; modelled climatological normal, not current weather. '
-        'Averaging local indices is not recalculating the index from monthly regional means. '
-        'Source-declared gaps remain unknown; unmarked samples treated as valid.')
+        'Averaging local indices is not recalculating the index from monthly regional means. ' +
+        ('Source gaps remain unknown; encoded zero is excluded when no validity metadata exists.' if key in TEMPERATURE_EXTREMES else
+         'Source-declared gaps remain unknown; unmarked samples treated as valid.'))
     tmp=out/'manifest.json.part'
     tmp.write_text(json.dumps(m,indent=2)+'\n',encoding='utf-8')
     tmp.replace(out/'manifest.json')
@@ -82,7 +92,7 @@ def prepare(root,key):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--data-dir',type=Path,default=Path(os.environ.get('GEOATLAS_DATA_DIR','data')))
-    parser.add_argument('--layers',nargs='+',choices=LAYERS,default=list(LAYERS))
+    parser.add_argument('--layers',nargs='+',choices=LAYERS,default=['temperature-range','precipitation-seasonality','driest-month'])
     args=parser.parse_args()
     for key in args.layers:
         prepare(args.data_dir,key)

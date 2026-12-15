@@ -30,3 +30,17 @@ test('new geography features have explicit units, presets and slider ranges',()=
   assert.equal(feature('driestMonth').unit,'mm/month');
   assert.equal(feature('precipitationSeasonality').compile({min:100,max:200,tolerance:10})(150),1);
 });
+
+test('BIO5 and BIO6 are signed climate normals with independent presets',()=>{
+  const demo=demoSample(54,18),drafts=draftsFrom(defaultSettings());
+  for(const [key,bio] of [['warmestMonthTemperature','bio5'],['coldestMonthTemperature','bio6']]){
+    const f=feature(key);
+    assert.equal(f.unit,'°C');assert.equal(f.category,'Climate');assert.equal(f.defaultEnabled,false);
+    assert.equal(f.datasetIds[0],'chelsa-v2.1-'+bio+'-1981-2010');
+    assert.equal(f.compile({min:-20,max:-5,tolerance:2})(-10),1);
+    assert.equal(f.compile(f.defaultObservation)(NaN),null);
+    assert.equal(f.compile(f.defaultObservation)(-101),null);
+    assert.equal(rangeControl(key,drafts[key]).min,-100);
+  }
+  assert.ok(Math.abs(demo.warmestMonthTemperature-demo.coldestMonthTemperature-demo.temperatureRange)<1e-9);
+});
