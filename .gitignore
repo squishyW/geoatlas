@@ -7,3 +7,6 @@ __pycache__/
 .venv/
 data/raw/
 data/processed/
+
+# Generated public release assets are staged locally, not committed.
+frontend/public/catalogue/
