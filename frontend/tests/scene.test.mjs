@@ -65,3 +65,30 @@ test('guidance and non-blocking warnings distinguish components from possible de
   assert.deepEqual(interpretationWarnings(null,['evergreenNeedleleaf','deciduousNeedleleaf']),[]);
   assert.equal(JSON.stringify(scene),before);
 });
+
+import {provenance,emptyProvenance} from '../src/features/Scene.ts';
+import {applyDrafts,defaultSettings} from '../src/features/ObservationSettings.ts';
+import {importJsonPreset} from '../src/features/JsonPreset.ts';
+test('draft replacement, validation failures, successful Apply and ordinary presets isolate provenance',()=>{
+  const initial=load();
+  const previous=provenance(emptyProvenance,{type:'restore',scene:initial.scene});
+  const replacement=load({...example,name:'Different'});
+  let current=provenance(previous,{type:'draft',scene:replacement.scene});
+  assert.equal(current.appliedScene.name,'Trial');
+  const draft=selectScene(replacement.scene,replacement,'speculative');
+  draft.drafts.localRelief.min='';
+  assert.throws(()=>applyDrafts(draft.drafts,defaultSettings(),FEATURES));
+  assert.equal(current.appliedScene,previous.appliedScene);
+  assert.throws(()=>load({...example,hypotheses:[{}]}));
+  assert.equal(current.scene,replacement.scene);
+  draft.drafts.localRelief.min='0';
+  applyDrafts(draft.drafts,defaultSettings(),FEATURES);
+  current=provenance(current,{type:'commit',scene:current.scene});
+  assert.equal(current.appliedScene.name,'Different');
+  importJsonPreset(JSON.stringify({schema:'geoatlas-preset-v1',name:'Plain',observations:[range('localRelief')]}),
+    draft.drafts,draft.extraDrafts,FEATURES,EXTRA_IDS);
+  current=provenance(current,{type:'preset'});
+  assert.equal(current.scene,null);
+  assert.equal(current.appliedScene.name,'Different');
+  assert.deepEqual(provenance(current,{type:'commit',scene:current.scene}),emptyProvenance);
+});

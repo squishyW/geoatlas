@@ -116,3 +116,18 @@ export function restoreProposals(applied:Selection,proposed:Selection):Selection
   for(const id of EXTRA_IDS)if(!extraDrafts[id].enabled)extraDrafts[id]={...proposed.extraDrafts[id],enabled:false};
   return {drafts,extraDrafts};
 }
+
+// Only successful transactions dispatch these transitions. In particular,
+// replacement of the draft never retags an already applied map.
+export interface Provenance {scene:Scene|null;appliedScene:Scene|null}
+export const emptyProvenance:Provenance={scene:null,appliedScene:null};
+export function provenance(previous:Provenance,event:
+  {type:'draft'|'commit'|'restore';scene:Scene|null}|{type:'clear'|'preset'}):Provenance{
+  switch(event.type){
+    case 'draft':return {...previous,scene:event.scene};
+    case 'commit':return {...previous,appliedScene:event.scene};
+    case 'restore':return {scene:event.scene,appliedScene:event.scene};
+    case 'preset':return {...previous,scene:null};
+    case 'clear':return emptyProvenance;
+  }
+}

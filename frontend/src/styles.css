@@ -219,3 +219,10 @@ button:disabled { opacity:.5; cursor:default; }
 .area-analysis { margin-block: 0.75rem; overflow-wrap: anywhere; }
 .area-analysis progress { width: 55%; }
 .area-results { border-top: 1px solid currentColor; margin-top: 0.75rem; font-size: 0.87rem; font-variant-numeric: tabular-nums; }
+
+.scene-review { margin-block: .6rem; font-size: .88rem; overflow-wrap: anywhere; }
+.scene-review summary { cursor: pointer; font-weight: 600; padding-block: .32rem; }
+.scene-review details { margin: .25rem 0 .45rem .5rem; border-left: 2px solid currentColor; padding-left: .55rem; }
+.scene-review textarea, .scene-review input:not([type=checkbox]), .scene-review select { width: 100%; max-width: 100%; box-sizing: border-box; }
+.scene-review pre { white-space: pre-wrap; font-size: .78rem; }
+.scene-review button { margin: .2rem .25rem .2rem 0; }

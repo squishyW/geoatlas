@@ -107,3 +107,25 @@ for(const mode of ['arithmetic','geometric']){
     assert.deepEqual([...pixels.slice(0,4)],compatibilityColor(expected.compatibility));
   });
 }
+
+import {importScene,selectScene} from '../src/features/Scene.ts';
+for(const mode of ['arithmetic','geometric']){
+  test(mode+' scene reasoning and speculative labels cannot affect identical applied evidence',async()=>{
+    const {plan,input,text}=fixture(mode);
+    const scene={schema:'geoatlas-scene-v1',name:'Scene',
+      evidence:[{id:'one',description:'Flat road',scope:'immediate',certainty:'high'}],
+      hypotheses:plan.observations.map(observation=>({observation,evidenceIds:['one'],
+        classification:'speculative',representativeness:'low'}))};
+    const proposed=importScene(JSON.stringify(scene),available,extraAvailable);
+    const all=selectScene(proposed.scene,proposed,'speculative');
+    const withScene=compilePlan(store,applyDrafts(all.drafts,defaultSettings(),available),all.extraDrafts,mode);
+    assert.deepEqual(withScene.observations,plan.observations);
+    for(let i=0;i<4;i++)assert.deepEqual(withScene.inspect(i).result,plan.inspect(i).result);
+    const {name,truth,notes,policy}=JSON.parse(text);
+    const rich=encodeSession(context,{name,truth,notes},policy,new Set(),false,withScene,scene);
+    const opts={signal:new AbortController().signal,progress:()=>{},sensitivity:false};
+    const r=await report({...input,plan:withScene,applied:withScene.applied},rich,false,opts);
+    assert.deepEqual(r.session.scene,scene);
+    assert.deepEqual(r.results,(await report(input,text,false,opts)).results);
+  });
+}

@@ -1,3 +1,5 @@
+import {AppliedReasoning} from './ScenePanel';
+import type {Scene,Selection,ClueId} from '../features/Scene';
 import type {Location} from '../map/WorldMap';
 import {meetsEvidenceCoverage,type InferenceMode,type InferenceResult} from '../engine/Inference';
 import {formatInspectorScore,groupInspectorClues,groupInspectorValues,matchBand,matchLabel,type InspectorClue,type InspectorValue} from '../features/InspectorPresentation';
@@ -25,6 +27,7 @@ function Sensitivity({clues,strategy}:{clues:readonly InspectorClue[];strategy:I
   </details>;
 }
 interface Props{
+  scene:Scene|null;applied:Selection;
   location:Location|null;cell:{row:number;column:number}|null;country:string|null;fraction:number|null;
   domain:string|null;eligible:string|null;imagery:string|null;result:InferenceResult|null;
   clues:readonly InspectorClue[];values:readonly InspectorValue[];
@@ -32,7 +35,7 @@ interface Props{
   single:{label:string;score:number|null}|null;interpolated:{label:string;score:number}|null;
 }
 const groupNames={weak:'Weak or no match',partial:'Partial matches',strong:'Strong matches',unknown:'Unknown evidence'};
-export default function LocationInspector({location,cell,country,fraction,domain,eligible,imagery,result,clues,values,minimumCoverage,strategy,nativeDetail,locked,smoothed,single,interpolated}:Props){
+export default function LocationInspector({scene,applied,location,cell,country,fraction,domain,eligible,imagery,result,clues,values,minimumCoverage,strategy,nativeDetail,locked,smoothed,single,interpolated}:Props){
   if(!location)return <section className="location-inspector"><h2>Selected location</h2><p className="muted">Click the map to inspect a location and see how its data matches your applied observations.</p></section>;
   const coverage=result?.coverage??null;
   const filtered=minimumCoverage>0&&result!==null&&!meetsEvidenceCoverage(coverage,minimumCoverage);
@@ -61,6 +64,7 @@ export default function LocationInspector({location,cell,country,fraction,domain
       {coverage!==null&&coverage<1-1e-12&&<p className="inspector-notice">Some selected data is missing. Unknown clues are not counted as mismatches.</p>}
       {minimumCoverage>0&&<p className={'inspector-notice'+(filtered?' inspector-filtered':'')}>{filtered?'Below':'Meets'} {Math.round(minimumCoverage*100)}% coverage threshold for the combined heatmap. Score unchanged.</p>}
     </>}
+    {result&&<AppliedReasoning scene={scene} ids={clues.map(c=>c.id as ClueId)} applied={applied}/>}
     {result&&<Sensitivity clues={clues} strategy={strategy}/>}
     {single&&<div className={'inspector-single match-'+matchBand(single.score)}><small>Single-layer draft preview · {single.label}</small><strong>{formatInspectorScore(single.score)}</strong></div>}
     {result&&<div className="inspector-clues">

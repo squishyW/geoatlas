@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {importScene,provenance,emptyProvenance,type Selection} from './features/Scene';
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import WorldMap, { type Location } from './map/WorldMap';
 import {dictionary} from './features/FeatureDictionary';
 import EvaluationPanel from './components/EvaluationPanel';
@@ -115,6 +116,7 @@ export default function App() {
   const [extraDrafts,setExtraDrafts]=useState(defaultExtras);
   const [extraApplied,setExtraApplied]=useState(defaultExtras);
   const [settings, setSettings] = useState(blankSettings);
+  const [{scene,appliedScene},dispatchScene]=useReducer(provenance,emptyProvenance);
   const [drafts, setDrafts] = useState(() => draftsFrom(blankSettings()));
   const [filterError, setFilterError] = useState('');
   const [visible, setVisible] = useState(true);
@@ -348,10 +350,18 @@ export default function App() {
     setFilterError('');
   }
 
+  function setSelection(next:Selection){
+    setDrafts(next.drafts);setExtraDrafts(next.extraDrafts);setFilterError('');
+  }
+  function loadScene(source:string){
+    const next=importScene(source,available,extraAvailable);
+    setSelection(next);dispatchScene({type:'draft',scene:next.scene});
+  }
+
   function loadLandscape(preset:LandscapePreset,mode:LandscapeLoadMode){
     try{
       const next=loadLandscapeDrafts(preset,drafts,available,mode);
-      setDrafts(next);
+      setDrafts(next);dispatchScene({type:'preset'});
       if(mode==='replace')setExtraDrafts(old=>Object.fromEntries(EXTRA_IDS.map(id=>[id,{...old[id],enabled:false}])) as typeof old);
       setFilterError('');
     }catch(error){setFilterError(error instanceof Error?error.message:'Could not load landscape preset');}
@@ -359,11 +369,12 @@ export default function App() {
 
   function loadJsonPreset(text:string){
     const next=importJsonPreset(text,drafts,extraDrafts,available,extraAvailable);
-    setDrafts(next.drafts);setExtraDrafts(next.extraDrafts);setFilterError('');
+    setSelection(next);dispatchScene({type:'preset'});
     return {name:next.name,count:next.count};
   }
 
   function updatePlantQuality(from:PlantProximityId,to:PlantProximityId){
+    dispatchScene({type:'preset'});
     setDrafts(old=>switchPlantQuality(old,from,to,available));
     setFilterError('');
   }
@@ -371,6 +382,7 @@ export default function App() {
   function updateExtra(id:ExtraId,patch:Partial<ExtraSetting>){setExtraDrafts(old=>({...old,[id]:{...old[id],...patch}}));setFilterError('');}
 
   function resetObservations(nextMetric = available[0] ?? initialMetric) {
+    dispatchScene({type:'clear'});
     setExtraDrafts(defaultExtras());setExtraApplied(defaultExtras());
     const initial = blankSettings();
     setSettings(initial); setDrafts(draftsFrom(initial)); setPreview(null); setMetric(nextMetric);
@@ -385,6 +397,7 @@ export default function App() {
     const {policy,meta,preset}=session;
     applySelection(preset.drafts,preset.extraDrafts,prepared=>{
       verifyReplay(session,prepared);
+      dispatchScene({type:'restore',scene:session.scene});
       setDrafts(preset.drafts);setExtraDrafts(preset.extraDrafts);
       setStrategy(policy.strategy);setMinimumCoverage(policy.minimumCoverage);
       setLocked(policy.locked);setSmooth(policy.smooth);
@@ -397,7 +410,7 @@ export default function App() {
 
   function applyObservation() {
     try {
-      applySelection(drafts,extraDrafts);
+      applySelection(drafts,extraDrafts,()=>dispatchScene({type:'commit',scene}));
     } catch (e) {
       setFilterError(e instanceof Error ? e.message : 'Invalid observation range');
     }
@@ -525,6 +538,7 @@ export default function App() {
   }
 
   function clearObservations(){
+    dispatchScene({type:'clear'});
     setExtraDrafts(defaultExtras());setExtraApplied(defaultExtras());
     const initial=blankSettings();
     setSettings(initial);setDrafts(draftsFrom(initial));
@@ -611,7 +625,7 @@ export default function App() {
               <button type="button" onClick={()=>{setSidebar('data');setEvidenceSettingsOpen(true);}}>Edit</button>
             </div>}
             <div className="quick-opacity"><label htmlFor="quick-opacity">Overlay {Math.round(opacity*100)}%</label><input id="quick-opacity" type="range" min="0" max="1" step="0.05" value={opacity} onChange={e=>setOpacity(Number(e.target.value))}/></div>
-            <ObservationPanel available={available} extraAvailable={extraAvailable} extraDrafts={extraDrafts} extraApplied={extraApplied} onExtraPatch={updateExtra} drafts={drafts} settings={settings} inspected={metric}
+            <ObservationPanel scene={scene} appliedScene={appliedScene} onSceneLoad={loadScene} onSelection={setSelection} available={available} extraAvailable={extraAvailable} extraDrafts={extraDrafts} extraApplied={extraApplied} onExtraPatch={updateExtra} drafts={drafts} settings={settings} inspected={metric}
               onPatch={updateDraft} onLandscapeLoad={loadLandscape} onJsonLoad={loadJsonPreset} onPlantQuality={updatePlantQuality} onInspect={inspectFeature} onApply={applyObservation} onClear={clearObservations} error={filterError}
               disabled={libraryLoading||loading||domainLoading||detailConnecting}/>
           </>}
@@ -645,7 +659,7 @@ export default function App() {
             disabled={!hasData||loading||libraryLoading||domainLoading||detailConnecting}
             replay={replaySession} encode={meta=>encodeSession(sessionContext,meta,
               {strategy,minimumCoverage,locked,smooth:smoothPreference,detail:detailEnabled,fixedStd:useFixedStd},
-              selectedCountries,restrictImagery,plan)}/>
+              selectedCountries,restrictImagery,plan,appliedScene)}/>
           <details className="advanced-settings"><summary>Individual dataset import</summary>
           <label htmlFor="dataset">Select a complete terrain / land bundle or a registered manifest and raster pair</label>
           <input id="dataset" type="file" accept=".json,.f32" multiple disabled={loading || libraryLoading} onChange={e => {
@@ -764,7 +778,7 @@ export default function App() {
         </section>}
         </div>
         <div hidden={sidebar!=='location'}>
-           <LocationInspector location={location} cell={cell} country={countries?selectedCountry?.name??'Unknown / unassigned':null}
+           <LocationInspector scene={appliedScene} applied={{drafts:draftsFrom(settings),extraDrafts:extraApplied}} location={location} cell={cell} country={countries?selectedCountry?.name??'Unknown / unassigned':null}
              fraction={fraction} domain={domain} eligible={eligible} imagery={imageryAtLocation} result={result}
              clues={inspectorClues} values={inspectorValues} strategy={strategy} minimumCoverage={minimumCoverage} nativeDetail={useDetail} locked={locked} smoothed={Boolean(overlay?.smooth)}
              single={hasData&&!showImagery&&mode==='compatibility'&&eligible==='inside'?{label:metricName,score}:null}

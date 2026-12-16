@@ -66,7 +66,7 @@ export default function EvaluationPanel({disabled,encode,replay,input,policyKey,
     <button type="button" disabled={disabled} onClick={()=>download(JSON.stringify(dictionary(),null,2),'geoatlas-features.json')}>Export feature dictionary</button>
     <fieldset disabled={disabled||reading}>
       <label>Name<input value={name} maxLength={120} onChange={e=>setName(e.target.value)}/></label>
-      <label>Notes (optional)<textarea value={notes} maxLength={4096} onChange={e=>setNotes(e.target.value)}/></label>
+      <label>Evaluation notes and post-reveal revisions (optional)<textarea value={notes} maxLength={4096} onChange={e=>setNotes(e.target.value)}/></label>
       <label>Ground truth latitude (optional)<input value={lat} onChange={e=>setLat(e.target.value)}/></label>
       <label>Longitude<input value={lon} onChange={e=>setLon(e.target.value)}/></label>
       <button type="button" onClick={()=>attempt(save)}>Export applied session</button>
