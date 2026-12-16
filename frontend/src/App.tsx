@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import WorldMap, { type Location } from './map/WorldMap';
 import ObservationPanel from './components/ObservationPanel';
+import {importJsonPreset} from './features/JsonPreset';
 import LocationInspector from './components/LocationInspector';
 import type {InspectorClue,InspectorValue} from './features/InspectorPresentation';
 import {loadLandscapeDrafts,type LandscapePreset,type LandscapeLoadMode} from './features/LandscapePresets';
@@ -356,6 +357,12 @@ export default function App() {
     }catch(error){setFilterError(error instanceof Error?error.message:'Could not load landscape preset');}
   }
 
+  function loadJsonPreset(text:string){
+    const next=importJsonPreset(text,drafts,extraDrafts,available,extraAvailable);
+    setDrafts(next.drafts);setExtraDrafts(next.extraDrafts);setFilterError('');
+    return {name:next.name,count:next.count};
+  }
+
   function updatePlantQuality(from:PlantProximityId,to:PlantProximityId){
     setDrafts(old=>switchPlantQuality(old,from,to,available));
     setFilterError('');
@@ -576,7 +583,7 @@ export default function App() {
             </div>}
             <div className="quick-opacity"><label htmlFor="quick-opacity">Overlay {Math.round(opacity*100)}%</label><input id="quick-opacity" type="range" min="0" max="1" step="0.05" value={opacity} onChange={e=>setOpacity(Number(e.target.value))}/></div>
             <ObservationPanel available={available} extraAvailable={extraAvailable} extraDrafts={extraDrafts} extraApplied={extraApplied} onExtraPatch={updateExtra} drafts={drafts} settings={settings} inspected={metric}
-              onPatch={updateDraft} onLandscapeLoad={loadLandscape} onPlantQuality={updatePlantQuality} onInspect={inspectFeature} onApply={applyObservation} onClear={clearObservations} error={filterError}
+              onPatch={updateDraft} onLandscapeLoad={loadLandscape} onJsonLoad={loadJsonPreset} onPlantQuality={updatePlantQuality} onInspect={inspectFeature} onApply={applyObservation} onClear={clearObservations} error={filterError}
               disabled={libraryLoading||loading||domainLoading||detailConnecting}/>
           </>}
         </div>

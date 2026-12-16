@@ -210,3 +210,8 @@ button:disabled { opacity:.5; cursor:default; }
 .inspector-raw-row strong { text-align:right; overflow-wrap:anywhere; max-width:55%; font-variant-numeric:tabular-nums; }
 .inspector-raw-row.value-unloaded strong,.inspector-raw-row.value-missing strong { color:#aab9c1; font-weight:400; }
 .inspector-section p { font-size:12px; margin:7px 0; }
+
+.json-preset textarea{display:block;width:100%;resize:vertical;min-height:110px;padding:8px;background:#101b23;color:inherit;border:1px solid #52636c;border-radius:6px;font:12px/1.5 monospace;}
+.json-preset-actions{display:flex;gap:4px;margin-top:8px;}
+.json-preset-actions button{flex:1;padding:6px 4px;font-size:12px;}
+.json-preset>small{display:block;margin:4px 0 8px;}

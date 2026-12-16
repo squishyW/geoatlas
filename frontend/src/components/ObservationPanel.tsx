@@ -2,6 +2,7 @@ import {useState} from 'react';
 import {visibleObservationIds,type ObservationListMode} from '../features/ObservationList';
 import ExtraObservationCards from './ExtraObservationCards';
 import LandscapePresetPicker from './LandscapePresetPicker';
+import JsonPresetImporter from './JsonPresetImporter';
 import type {LandscapePreset,LandscapeLoadMode} from '../features/LandscapePresets';
 import {EXTRA_FEATURES,type ExtraId,type ExtraSettings,type ExtraSetting} from '../features/ExtraFeatures';
 import {FEATURES,feature,findPreset,type FeatureId} from '../features/FeatureRegistry';
@@ -22,6 +23,7 @@ interface Props{
   onPatch:(id:FeatureId,patch:Partial<ObservationDraft>)=>void;
   onPlantQuality:(from:PlantProximityId,to:PlantProximityId)=>void;
   onLandscapeLoad:(preset:LandscapePreset,mode:LandscapeLoadMode)=>void;
+  onJsonLoad:(text:string)=>{name:string;count:number};
   onInspect:(id:FeatureId,mode:'relief'|'compatibility')=>void;
   onApply:()=>void;
   onClear:()=>void;
@@ -95,7 +97,7 @@ function RangeCard({id,draft,applied,selected,onPatch,onInspect,disabled,plantQu
   </article>;
 }
 
-export default function ObservationPanel({available,extraAvailable,extraDrafts,extraApplied,onExtraPatch,drafts,settings,inspected,onPatch,onLandscapeLoad,onPlantQuality,onInspect,onApply,onClear,error,disabled=false}:Props){
+export default function ObservationPanel({available,extraAvailable,extraDrafts,extraApplied,onExtraPatch,drafts,settings,inspected,onPatch,onLandscapeLoad,onJsonLoad,onPlantQuality,onInspect,onApply,onClear,error,disabled=false}:Props){
   const [category,setCategory]=useState('All');
   const [query,setQuery]=useState('');
   const [listMode,setListMode]=useState<ObservationListMode>('browse');
@@ -127,6 +129,7 @@ export default function ObservationPanel({available,extraAvailable,extraDrafts,e
     {activeCount>0&&<div className="selected-clues">{active.map(id=><button type="button" key={id} disabled={disabled}
       onClick={()=>onPatch(id,{enabled:false})} aria-label={'Remove '+feature(id).label}>{(isPlantProximity(id)?PLANT_PROXIMITY[id].label:feature(id).label)} ×</button>)}{activeExtras.map(id=><button type="button" key={id} disabled={disabled} onClick={()=>onExtraPatch(id,{enabled:false})} aria-label={'Remove '+EXTRA_FEATURES[id].label}>{EXTRA_FEATURES[id].label} ×</button>)}</div>}
     <LandscapePresetPicker available={available} drafts={drafts} activeCount={activeCount} disabled={disabled} onLoad={(preset,mode)=>{onLandscapeLoad(preset,mode);setCategory('All');setQuery('');setListMode('selected');}}/>
+    <JsonPresetImporter disabled={disabled} onLoad={text=>{const loaded=onJsonLoad(text);setCategory('All');setQuery('');setListMode('selected');return loaded;}}/>
     <div className="view-switch observation-list-switch" role="group" aria-label="Observation list">
       <button type="button" aria-pressed={listMode==='browse'} onClick={()=>setListMode('browse')}>Browse clues</button>
       <button type="button" aria-pressed={listMode==='selected'} onClick={()=>setListMode('selected')}>Selected ({activeCount})</button>
