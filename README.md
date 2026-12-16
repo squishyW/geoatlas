@@ -4,7 +4,7 @@ An open-source interactive atlas for exploring the relationships between geograp
 
 GeoAtlas is a personal, non-commercial educational project, built for landscape study and post-round GeoGuessr practice. Explore individual scientific layers or combine observable landscape characteristics to find geographically compatible environments. It is not a calibrated location predictor.
 
-**First public release (v1.0.0): in preparation.** The planned GitHub Pages site is https://squishyw.github.io/geoatlas/.
+**[Open GeoAtlas](https://squishyw.github.io/geoatlas/)** — the first public deployment is live.
 
 ## What you can do
 
@@ -16,7 +16,7 @@ GeoAtlas is a personal, non-commercial educational project, built for landscape 
 
 ## Getting started
 
-The application requires a modern WebGL-capable browser. Choose **Open scientific catalogue** to explore the hosted release when available, or **Load demo datasets** to try artificial landscapes. Local prepared libraries are also supported.
+The application requires a modern WebGL-capable browser. Choose **Open scientific catalogue** to explore the hosted release, or **Load demo datasets** to try artificial landscapes. Local prepared libraries are also supported.
 
 1. In **Observations**, choose a few properties that describe the landscape, adjust their ranges and click **Apply**.
 2. In **Data & map**, switch between combined compatibility, individual layers and evidence coverage.
@@ -27,7 +27,7 @@ Scientific data loads on demand. A selected set of layers may require tens of me
 
 ## Public v1 scientific catalogue
 
-The release candidate `public-v1-rc2` contains 41 bundles and 42 selectable scientific parameters on the 0.1° global analytical grid, staged at approximately 250 MB compressed.
+The deployed catalogue `public-v1-rc2` contains 41 bundles and 42 selectable scientific parameters on the 0.1° global analytical grid, staged at approximately 250 MB compressed.
 
 | Category | Parameters / source |
 | --- | --- |
