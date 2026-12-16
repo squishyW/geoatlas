@@ -119,3 +119,30 @@ test('cancelled scans never return a completed result',async()=>{
   controller.abort();
   await assert.rejects(run(fixture([[1]]),null,'geometric',{signal:controller.signal}),{name:'AbortError'});
 });
+
+import {EvaluationRun,report} from '../src/engine/EvaluationRun.ts';
+test('obsolete completions and errors cannot publish into a newer session',async()=>{
+  const runner=new EvaluationRun(),published=[];
+  let finish;
+  const old=runner.start(signal=>new Promise(resolve=>{
+    finish=()=>{assert.equal(signal.aborted,true);resolve('old');};
+  }),v=>published.push(v),assert.fail);
+  await runner.start(async()=> 'new',v=>published.push(v),assert.fail);
+  finish();await old;
+  const pending=runner.start(async()=>{throw Error('obsolete');},assert.fail,assert.fail);
+  runner.cancel();await pending;
+  assert.deepEqual(published,['new']);
+});
+test('benchmark ignores all exploration settings and respects exact ties',async()=>{
+  const input=fixture([[1,1,1,1,.999999999]]);
+  const truth=input.grid.cellToCoordinate(0,0);
+  const evaluate=detail=>report(input,JSON.stringify({truth,policy:{strategy:'geometric',detail,smooth:detail,locked:!detail}}),
+    true,{signal:new AbortController().signal,progress:()=>{},sensitivity:false});
+  const first=await evaluate(false),replay=await evaluate(true);
+  assert.deepEqual(first.results,replay.results);
+  for(const r of first.results){
+    close(r.rank.atLeast,.8);
+    close(r.rank.tieMass,.8);
+    assert.equal(r.rank.strictlyGreater,0);
+  }
+});

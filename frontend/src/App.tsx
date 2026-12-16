@@ -389,6 +389,8 @@ export default function App() {
     setMode('relief'); setShowImagery(false); setFilterError('');
   }
 
+  const evaluationInput=useMemo(()=>({grid:GLOBAL_GRID,applied,eligibility,
+    land:landFraction?.values,minimumCoverage}),[applied,eligibility,landFraction,minimumCoverage]);
   const sessionContext={store,catalogue,countries,imagery,available,extraAvailable};
   function replaySession(text:string,done:(meta:Metadata)=>void){
     const session=decodeSession(text,sessionContext);
@@ -647,7 +649,9 @@ export default function App() {
           {libraryMessage && <p className="muted" role="status">{libraryMessage}</p>}
           {libraryError && <p className="error" role="alert">{libraryError}</p>}
           {libraryFolders.length>0 && <p className="muted">Discovered: {libraryFolders.join(', ')}</p>}
-          <EvaluationPanel disabled={!hasData||loading||libraryLoading||domainLoading||detailConnecting}
+          <EvaluationPanel input={evaluationInput}
+            policyKey={JSON.stringify([strategy,locked,smoothPreference,detailEnabled,useFixedStd])}
+            disabled={!hasData||loading||libraryLoading||domainLoading||detailConnecting}
             replay={replaySession} encode={meta=>encodeSession(sessionContext,meta,
               {strategy,minimumCoverage,locked,smooth:smoothPreference,detail:detailEnabled,fixedStd:useFixedStd},
               selectedCountries,restrictImagery,settings,extraApplied)}/>

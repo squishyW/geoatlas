@@ -215,3 +215,7 @@ button:disabled { opacity:.5; cursor:default; }
 .json-preset-actions{display:flex;gap:4px;margin-top:8px;}
 .json-preset-actions button{flex:1;padding:6px 4px;font-size:12px;}
 .json-preset>small{display:block;margin:4px 0 8px;}
+
+.area-analysis { margin-block: 0.75rem; overflow-wrap: anywhere; }
+.area-analysis progress { width: 55%; }
+.area-results { border-top: 1px solid currentColor; margin-top: 0.75rem; font-size: 0.87rem; font-variant-numeric: tabular-nums; }
