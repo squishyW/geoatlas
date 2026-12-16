@@ -132,6 +132,7 @@ export default function App() {
   const extraAvailable=useMemo(()=>store.kind === 'demo' ? EXTRA_IDS : catalogue ? catalogue.extras : EXTRA_IDS.filter(id=>extraRaster(store.rasters,id)),[store,catalogue]);
   const plan=useMemo(()=>compilePlan(store,settings,extraApplied,strategy),[store,settings,extraApplied,strategy]);
   const {applied,combined,extra:extraParameters}=plan;
+  const dataBusy=loading||libraryLoading||domainLoading||detailConnecting;
   const hasData = available.length > 0 || extraAvailable.length>0;
   const syntheticPoint = isDemo && cell ? demoPoint(cell.row, cell.column) : null;
   const detailFields = useMemo(() => {
@@ -335,6 +336,7 @@ export default function App() {
   }
 
   function inspectFeature(next:Metric, view:'relief'|'compatibility') {
+    if(dataBusy||selectionRequest.current)return;
     let target:typeof preview=null;
     try { if(view==='compatibility') target=parseObservation(next,drafts[next]); }
     catch(e){setFilterError(e instanceof Error?e.message:'Invalid target');return;}
@@ -543,7 +545,7 @@ export default function App() {
     const initial=blankSettings();
     setSettings(initial);setDrafts(draftsFrom(initial));
     setMode('combined');setShowImagery(false);setFilterError('');
-    if (isDemo||catalogue) void withSelectedLayers(available.includes(metric)?[metric]:[], setStore);
+    if (isDemo||catalogue) void withSelectedLayers([],setStore);
   }
 
   async function importFiles(files: File[]) {
@@ -551,11 +553,19 @@ export default function App() {
     try {
       const next = await importDatasets(store, files);
       setStore(next);
+      const sourcesChanged=[...store.rasters].some(([id,r])=>next.rasters.get(id)?.manifest.sha256!==r.manifest.sha256);
+      if(catalogue||isDemo||sourcesChanged){
+        setNativeClient(null);
+        setDetailEnabled(false);
+        setCoastlineFile(null);
+        setCoastlineWarning('');
+      }
       setCatalogue(null);
       setLibraryFolders([]);
-      if(catalogue){setNativeClient(null);setLibraryMessage('Manual import mode: currently loaded rasters retained; reopen the folder to restore on-demand discovery.');}
-      if(isDemo){setCountries(null);setSelectedCountries(new Set());setImagery(null);setRestrictImagery(false);setNativeClient(null);setLibraryMessage('Real dataset loaded.');}
-      if (isDemo || catalogue || plan.ranges.some(o=>!datasetFor(next,o.id)) || files.length === 3 || files.length === 5 || !hasData || !next.rasters.has(activeRaster?.manifest.id ?? '')) {
+      if(catalogue){setLibraryMessage('Manual import mode: currently loaded rasters retained; reopen the folder to restore on-demand discovery.');}
+      if(isDemo){setCountries(null);setSelectedCountries(new Set());setImagery(null);setRestrictImagery(false);setLibraryMessage('Real dataset loaded.');}
+      const replaced=plan.applied.some(o=>next.rasters.get(o.dataset.id)?.manifest.sha256!==o.dataset.sha256);
+      if (isDemo || catalogue || replaced || plan.ranges.some(o=>!datasetFor(next,o.id)) || files.length === 3 || files.length === 5 || !hasData || !next.rasters.has(activeRaster?.manifest.id ?? '')) {
         resetObservations(availableFeatures(next)[0] ?? initialMetric);
       }
       setVisible(true);
@@ -609,9 +619,9 @@ export default function App() {
         <div hidden={sidebar!=='observations'}>
           {!hasData?<section className="start-panel"><h2>Start exploring</h2>
             <p className="muted">Open the scientific catalogue to start. Local libraries and the synthetic demo are alternatives.</p>
-            <button type="button" className="primary-button" disabled={libraryLoading||loading||domainLoading||detailConnecting} onClick={()=>void openPublishedLibrary()}>Open scientific catalogue</button>
-            <button type="button" disabled={libraryLoading||loading||domainLoading||detailConnecting} onClick={()=>void (librarySupported()?openLibrary(Boolean(libraryHandle)):Promise.resolve(setSidebar('data')))}>Open local dataset library</button>
-            <button type="button" disabled={libraryLoading||loading||domainLoading||detailConnecting} onClick={loadDemo}>Load demo datasets</button>
+            <button type="button" className="primary-button" disabled={dataBusy} onClick={()=>void openPublishedLibrary()}>Open scientific catalogue</button>
+            <button type="button" disabled={dataBusy} onClick={()=>void (librarySupported()?openLibrary(Boolean(libraryHandle)):Promise.resolve(setSidebar('data')))}>Open local dataset library</button>
+            <button type="button" disabled={dataBusy} onClick={loadDemo}>Load demo datasets</button>
             {libraryError&&<p className="error">{libraryError}</p>}
           </section>:<>
             <div className="quick-map">
@@ -627,27 +637,27 @@ export default function App() {
             <div className="quick-opacity"><label htmlFor="quick-opacity">Overlay {Math.round(opacity*100)}%</label><input id="quick-opacity" type="range" min="0" max="1" step="0.05" value={opacity} onChange={e=>setOpacity(Number(e.target.value))}/></div>
             <ObservationPanel scene={scene} appliedScene={appliedScene} onSceneLoad={loadScene} onSelection={setSelection} available={available} extraAvailable={extraAvailable} extraDrafts={extraDrafts} extraApplied={extraApplied} onExtraPatch={updateExtra} drafts={drafts} settings={settings} inspected={metric}
               onPatch={updateDraft} onLandscapeLoad={loadLandscape} onJsonLoad={loadJsonPreset} onPlantQuality={updatePlantQuality} onInspect={inspectFeature} onApply={applyObservation} onClear={clearObservations} error={filterError}
-              disabled={libraryLoading||loading||domainLoading||detailConnecting}/>
+              disabled={dataBusy}/>
           </>}
         </div>
         <div hidden={sidebar!=='data'}>
         <section>
           <h2>Dataset library</h2>
           <div className="library-controls">
-            <button type="button" className="primary-button" disabled={libraryLoading||loading||domainLoading||detailConnecting} onClick={()=>void openPublishedLibrary()}>Open published datasets</button>
+            <button type="button" className="primary-button" disabled={dataBusy} onClick={()=>void openPublishedLibrary()}>Open published datasets</button>
             {catalogue?.release&&<small>Published release: {catalogue.release} · {catalogue.attributionUrl&&<a href={catalogue.attributionUrl} target="_blank" rel="noreferrer">Source attribution</a>}</small>}
           </div>
-          <button type="button" className="demo-button" disabled={libraryLoading||loading||domainLoading||detailConnecting} onClick={loadDemo}>Load demo datasets (test only)</button>
+          <button type="button" className="demo-button" disabled={dataBusy} onClick={loadDemo}>Load demo datasets (test only)</button>
           <p className="muted">Choose GeoAtlasData (or its processed folder) once. The catalogue is discovered from manifests; scientific arrays load when selected. The terrain bundle and country domain remain available. Files stay on your computer.</p>
           {librarySupported() && <div className="library-controls">
-            <button type="button" className="primary-button" disabled={libraryLoading || loading || domainLoading || detailConnecting}
+            <button type="button" className="primary-button" disabled={dataBusy}
               onClick={() => void openLibrary(Boolean(libraryHandle))}>
               {libraryLoading ? 'Loading library…' : libraryHandle ? 'Open saved library' : 'Choose dataset folder'}
             </button>
             {libraryHandle && <>
               <small>Saved folder: {libraryHandle.name}</small>
-              <button type="button" disabled={libraryLoading || loading || domainLoading || detailConnecting} onClick={() => void openLibrary(false)}>Choose another folder</button>
-              <button type="button" disabled={libraryLoading || loading || domainLoading || detailConnecting} onClick={() => void forgetLibrary()}>Forget saved folder</button>
+              <button type="button" disabled={dataBusy} onClick={() => void openLibrary(false)}>Choose another folder</button>
+              <button type="button" disabled={dataBusy} onClick={() => void forgetLibrary()}>Forget saved folder</button>
             </>}
           </div>}
           {!librarySupported() && <p className="muted">Remembered folders require a compatible browser (e.g. desktop Chrome or Edge). Use individual imports below.</p>}
@@ -656,13 +666,13 @@ export default function App() {
           {libraryFolders.length>0 && <p className="muted">Discovered: {libraryFolders.join(', ')}</p>}
           <EvaluationPanel dictionary={()=>dictionary(sessionContext)} input={evaluationInput}
             policyKey={JSON.stringify([strategy,locked,smoothPreference,detailEnabled,useFixedStd])}
-            disabled={!hasData||loading||libraryLoading||domainLoading||detailConnecting}
+            disabled={!hasData||dataBusy}
             replay={replaySession} encode={meta=>encodeSession(sessionContext,meta,
               {strategy,minimumCoverage,locked,smooth:smoothPreference,detail:detailEnabled,fixedStd:useFixedStd},
               selectedCountries,restrictImagery,plan,appliedScene)}/>
           <details className="advanced-settings"><summary>Individual dataset import</summary>
           <label htmlFor="dataset">Select a complete terrain / land bundle or a registered manifest and raster pair</label>
-          <input id="dataset" type="file" accept=".json,.f32" multiple disabled={loading || libraryLoading} onChange={e => {
+          <input id="dataset" type="file" accept=".json,.f32" multiple disabled={dataBusy} onChange={e => {
             const files = Array.from(e.currentTarget.files ?? []);
             e.currentTarget.value = '';
             if (files.length) void importFiles(files);
@@ -676,10 +686,10 @@ export default function App() {
             <label htmlFor="opacity">Opacity: {Math.round(opacity * 100)}%</label>
             <input id="opacity" type="range" min="0" max="1" step="0.05" value={opacity} onChange={e => setOpacity(Number(e.target.value))}/>
             <div className="view-switch" role="group" aria-label="Map view">
-              <button type="button" aria-pressed={!showImagery && mode === 'relief'} onClick={() => {inspectFeature(metric,'relief');}}>Raw values</button>
-              <button type="button" aria-pressed={!showImagery && mode === 'compatibility'} onClick={() => {inspectFeature(metric,'compatibility');}}>Single preview</button>
-              <button type="button" aria-pressed={!showImagery && mode === 'combined'} onClick={() => {setShowImagery(false); setMode('combined'); setVisible(true);}}>Combined</button>
-              <button type="button" aria-pressed={!showImagery && mode === 'coverage'} onClick={() => {setShowImagery(false); setMode('coverage'); setVisible(true);}}>Evidence coverage</button>
+              <button type="button" disabled={dataBusy} aria-pressed={!showImagery && mode === 'relief'} onClick={() => {inspectFeature(metric,'relief');}}>Raw values</button>
+              <button type="button" disabled={dataBusy} aria-pressed={!showImagery && mode === 'compatibility'} onClick={() => {inspectFeature(metric,'compatibility');}}>Single preview</button>
+              <button type="button" disabled={dataBusy} aria-pressed={!showImagery && mode === 'combined'} onClick={() => {setShowImagery(false); setMode('combined'); setVisible(true);}}>Combined</button>
+              <button type="button" disabled={dataBusy} aria-pressed={!showImagery && mode === 'coverage'} onClick={() => {setShowImagery(false); setMode('coverage'); setVisible(true);}}>Evidence coverage</button>
             </div>
             <label className="check-label"><input type="checkbox" checked={locked} onChange={e=>setLocked(e.target.checked)}/> Lock Combined and Evidence to discrete 0.1° cells at every zoom</label>
             <label className="combine-clues">Combine clues<select value={strategy} onChange={e=>setStrategy(e.target.value as InferenceMode)}><option value="geometric">Intersection (geometric)</option><option value="arithmetic">Average (arithmetic)</option></select></label>
@@ -705,16 +715,16 @@ export default function App() {
             <p className="muted">{isDemo?'Artificial data; clipping is a visual preview only.':landFraction?'Street-map water geometry clips the display when available. Coarse land eligibility still controls inference; clipping cannot restore missing scientific data.':'No land domain loaded. Coastline clipping is disabled to preserve unmasked source values.'}</p>
             {coastlineWarning&&<p className="muted">{coastlineWarning}</p>}
             <details className="advanced-settings"><summary>Dataset inventory</summary><div className="dataset-list">{catalogue?.release&&<p className="muted">Compressed transfer size per bundle: {catalogue.entries.map(e=>e.folder+' '+((e.transferBytes??0)/1e6).toFixed(2)+' MB').join(' · ')}. Loaded arrays are retained only while required.</p>}{(catalogue?catalogue.entries.flatMap(e=>e.manifests):Array.from(store.rasters.values()).map(r=>r.manifest)).map(m => <div key={m.id}><strong>{m.id}</strong><p className="muted">{m.sourceName} · {(m.bytes / 1e6).toFixed(2)} MB · {store.rasters.has(m.id)?'Loaded':'Not loaded'}</p><p className="muted">{m.limitations}</p></div>)}</div>
-            <button type="button" disabled={loading || libraryLoading} onClick={() => {setStore(emptyStore()); setCatalogue(null); setCoastlineFile(null); setCoastlineWarning(''); setLibraryFolders([]); setNativeClient(null); setCountries(null); setSelectedCountries(new Set()); setImagery(null); setRestrictImagery(false); setLibraryMessage(''); resetObservations(initialMetric); setError('');}}>Unload scientific datasets</button>
+            <button type="button" disabled={dataBusy} onClick={() => {setStore(emptyStore()); setCatalogue(null); setCoastlineFile(null); setCoastlineWarning(''); setLibraryFolders([]); setNativeClient(null); setCountries(null); setSelectedCountries(new Set()); setImagery(null); setRestrictImagery(false); setLibraryMessage(''); resetObservations(initialMetric); setError('');}}>Unload scientific datasets</button>
             </details>
           </>}
         </section>
         {!isDemo&&<section>
           <details className="advanced-settings"><summary>Advanced native zoom detail</summary>
           <p className="muted">Prepared detail TIFFs and original Copernicus cover TIFFs are discovered automatically when the saved library opens. Native land-cover resolution is available in raw-layer inspection only; cover compatibility and coverage keep the regional 0.1° scale. Other supported detail sources can refine on zoom. No Python runtime server.</p>
-          {libraryHandle && <button type="button" disabled={detailConnecting || libraryLoading || loading} onClick={()=>void importNative([],true)}>Load native detail from saved library</button>}
+          {libraryHandle && <button type="button" disabled={dataBusy} onClick={()=>void importNative([],true)}>Load native detail from saved library</button>}
           <label htmlFor="detail-files">Select detail .tif files together (including detail-land.tif)</label>
-          <input id="detail-files" type="file" accept=".tif,.tiff" multiple disabled={detailConnecting || libraryLoading || loading} onChange={e=>{
+          <input id="detail-files" type="file" accept=".tif,.tiff" multiple disabled={dataBusy} onChange={e=>{
             const files=Array.from(e.currentTarget.files??[]);
             e.currentTarget.value='';
             if(files.length)void importNative(files);
@@ -736,7 +746,7 @@ export default function App() {
           <h2>Exploration domain</h2>
           <details className="advanced-settings"><summary>Individual domain / test coverage import</summary>
           <label htmlFor="domain-files">Import country or synthetic coverage manifest + binary raster</label>
-          <input id="domain-files" type="file" accept=".json,.u16,.u8" multiple disabled={domainLoading || libraryLoading || loading} onChange={e => {
+          <input id="domain-files" type="file" accept=".json,.u16,.u8" multiple disabled={dataBusy} onChange={e => {
             const files = Array.from(e.currentTarget.files ?? []);
             e.currentTarget.value = '';
             if (files.length) void importDomain(files);
@@ -759,7 +769,7 @@ export default function App() {
             </div>
             <button type="button" onClick={() => setSelectedCountries(new Set())}>Clear country restrictions</button>
             <p className="muted">{countries.sourceName}. {countries.limitations}</p>
-            <button type="button" disabled={domainLoading||loading} onClick={() => {setCountries(null); setSelectedCountries(new Set());}}>Unload countries</button>
+            <button type="button" disabled={dataBusy} onClick={() => {setCountries(null); setSelectedCountries(new Set());}}>Unload countries</button>
           </>}
           {imagery && <>
             <h3>Synthetic imagery — TEST ONLY</h3>
@@ -772,7 +782,7 @@ export default function App() {
               <div><span style={{background:'rgb(190,160,90)'}}/> Unknown coverage (test)</div>
             </div>}
             <p className="muted">{imagery.snapshot} · {imagery.limitations}</p>
-            <button type="button" disabled={domainLoading||loading} onClick={() => {setImagery(null); setRestrictImagery(false); setShowImagery(false);}}>Unload test coverage</button>
+            <button type="button" disabled={dataBusy} onClick={() => {setImagery(null); setRestrictImagery(false); setShowImagery(false);}}>Unload test coverage</button>
           </>}
           {(selectedCountries.size > 0 || restrictImagery) && <p className="muted">Excluded cells are transparent; amber cells have unknown eligibility and are not scored.</p>}
         </section>}
