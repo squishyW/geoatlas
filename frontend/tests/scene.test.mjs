@@ -51,3 +51,17 @@ test('invalid links, duplicate identifiers, metadata and conflicting inactive pr
   assert.throws(()=>importScene(' '.repeat(65537),[],[]),/exceeds/);
   assert.equal(JSON.stringify(previous),before);
 });
+
+import {guidance,interpretationWarnings} from '../src/features/FeatureDictionary.ts';
+test('guidance and non-blocking warnings distinguish components from possible dependence',()=>{
+  for(const id of [...FEATURES,...EXTRA_IDS])assert.ok(guidance(id)?.supportedScopes.length,id);
+  const scene=load().scene;
+  const ids=['localRelief','temperature','coldestMonthTemperature','precipitationSeasonality','needleleafForest','evergreenNeedleleaf','palms'];
+  scene.hypotheses=ids.map(id=>({...scene.hypotheses[0],observation:range(id)}));
+  const before=JSON.stringify(scene);
+  const warnings=interpretationWarnings(scene,ids).join(' ');
+  for(const re of [/flat road/,/individual tree/,/dry season/,/Possible dependence/,/Confirmed overlap/,/abundance/])
+    assert.match(warnings,re);
+  assert.deepEqual(interpretationWarnings(null,['evergreenNeedleleaf','deciduousNeedleleaf']),[]);
+  assert.equal(JSON.stringify(scene),before);
+});
