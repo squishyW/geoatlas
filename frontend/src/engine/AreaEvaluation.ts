@@ -16,6 +16,18 @@ export interface RunOptions {
 // Nonnegative IEEE doubles have lexicographically ordered big-endian bytes.
 // Select the lower weighted median in eight bounded passes without a blocking
 // global sort, retaining only scored pairs in fixed-size chunks.
+// Compensate area sums at quantile and membership boundaries. Scores are
+// still compared exactly, including adjacent representable values.
+class AreaSum {
+  value=0;
+  error=0;
+  add(area:number){
+    const y=area-this.error;
+    const next=this.value+y;
+    this.error=(next-this.value)-y;
+    this.value=next;
+  }
+}
 const CHUNK=8192;
 class WeightedMedian {
   blocks:DataView[]=[];
@@ -32,21 +44,21 @@ class WeightedMedian {
     const prefix=new DataView(new ArrayBuffer(8));
     let target=total/2;
     for(let byte=0;byte<8;byte++){
-      const bins=new Float64Array(256);
+      const bins=Array.from({length:256},()=>new AreaSum());
       for(let b=0;b<this.blocks.length;b++){
         const block=this.blocks[b],end=Math.min(CHUNK,this.size-b*CHUNK)*16;
         entries:for(let i=0;i<end;i+=16){
           for(let j=0;j<byte;j++)if(block.getUint8(i+j)!==prefix.getUint8(j))continue entries;
-          bins[block.getUint8(i+byte)]+=block.getFloat64(i+8);
+          bins[block.getUint8(i+byte)].add(block.getFloat64(i+8));
         }
         await pause((byte+(b+1)/this.blocks.length)/8);
       }
       let chosen=0;
       for(let j=0;j<256;j++){
-        if(!bins[j])continue;
+        if(!bins[j].value)continue;
         chosen=j;
-        if(target<=bins[j])break;
-        target-=bins[j];
+        if(target<=bins[j].value+Number.EPSILON*total*4)break;
+        target-=bins[j].value;
       }
       prefix.setUint8(byte,chosen);
     }
@@ -57,7 +69,7 @@ class WeightedMedian {
 function rank(greater:number,tied:number,known:number,unknown:number){
   const atLeast=Math.min(1,(greater+tied)/known);
   return {atLeast,strictlyGreater:greater/known,tieMass:tied/known,
-    top1:atLeast<=.01,top5:atLeast<=.05,top10:atLeast<=.10,
+    top1:atLeast<=.01+Number.EPSILON,top5:atLeast<=.05+Number.EPSILON,top10:atLeast<=.10+Number.EPSILON,
     bounds:[atLeast*known/(known+unknown),(atLeast*known+unknown)/(known+unknown)]};
 }
 
@@ -82,7 +94,8 @@ export async function evaluateArea(input:AnalyticalInput,mode:InferenceMode,poin
   // with production normalization, avoiding subtraction of nearly equal sums.
   let omissions:ReturnType<typeof sample>[]|undefined;
   const median=new WeightedMedian();
-  let greater=0,tied=0,maximum:number|null=null,unknownEligibilityCells=0;
+  const known=new AreaSum(),greater=new AreaSum(),tied=new AreaSum();
+  let maximum:number|null=null,unknownEligibilityCells=0;
   let last=performance.now();
   async function pause(progress:number){
     options.signal.throwIfAborted();
@@ -95,7 +108,8 @@ export async function evaluateArea(input:AnalyticalInput,mode:InferenceMode,poin
   const {width,height}=grid.definition;
   for(let row=0;row<height;row++){
     const full=grid.getCellArea(row,0);
-    const near=point&&Math.abs(grid.cellToCoordinate(row,0).lat-point.lat)<.46;
+    // Latitude separation alone is a lower bound on great-circle distance.
+    const near=point&&Math.abs(grid.cellToCoordinate(row,0).lat-point.lat)*Math.PI/180*6371.0088<=50;
     for(let col=0;col<width;col++){
       const i=row*width+col;
       if(i%128===0)await pause(.8*i/grid.cellCount);
@@ -140,24 +154,25 @@ export async function evaluateArea(input:AnalyticalInput,mode:InferenceMode,poin
       coverage[Math.floor(result.coverage!*4)].area+=area;
       if(!meetsEvidenceCoverage(result.coverage,minimumCoverage))areas.filtered+=area;
       if(score===null){areas.unknown+=area;continue;}
-      areas.known+=area;
+      known.add(area);
       if(score===0)areas.zero+=area;
       count(areas.candidates,score,area);
       if(maximum===null||score>maximum)maximum=score;
       median.add(score,area);
       if(target!==null){
-        if(score>target)greater+=area;
-        else if(score===target)tied+=area;
+        if(score>target)greater.add(area);
+        else if(score===target)tied.add(area);
       }
     }
   }
+  areas.known=known.value;
   const weightedMedian=await median.select(areas.known,f=>pause(.8+.2*f));
   options.signal.throwIfAborted();
   options.progress(1);
   return {mode,weighting:land?'land fraction':'full cells',areas,unknownEligibilityCells,
     coverage,maximum,weightedMedian,truth,clues,
     nearby:nearby.map(({sum,...n})=>({...n,mean:n.known?sum/n.known:null})),
-    rank:target===null||!areas.known?null:rank(greater,tied,areas.known,areas.unknown)};
+    rank:target===null||!areas.known?null:rank(greater.value,tied.value,areas.known,areas.unknown)};
 }
 
 export async function compare(input:AnalyticalInput,modes:readonly InferenceMode[],

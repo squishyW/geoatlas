@@ -755,7 +755,7 @@ export default function App() {
             </div>
             <button type="button" onClick={() => setSelectedCountries(new Set())}>Clear country restrictions</button>
             <p className="muted">{countries.sourceName}. {countries.limitations}</p>
-            <button type="button" disabled={domainLoading} onClick={() => {setCountries(null); setSelectedCountries(new Set());}}>Unload countries</button>
+            <button type="button" disabled={domainLoading||loading} onClick={() => {setCountries(null); setSelectedCountries(new Set());}}>Unload countries</button>
           </>}
           {imagery && <>
             <h3>Synthetic imagery — TEST ONLY</h3>
@@ -768,7 +768,7 @@ export default function App() {
               <div><span style={{background:'rgb(190,160,90)'}}/> Unknown coverage (test)</div>
             </div>}
             <p className="muted">{imagery.snapshot} · {imagery.limitations}</p>
-            <button type="button" disabled={domainLoading} onClick={() => {setImagery(null); setRestrictImagery(false); setShowImagery(false);}}>Unload test coverage</button>
+            <button type="button" disabled={domainLoading||loading} onClick={() => {setImagery(null); setRestrictImagery(false); setShowImagery(false);}}>Unload test coverage</button>
           </>}
           {(selectedCountries.size > 0 || restrictImagery) && <p className="muted">Excluded cells are transparent; amber cells have unknown eligibility and are not scored.</p>}
         </section>}

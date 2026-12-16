@@ -146,3 +146,14 @@ test('benchmark ignores all exploration settings and respects exact ties',async(
     assert.equal(r.rank.strictlyGreater,0);
   }
 });
+
+test('top-area cutoffs include exact boundary ties and median takes lower plateau',async()=>{
+  for(const n of [1,5,10,50]){
+    const input=fixture([Array.from({length:100},(_,i)=>i<n?1:0)]);
+    const r=await run(input,input.grid.cellToCoordinate(0,0));
+    assert.equal(r.rank.top1,n<=1);
+    assert.equal(r.rank.top5,n<=5);
+    assert.equal(r.rank.top10,n<=10);
+    assert.equal(r.weightedMedian,0);
+  }
+});
