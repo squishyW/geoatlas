@@ -32,6 +32,13 @@ function combine(evidence: readonly WeightedEvidence[], geometric: boolean): Inf
       else sum += w * Math.log(score);
     } else sum += w * score;
   }
+  // A much heavier missing clue can push every known scaled weight
+  // into the subnormal range. Preserve the full coverage denominator,
+  // but compute compatibility in units of the largest known weight.
+  if(known < 2 ** -1022 && evidence.some(e=>e.score!==null&&e.weight>0)){
+    const supported=evidence.filter(e=>e.score!==null);
+    return {compatibility:combine(supported,geometric).compatibility,coverage:known/total};
+  }
   const compatibility = known === 0 ? null : geometric ? (zero ? 0 : Math.exp(sum / known)) : sum / known;
   return { compatibility, coverage: known / total };
 }
