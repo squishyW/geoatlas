@@ -1,6 +1,29 @@
 import type {Location} from '../map/WorldMap';
 import {meetsEvidenceCoverage,type InferenceMode,type InferenceResult} from '../engine/Inference';
 import {formatInspectorScore,groupInspectorClues,groupInspectorValues,matchBand,matchLabel,type InspectorClue,type InspectorValue} from '../features/InspectorPresentation';
+import {sensitivity} from '../engine/Sensitivity';
+
+function Sensitivity({clues,strategy}:{clues:readonly InspectorClue[];strategy:InferenceMode}){
+  const {original,vetoes,rows,allZeros}=sensitivity(clues,strategy);
+  const percent=(x:number|null)=>x===null?'no active weight':(100*x).toFixed(1)+'%';
+  function comparison({without,delta}:{without:InferenceResult;delta:number|null}){
+    return <div>
+      {formatInspectorScore(original.compatibility)} → {formatInspectorScore(without.compatibility)}
+      {' · Δ '}{delta===null?'unavailable':(delta>0?'+':'')+delta.toFixed(3)}
+      {without.coverage!==original.coverage&&<small>Coverage {percent(original.coverage)} → {percent(without.coverage)}</small>}
+    </div>;
+  }
+  return <details className="inspector-section">
+    <summary>Sensitivity and vetoes</summary>
+    <p>Analytical score → score without each clue. Removing clues changes weight normalization. No known evidence means no score. The map stays unchanged.</p>
+    {vetoes.length>0&&<p className="inspector-notice">Geometric vetoes · {vetoes.map(c=>c.label).join(', ')}</p>}
+    {allZeros&&<div className="inspector-clue"><strong>Without all vetoes</strong>{comparison(allZeros)}</div>}
+    {rows.map(row=><div key={row.clue.id} className="inspector-clue">
+      <strong>{row.clue.label}</strong>{row.clue.score===null?' · missing':row.clue.score===0?' · zero match':''}
+      {comparison(row)}
+    </div>)}
+  </details>;
+}
 interface Props{
   location:Location|null;cell:{row:number;column:number}|null;country:string|null;fraction:number|null;
   domain:string|null;eligible:string|null;imagery:string|null;result:InferenceResult|null;
@@ -38,6 +61,7 @@ export default function LocationInspector({location,cell,country,fraction,domain
       {coverage!==null&&coverage<1-1e-12&&<p className="inspector-notice">Some selected data is missing. Unknown clues are not counted as mismatches.</p>}
       {minimumCoverage>0&&<p className={'inspector-notice'+(filtered?' inspector-filtered':'')}>{filtered?'Below':'Meets'} {Math.round(minimumCoverage*100)}% coverage threshold for the combined heatmap. Score unchanged.</p>}
     </>}
+    {result&&<Sensitivity clues={clues} strategy={strategy}/>}
     {single&&<div className={'inspector-single match-'+matchBand(single.score)}><small>Single-layer match · {single.label}</small><strong>{formatInspectorScore(single.score)}</strong></div>}
     {result&&<div className="inspector-clues">
       <h3>Applied clues <small>{clues.length}</small></h3>
