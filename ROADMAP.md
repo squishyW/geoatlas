@@ -2,6 +2,10 @@
 
 The observation engine, local libraries and native detail rendering are implemented. The current reliability milestone covers grid agreement, cell-local occurrence evidence, worker-generated demo layers and a bundled fallback map. Before a public scientific release, verify representative values against publisher files and trial a small manifest-driven download within a measured bandwidth budget. See the [delivery proposal](data/catalogue/README.md) and [coastline design](docs/ARCHITECTURE.md#proposed-independent-coastline-clipping).
 
+## Recommended integration checks
+
+Run the [real catalogue checklist](docs/ACCEPTANCE.md) before merging the evaluation and scene changes. Synthetic tests cover scoring and state transitions. Local file access, release identity, geographic spot checks and native detail still need verification on a representative installation.
+
 ## Evaluation foundation — implemented
 
 - STEP 26.1 now supports local versioned export and replay of applied observations, release and dataset identity checks, domain filters, resolution preferences, strategy, coverage, optional notes and ground truth. Replay requires matching data. The existing lightweight preset format remains separate.

@@ -2,7 +2,7 @@
 
 GeoAtlas is a browser-based world atlas for landscape study and post-round GeoGuessr practice. Explore a single property or combine observations such as low relief, high tree cover and cool annual temperatures. Click a location to see the underlying values, the contribution of each clue and how much evidence is available.
 
-See [Scientific inference](docs/INFERENCE.md) for the applied plan, sampling rules, model version and extension checklist.
+See [Scientific inference](docs/INFERENCE.md) for the applied plan, sampling rules, model version and extension checklist. See [Catalogue acceptance](docs/ACCEPTANCE.md) for the real-data smoke tests and integration checks.
 
 ## Screenshot reasoning
 
@@ -49,7 +49,7 @@ The basemap selector on the map also offers Positron, the previous world referen
 
 Open Landscape presets in the observation panel. Choose one of 14 exploratory recipes, preview the exact clues and weights, then Load. Replace clears other draft selections (including extras); Merge adds missing clues and preserves active user edits. No duplicate feature weights are accumulated. Recipes are disabled when required datasets are missing; no partial application. Edit the resulting individual observations and click Apply to load and score them. Presets reuse existing layers, not additional data. Thresholds are uncalibrated landscape hypotheses; validate against representative scenes and avoid combining correlated evidence uncritically.
 
-STEP 24.3a: refined five landscape presets following visual review: green hills and dry shrubland now include summer warmth, hot and cold deserts distinguish mean annual temperature around 18 °C, and settled agricultural countryside requires nonzero built-up evidence for a positive complete-evidence match. Thresholds remain exploratory, no new datasets. Missing evidence is still omitted by the inference engine; a separate coverage display filter is planned.
+STEP 24.3a: refined five landscape presets following visual review: green hills and dry shrubland now include summer warmth, hot and cold deserts distinguish mean annual temperature around 18 °C, and settled agricultural countryside requires nonzero built-up evidence for a positive complete-evidence match. Thresholds remain exploratory, no new datasets. Missing evidence is still omitted by the inference engine; STEP 24.3b adds the separate coverage display filter.
 
 STEP 24.3b: Minimum evidence coverage is a combined-heatmap display control (Off by default; 0–100% slider and shortcuts). Not every location contains every selected dataset value. Coverage measures known applied weight, not reliability or probability. Below-threshold cells are transparent; compatibility, Evidence view, raw/single maps and eligibility remain unchanged. The coarse inspector reports coverage and whether it meets the threshold; native detail may differ at individual pixels. No datasets regenerated.
 
