@@ -1,12 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {encodeSession,decodeSession} from '../src/features/EvaluationSession.ts';
+import {compilePlan} from '../src/engine/InferencePlan.ts';
+import {GLOBAL_GRID} from '../src/grid/GridDefinition.ts';
+import {EXTRA_FEATURES} from '../src/features/ExtraFeatures.ts';
+import {encodeSession,decodeSession,verifyReplay} from '../src/features/EvaluationSession.ts';
 import {applyDrafts,defaultSettings} from '../src/features/ObservationSettings.ts';
 import {defaultExtras} from '../src/features/ExtraFeatures.ts';
 
+const rasters=new Map();
+for(const id of ['elevation','localRelief','soilColour','palms']){
+  const f=EXTRA_FEATURES[id]??feature(id);
+  const manifest={id:f.id??f.datasetIds[0],grid:GLOBAL_GRID.definition,unit:f.unit,sha256:'a'.repeat(64)};
+  rasters.set(manifest.id,{manifest,values:new Array(GLOBAL_GRID.cellCount)});
+}
 const ctx={available:['elevation'],extraAvailable:['soilColour','palms'],
-  catalogue:{release:'overview-v4',entries:[{manifests:[{id:'terrain',sha256:'a'.repeat(64)}]}]},
-  countries:{sha256:'country',countries:[{value:3}]},imagery:{sha256:'coverage'},store:{rasters:new Map()}};
+  catalogue:{release:'overview-v4',entries:[{manifests:[...rasters.values()].map(r=>r.manifest)}]},
+  countries:{sha256:'country',countries:[{value:3}]},imagery:{sha256:'coverage'},store:{rasters}};
 const meta={name:'Trial',notes:'test',truth:{lat:33,lon:-11}};
 const policy={strategy:'arithmetic',minimumCoverage:.75,locked:true,smooth:true,detail:false,fixedStd:false};
 const applied=defaultSettings(), extras=defaultExtras();
@@ -15,7 +24,7 @@ applied.elevation.enabled=true;
 extras.palms.enabled=true;
 extras.soilColour.enabled=true;
 function save(context=ctx){
-  return encodeSession(context,meta,policy,new Set([3]),true,applied,extras);
+  return encodeSession(context,meta,policy,new Set([3]),true,compilePlan(context.store,applied,extras,policy.strategy));
 }
 test('session restores applied scalar, colour and occurrence clues, domain and policy',()=>{
   const text=save();
@@ -43,7 +52,7 @@ test('session rejects invalid metadata, settings, domains, clues and incompatibl
   assert.equal(save(),text);
 });
 test('demo identity is independent of lazy residency and incompatible with real data',()=>{
-  const demo={...ctx,catalogue:null,store:{kind:'demo',rasters:new Map()}};
+  const demo={...ctx,catalogue:null,store:{kind:'demo',rasters}};
   const text=save(demo);
   assert.equal(decodeSession(text,demo).meta.name,meta.name);
   assert.throws(()=>decodeSession(text,ctx),/release/);
@@ -62,7 +71,7 @@ test('session JSON replay reconstructs identical two-strategy analytical results
   const settings=defaultSettings();
   for(const id in settings)settings[id].enabled=context.available.includes(id);
   const blank=defaultExtras();
-  const encode=s=>encodeSession(context,meta,policy,new Set(),false,s,blank);
+  const encode=s=>encodeSession(context,meta,policy,new Set(),false,compilePlan(context.store,s,blank,policy.strategy));
   const text=encode(settings);
   const decoded=decodeSession(text,context);
   const replay=applyDrafts(decoded.preset.drafts,defaultSettings(),context.available);
@@ -75,4 +84,18 @@ test('session JSON replay reconstructs identical two-strategy analytical results
       encode(s),true,{sensitivity:true,signal:new AbortController().signal,progress:()=>{}});
   }
   assert.deepEqual(await analyse(settings),await analyse(replay));
+});
+
+test('legacy v1 is pinned to the original model and v2 verifies bound sources after loading',()=>{
+  const data=JSON.parse(save());
+  const plan=compilePlan(ctx.store,applied,extras,policy.strategy);
+  verifyReplay(decodeSession(save(),ctx),plan);
+  const bad=structuredClone(data);
+  bad.sources.observations[0].dataset.unit='incompatible';
+  assert.throws(()=>verifyReplay(decodeSession(JSON.stringify(bad),ctx),plan),/sources/);
+  assert.throws(()=>decodeSession(JSON.stringify({...data,model:'future'}),ctx),/model/);
+  delete data.model;delete data.sources;data.schema='geoatlas-session-v1';
+  const legacy=decodeSession(JSON.stringify(data),ctx);
+  assert.equal(legacy.model,'weighted-compatibility-v1');
+  verifyReplay(legacy,plan);
 });

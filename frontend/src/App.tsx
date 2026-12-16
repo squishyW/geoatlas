@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import WorldMap, { type Location } from './map/WorldMap';
 import {dictionary} from './features/FeatureDictionary';
 import EvaluationPanel from './components/EvaluationPanel';
-import {encodeSession,decodeSession,type Metadata} from './features/EvaluationSession';
+import {encodeSession,decodeSession,verifyReplay,type Metadata} from './features/EvaluationSession';
 import ObservationPanel from './components/ObservationPanel';
 import {importJsonPreset} from './features/JsonPreset';
 import LocationInspector from './components/LocationInspector';
@@ -383,7 +383,8 @@ export default function App() {
   function replaySession(text:string,done:(meta:Metadata)=>void){
     const session=decodeSession(text,sessionContext);
     const {policy,meta,preset}=session;
-    applySelection(preset.drafts,preset.extraDrafts,()=>{
+    applySelection(preset.drafts,preset.extraDrafts,prepared=>{
+      verifyReplay(session,prepared);
       setDrafts(preset.drafts);setExtraDrafts(preset.extraDrafts);
       setStrategy(policy.strategy);setMinimumCoverage(policy.minimumCoverage);
       setLocked(policy.locked);setSmooth(policy.smooth);
@@ -391,7 +392,7 @@ export default function App() {
       setSelectedCountries(session.selected);setRestrictImagery(session.restrict);
       setLocation(meta.truth);
       done(meta);
-    });
+    },policy.strategy);
   }
 
   function applyObservation() {
@@ -402,7 +403,7 @@ export default function App() {
     }
   }
 
-  function applySelection(input:typeof drafts,extraInput:typeof extraDrafts,committed?:()=>void){
+  function applySelection(input:typeof drafts,extraInput:typeof extraDrafts,committed?:(prepared:ReturnType<typeof compilePlan>)=>void,mode:InferenceMode=strategy){
       const next = applyDrafts(input, settings, available);
       const selectedPlantTaxa=new Set<string>();
       for(const [key,p] of Object.entries(PLANT_PROXIMITY)){
@@ -417,8 +418,8 @@ export default function App() {
           throw new Error('Missing selected dataset');
         const extras = validateExtras(extraInput, library.rasters);
         // Verify all bindings before publishing any part of the selection.
-        compilePlan(library,next,extras,strategy);
-        committed?.();
+        const prepared=compilePlan(library,next,extras,mode);
+        committed?.(prepared);
         setPreview(null);
         setStore(library);
         setSettings(next); setExtraApplied(extras);
@@ -644,7 +645,7 @@ export default function App() {
             disabled={!hasData||loading||libraryLoading||domainLoading||detailConnecting}
             replay={replaySession} encode={meta=>encodeSession(sessionContext,meta,
               {strategy,minimumCoverage,locked,smooth:smoothPreference,detail:detailEnabled,fixedStd:useFixedStd},
-              selectedCountries,restrictImagery,settings,extraApplied)}/>
+              selectedCountries,restrictImagery,plan)}/>
           <details className="advanced-settings"><summary>Individual dataset import</summary>
           <label htmlFor="dataset">Select a complete terrain / land bundle or a registered manifest and raster pair</label>
           <input id="dataset" type="file" accept=".json,.f32" multiple disabled={loading || libraryLoading} onChange={e => {
