@@ -3,7 +3,7 @@ import type { DomainStatus } from './LandBundle.ts';
 import type { RasterColor } from './ReliefTiles.ts';
 
 export interface CountryEntry { readonly value: number; readonly code: string; readonly name: string }
-interface DomainBase { readonly sourceName: string; readonly limitations: string }
+interface DomainBase { readonly sha256:string; readonly sourceName: string; readonly limitations: string }
 export interface CountryDomain extends DomainBase {
   readonly kind: 'countries';
   readonly values: Uint16Array;
@@ -62,7 +62,7 @@ export async function loadExplorationDomain(files: readonly File[]): Promise<Exp
   const buffer = await f.arrayBuffer();
   const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', buffer)), v => v.toString(16).padStart(2,'0')).join('');
   if (hash !== m.sha256) throw new Error('Domain SHA-256 checksum mismatch');
-  const base = { sourceName: source.name, limitations: m.limitations };
+  const base = { sha256:hash, sourceName: source.name, limitations: m.limitations };
   if (countries) {
     if (!Array.isArray(m.countries) || !m.countries.length) throw new Error('Missing country catalogue');
     const entries: CountryEntry[] = m.countries.map(raw => {

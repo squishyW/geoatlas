@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {encodeSession,decodeSession} from '../src/features/EvaluationSession.ts';
+import {applyDrafts,defaultSettings} from '../src/features/ObservationSettings.ts';
+import {defaultExtras} from '../src/features/ExtraFeatures.ts';
+
+const ctx={available:['elevation'],extraAvailable:['soilColour','palms'],
+  catalogue:{release:'overview-v4',entries:[{manifests:[{id:'terrain',sha256:'a'.repeat(64)}]}]},
+  countries:{sha256:'country',countries:[{value:3}]},imagery:{sha256:'coverage'},store:{rasters:new Map()}};
+const meta={name:'Trial',notes:'test',truth:{lat:33,lon:-11}};
+const policy={strategy:'arithmetic',minimumCoverage:.75,locked:true,smooth:true,detail:false,fixedStd:false};
+const applied=defaultSettings(), extras=defaultExtras();
+for(const s of Object.values(applied))s.enabled=false;
+applied.elevation.enabled=true;
+extras.palms.enabled=true;
+extras.soilColour.enabled=true;
+function save(context=ctx){
+  return encodeSession(context,meta,policy,new Set([3]),true,applied,extras);
+}
+test('session restores applied scalar, colour and occurrence clues, domain and policy',()=>{
+  const text=save();
+  const r=decodeSession(text,ctx);
+  assert.deepEqual(r.policy,policy);
+  assert.deepEqual(r.meta,meta);
+  assert.deepEqual(r.selected,new Set([3]));
+  assert.equal(r.restrict,true);
+  assert.deepEqual(r.preset.extraDrafts,extras);
+  assert.deepEqual(applyDrafts(r.preset.drafts,defaultSettings(),ctx.available),applied);
+  r.preset.drafts.elevation.min='broken';
+  assert.equal(save(),text);
+});
+test('session rejects invalid metadata, settings, domains, clues and incompatible libraries',()=>{
+  const text=save();
+  for(const change of [s=>s.extra=true,s=>s.schema='geoatlas-preset-v1',s=>s.truth.lat=91,
+    s=>s.truth.lon=null,s=>s.policy.detail=0,s=>s.policy.minimumCoverage=2,s=>s.policy.strategy='other',
+    s=>s.domain.countries=[2],s=>s.domain.countries=[3,3],s=>s.domain.countryHash=null,
+    s=>s.domain.imageryHash='wrong',s=>s.datasets=[],s=>s.release='v1',s=>s.notes=4,
+    s=>s.observations.push(s.observations[0]),s=>s.observations[0].weight=-1]){
+    const data=JSON.parse(text);change(data);
+    assert.throws(()=>decodeSession(JSON.stringify(data),ctx));
+  }
+  assert.throws(()=>decodeSession(text,{...ctx,extraAvailable:[]}),/unavailable/);
+  assert.equal(save(),text);
+});
+test('demo identity is independent of lazy residency and incompatible with real data',()=>{
+  const demo={...ctx,catalogue:null,store:{kind:'demo',rasters:new Map()}};
+  const text=save(demo);
+  assert.equal(decodeSession(text,demo).meta.name,meta.name);
+  assert.throws(()=>decodeSession(text,ctx),/release/);
+});

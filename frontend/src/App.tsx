@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import WorldMap, { type Location } from './map/WorldMap';
+import EvaluationPanel from './components/EvaluationPanel';
+import {encodeSession,decodeSession,type Metadata} from './features/EvaluationSession';
 import ObservationPanel from './components/ObservationPanel';
 import {importJsonPreset} from './features/JsonPreset';
 import LocationInspector from './components/LocationInspector';
@@ -386,21 +388,44 @@ export default function App() {
     setMode('relief'); setShowImagery(false); setFilterError('');
   }
 
+  const sessionContext={store,catalogue,countries,imagery,available,extraAvailable};
+  function replaySession(text:string,done:(meta:Metadata)=>void){
+    const session=decodeSession(text,sessionContext);
+    const {policy,meta,preset}=session;
+    applySelection(preset.drafts,preset.extraDrafts,()=>{
+      setDrafts(preset.drafts);setExtraDrafts(preset.extraDrafts);
+      setStrategy(policy.strategy);setMinimumCoverage(policy.minimumCoverage);
+      setLocked(policy.locked);setSmooth(policy.smooth);
+      setDetailEnabled(policy.detail);setUseFixedStd(policy.fixedStd);
+      setSelectedCountries(session.selected);setRestrictImagery(session.restrict);
+      setLocation(meta.truth);
+      done(meta);
+    });
+  }
+
   function applyObservation() {
     try {
-      const next = applyDrafts(drafts, settings, available);
+      applySelection(drafts,extraDrafts);
+    } catch (e) {
+      setFilterError(e instanceof Error ? e.message : 'Invalid observation range');
+    }
+  }
+
+  function applySelection(input:typeof drafts,extraInput:typeof extraDrafts,committed?:()=>void){
+      const next = applyDrafts(input, settings, available);
       const selectedPlantTaxa=new Set<string>();
       for(const [key,p] of Object.entries(PLANT_PROXIMITY)){
         if(!next[key as FeatureId].enabled)continue;
-        if(selectedPlantTaxa.has(p.taxon)||(extraAvailable.includes(p.taxon)&&extraDrafts[p.taxon].enabled))
+        if(selectedPlantTaxa.has(p.taxon)||(extraAvailable.includes(p.taxon)&&extraInput[p.taxon].enabled))
           throw new Error('Choose only one '+p.label+' clue: strict, extended or recorded occurrences.');
         selectedPlantTaxa.add(p.taxon);
       }
       const apply = (library: DatasetStore) => {
         if(available.some(id=>next[id].enabled&&!datasetFor(library,id)) ||
-           extraAvailable.some(id=>extraDrafts[id].enabled&&!extraRaster(library.rasters,id)))
+           extraAvailable.some(id=>extraInput[id].enabled&&!extraRaster(library.rasters,id)))
           throw new Error('Missing selected dataset');
-        const extras = validateExtras(extraDrafts, library.rasters);
+        const extras = validateExtras(extraInput, library.rasters);
+        committed?.();
         setPreview(null);
         setStore(library);
         setSettings(next); setExtraApplied(extras);
@@ -409,12 +434,9 @@ export default function App() {
       };
       if (isDemo||catalogue) {
         const active = available.filter(id => next[id].enabled);
-        const extras = extraAvailable.filter(id => extraDrafts[id].enabled);
+        const extras = extraAvailable.filter(id => extraInput[id].enabled);
         void withSelectedLayers([...active, ...extras], apply);
       } else apply(store);
-    } catch (e) {
-      setFilterError(e instanceof Error ? e.message : 'Invalid observation range');
-    }
   }
 
   async function autoNative(handle:LibraryHandle):Promise<{client:NativeDetailClient|null;message:string}>{
@@ -624,6 +646,10 @@ export default function App() {
           {libraryMessage && <p className="muted" role="status">{libraryMessage}</p>}
           {libraryError && <p className="error" role="alert">{libraryError}</p>}
           {libraryFolders.length>0 && <p className="muted">Discovered: {libraryFolders.join(', ')}</p>}
+          <EvaluationPanel disabled={!hasData||loading||libraryLoading||domainLoading||detailConnecting}
+            replay={replaySession} encode={meta=>encodeSession(sessionContext,meta,
+              {strategy,minimumCoverage,locked,smooth:smoothPreference,detail:detailEnabled,fixedStd:useFixedStd},
+              selectedCountries,restrictImagery,settings,extraApplied)}/>
           <details className="advanced-settings"><summary>Individual dataset import</summary>
           <label htmlFor="dataset">Select a complete terrain / land bundle or a registered manifest and raster pair</label>
           <input id="dataset" type="file" accept=".json,.f32" multiple disabled={loading || libraryLoading} onChange={e => {
