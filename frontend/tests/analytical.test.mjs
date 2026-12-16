@@ -23,3 +23,54 @@ test('analytical inspection keeps eligibility, missing scores and zero distinct'
   assert.equal(at(3).coverage,null);
   assert.equal(inspect(null),null);
 });
+
+import {evaluateArea} from '../src/engine/AreaEvaluation.ts';
+const run=(input,point=null,mode='geometric',opts={})=>evaluateArea(input,mode,point,
+  {signal:new AbortController().signal,progress:()=>{},sensitivity:false,...opts});
+const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-8, String(a)+' versus '+b);
+
+test('latitude, fractional land, weighted median, and unscored area',async()=>{
+  const input=fixture([[0,.5,1,null]],2);
+  input.land=new Float32Array([.25,.5,1,.5]);
+  const a=input.grid.getCellArea(0,0),b=input.grid.getCellArea(1,0);
+  assert.ok(a<b);
+  const r=await run(input);
+  close(r.areas.eligible,.75*a+1.5*b);
+  close(r.areas.known,.75*a+b);
+  close(r.areas.unknown,.5*b);
+  close(r.areas.zero,.25*a);
+  close(r.coverage[0].area,.5*b);
+  close(r.areas.candidates[1].area,.5*a+b);
+  assert.equal(r.weightedMedian,1);
+  assert.equal(r.maximum,1);
+});
+test('ties, filtered truth and rank bounds use all known scores before presentation',async()=>{
+  const input=fixture([[.5,.5,1,0,null],[null,null,null,null,null]]);
+  input.minimumCoverage=.8;
+  const r=await run(input,input.grid.cellToCoordinate(0,0));
+  assert.equal(r.truth.hidden,true);
+  close(r.truth.coverage,1/3);
+  close(r.areas.filtered,r.areas.eligible);
+  close(r.rank.atLeast,.75);
+  close(r.rank.strictlyGreater,.25);
+  close(r.rank.tieMass,.5);
+  close(r.rank.bounds[0],.6);
+  close(r.rank.bounds[1],.8);
+  assert.equal(r.weightedMedian,.5);
+  assert.equal(r.rank.top10,false);
+});
+test('empty domain, missing evidence and outside truth remain explicit',async()=>{
+  const input=fixture([[null,null]]);
+  const point=input.grid.cellToCoordinate(0,0);
+  const missing=await run(input,point);
+  assert.equal(missing.rank,null);
+  assert.equal(missing.maximum,null);
+  assert.equal(missing.truth.status,'inside');
+  assert.equal(missing.areas.unknown,missing.areas.eligible);
+  const empty=await run({...input,eligibility:i=>i?'unknown':'outside'},point);
+  assert.equal(empty.truth.status,'outside');
+  assert.equal(empty.unknownEligibilityCells,1);
+  assert.equal(empty.areas.eligible,0);
+  assert.equal(empty.weightedMedian,null);
+  assert.equal(empty.rank,null);
+});
