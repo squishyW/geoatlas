@@ -150,3 +150,11 @@ test('native combined gate counts coarse and native evidence and leaves other mo
   assert.deepEqual(pixel(renderNativePixels({...combined,mode:'coverage'},data),1),compatibilityColor(2/3));
   assert.deepEqual(pixel(renderNativePixels({...combined,mode:'compatibility',fields:[fields[0]]},data),1),compatibilityColor(1));
 });
+
+import {lockApplies} from '../src/layers/NativeTileModel.ts';
+test('evaluation lock only affects combined results and their evidence',()=>{
+  for(const mode of ['combined','coverage','relief','compatibility']){
+    assert.equal(lockApplies(true,mode),['combined','coverage'].includes(mode));
+    assert.equal(lockApplies(false,mode),false);
+  }
+});

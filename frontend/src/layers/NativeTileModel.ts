@@ -33,6 +33,10 @@ export type DetailMode = 'relief'|'compatibility'|'combined'|'coverage';
 // A regional cover observation is defined at the analytical cell scale.
 // A native 100 m cover percentage answers a different question; permit it
 // only in raw inspection, not in observation matching or evidence coverage.
+export function lockApplies(locked:boolean,mode:DetailMode){
+  return locked && (mode==='combined'||mode==='coverage');
+}
+
 export function nativeAllowedForMode(key:NativeKey,mode:DetailMode):boolean {
   return !isNativeCover(key)||mode==='relief';
 }

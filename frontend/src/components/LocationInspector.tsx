@@ -5,17 +5,18 @@ interface Props{
   location:Location|null;cell:{row:number;column:number}|null;country:string|null;fraction:number|null;
   domain:string|null;eligible:string|null;imagery:string|null;result:InferenceResult|null;
   clues:readonly InspectorClue[];values:readonly InspectorValue[];
-  minimumCoverage:number;strategy:InferenceMode;nativeDetail:boolean;
+  minimumCoverage:number;strategy:InferenceMode;nativeDetail:boolean;locked:boolean;smoothed:boolean;
   single:{label:string;score:number|null}|null;interpolated:{label:string;score:number}|null;
 }
 const groupNames={weak:'Weak or no match',partial:'Partial matches',strong:'Strong matches',unknown:'Unknown evidence'};
-export default function LocationInspector({location,cell,country,fraction,domain,eligible,imagery,result,clues,values,minimumCoverage,strategy,nativeDetail,single,interpolated}:Props){
+export default function LocationInspector({location,cell,country,fraction,domain,eligible,imagery,result,clues,values,minimumCoverage,strategy,nativeDetail,locked,smoothed,single,interpolated}:Props){
   if(!location)return <section className="location-inspector"><h2>Selected location</h2><p className="muted">Click the map to inspect a location and see how its data matches your applied observations.</p></section>;
   const coverage=result?.coverage??null;
   const filtered=minimumCoverage>0&&result!==null&&!meetsEvidenceCoverage(coverage,minimumCoverage);
   const known=values.filter(v=>v.status==='known').length;
   return <section className="location-inspector">
     <h2>Selected location</h2>
+    <p className="muted">{locked?'Combined and Evidence locked to analytical cells.':'Evaluation lock off.'} Map overview uses {smoothed?'interpolation':'discrete cells'}.{nativeDetail?' Native detail available on zoom.':''}</p>
     {country!==null&&<strong className="location-country">{country}</strong>}
     <p className="location-coordinates">{location.lat.toFixed(4)}°, {location.lon.toFixed(4)}°</p>
     {domain==='outside'?<p className="inspector-notice">Outside land domain. No compatibility evaluated.</p>:

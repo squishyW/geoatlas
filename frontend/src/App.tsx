@@ -26,7 +26,7 @@ import { librarySupported, chooseLibrary, rememberedLibrary, rememberLibrary, op
 import { openRemoteLibrary } from './layers/RemoteLibrary';
 import {resolveCatalogueRelease} from './layers/CatalogueRelease';
 declare const __GEOATLAS_DEFAULT_RELEASE__: string;
-import { DETAIL_MIN_ZOOM, DETAIL_MAX_ZOOM, tileIndices, nativeMinZoom, nativeAllowedForMode, type NativeFeature, type TileField } from './layers/NativeTileModel';
+import { DETAIL_MIN_ZOOM, DETAIL_MAX_ZOOM, tileIndices, nativeMinZoom, lockApplies, nativeAllowedForMode, type NativeFeature, type TileField } from './layers/NativeTileModel';
 import { countryStatus, imageryStatus, imageryColor, intersectDomains, loadExplorationDomain, type CountryDomain, type ImageryDomain } from './layers/ExplorationDomain';
 
 type Metric = FeatureId;
@@ -52,7 +52,8 @@ export default function App() {
   const [clipCoast,setClipCoast]=useState(true);
   const selectionRequest = useRef<AbortController | null>(null);
   useEffect(() => () => selectionRequest.current?.abort(), []);
-  const [smooth, setSmooth] = useState(true);
+  const [locked,setLocked]=useState(false);
+  const [smoothPreference, setSmooth] = useState(true);
   const [libraryHandle, setLibraryHandle] = useState<LibraryHandle | null>(null);
   const [libraryLoading, setLibraryLoading] = useState(librarySupported);
   const [libraryMessage, setLibraryMessage] = useState('');
@@ -142,7 +143,9 @@ export default function App() {
       return [{id,raster,native,weight:settings[id].weight,observation:mode==="compatibility" && preview ? preview : settings[id].observation}];
     });
   }, [store, available, settings, metric, mode, preview, nativeClient, useFixedStd]);
-  const useDetail = !isDemo && detailEnabled && !showImagery && nativeClient !== null &&
+  const analyticalOnly=lockApplies(locked,mode);
+  const smooth=smoothPreference&&!analyticalOnly;
+  const useDetail = !analyticalOnly && !isDemo && detailEnabled && !showImagery && nativeClient !== null &&
     detailFields.some(f => f.native !== undefined);
   const metricName = activeFeature.label;
   const parameters = useMemo(() => Object.fromEntries(FEATURES.map(id => {
@@ -642,6 +645,7 @@ export default function App() {
               <button type="button" aria-pressed={!showImagery && mode === 'combined'} onClick={() => {setShowImagery(false); setMode('combined'); setVisible(true);}}>Combined</button>
               <button type="button" aria-pressed={!showImagery && mode === 'coverage'} onClick={() => {setShowImagery(false); setMode('coverage'); setVisible(true);}}>Evidence coverage</button>
             </div>
+            <label className="check-label"><input type="checkbox" checked={locked} onChange={e=>setLocked(e.target.checked)}/> Lock Combined and Evidence to discrete 0.1° cells at every zoom</label>
             <label className="combine-clues">Combine clues<select value={strategy} onChange={e=>setStrategy(e.target.value as InferenceMode)}><option value="geometric">Intersection (geometric)</option><option value="arithmetic">Average (arithmetic)</option></select></label>
             <p className="muted">{strategy==='geometric'?'Known zero vetoes the match; weak clues reduce it strongly. Unknown evidence is reported separately.':'Strong clues can compensate for weak matches. Unknown evidence is reported separately.'}</p>
             <details className="evidence-settings" open={evidenceSettingsOpen} onToggle={event=>setEvidenceSettingsOpen(event.currentTarget.open)}>
@@ -653,12 +657,12 @@ export default function App() {
               <p className="muted">Only the combined heatmap is filtered. Locations below the threshold have no heatmap colour; their scores are unchanged. The Evidence map remains unfiltered. Missing evidence is not a mismatch. Known values can still be uncertain or biased.</p>
             </details>
             <div className="view-switch" role="group" aria-label="Map rendering">
-              <button type="button" aria-pressed={smooth} onClick={()=>setSmooth(true)}>Smooth map</button>
-              <button type="button" aria-pressed={!smooth} onClick={()=>setSmooth(false)}>Discrete cells</button>
+              <button type="button" disabled={analyticalOnly} aria-pressed={smooth} onClick={()=>setSmooth(true)}>Smooth map</button>
+              <button type="button" disabled={analyticalOnly} aria-pressed={!smooth} onClick={()=>setSmooth(false)}>Discrete cells</button>
             </div>
             <p className="muted">{useDetail?'Native zoom available: '+detailFields.filter(f=>f.native).map(f=>feature(f.id).label+' (z'+nativeMinZoom(f.native!)+')').join(', ')+'. Other clues remain coarse.':isDemo?'Demo uses artificial 0.1° cells.':'0.1° overview; no active finer source.'}</p>
             {!isDemo&&detailError&&<p className="muted">{detailError}</p>}
-            <p className="muted">{smooth ? 'Smooth interpolation of 0.1° data; does not increase scientific resolution. Evidence coverage and eligibility masks remain discrete.' : 'Discrete scientific samples; finer sources are used automatically when available.'}</p>
+            <p className="muted">{analyticalOnly ? 'Evaluation lock active. Raw and Single retain exploration settings.' : smooth ? 'Smooth interpolation of 0.1° data; does not increase scientific resolution. Evidence coverage and eligibility masks remain discrete.' : 'Discrete scientific samples; finer sources are used automatically when available.'}</p>
             {showImagery ? null : mode === 'relief' ? <div className="legend">{activeFeature.legend.map(s => <div key={s.value}><span style={{background: 'rgb(' + s.color.join(',') + ')'}}/>{s.value.toLocaleString()} {activeFeature.unit}{s.suffix ?? ''}</div>)}</div> :
               <><div className="legend">{COMPATIBILITY_PALETTE.map(s => <div key={s.value}><span style={{background: 'rgb(' + s.color.join(',') + ')'}}/>{s.value.toFixed(2)}</div>)}</div><p className="muted">{mode === 'coverage' ? '0 = no known evidence; 1 = all active evidence known.' : '0 = no match; 1 = full match.'} {landFraction ? 'Transparent = outside land domain; grey = unknown.' : 'Transparent = no data.'} {mode !== 'coverage' && 'Scores are not probabilities.'} {mode==='combined'&&minimumCoverage>0&&' Transparent also means insufficient evidence at the selected threshold.'}</p></>}
             <label className="check-label"><input type="checkbox" checked={clipCoast} disabled={!isDemo&&!landFraction} onChange={e=>setClipCoast(e.target.checked)}/> Clip heatmap to coastline{isDemo?' (demo preview)':''}</label>
@@ -740,7 +744,7 @@ export default function App() {
         <div hidden={sidebar!=='location'}>
            <LocationInspector location={location} cell={cell} country={countries?selectedCountry?.name??'Unknown / unassigned':null}
              fraction={fraction} domain={domain} eligible={eligible} imagery={imageryAtLocation} result={result}
-             clues={inspectorClues} values={inspectorValues} strategy={strategy} minimumCoverage={minimumCoverage} nativeDetail={useDetail}
+             clues={inspectorClues} values={inspectorValues} strategy={strategy} minimumCoverage={minimumCoverage} nativeDetail={useDetail} locked={locked} smoothed={Boolean(overlay?.smooth)}
              single={hasData&&!showImagery&&mode==='compatibility'&&eligible==='inside'?{label:metricName,score}:null}
              interpolated={displayedValue!==null&&(mode==='combined'||mode==='compatibility')&&!showImagery?{label:mode==='combined'?'combined':metricName,score:displayedValue}:null}/>
          </div>
