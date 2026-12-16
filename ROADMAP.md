@@ -2,6 +2,16 @@
 
 The observation engine, local libraries and native detail rendering are implemented. The current reliability milestone covers grid agreement, cell-local occurrence evidence, worker-generated demo layers and a bundled fallback map. Before a public scientific release, verify representative values against publisher files and trial a small manifest-driven download within a measured bandwidth budget. See the [delivery proposal](data/catalogue/README.md) and [coastline design](docs/ARCHITECTURE.md#proposed-independent-coastline-clipping).
 
+## Evaluation foundation — implemented
+
+- STEP 26.1 now supports local versioned export and replay of applied observations, release and dataset identity checks, domain filters, resolution preferences, strategy, coverage, optional notes and ground truth. Replay requires matching data. The existing lightweight preset format remains separate.
+- STEP 26.2 separates validated single-clue draft previews from enabled-only combined Apply. Geometric is the shared default with explicit arithmetic available. Combined and Evidence can be locked to discrete analytical cells while retaining exploration preferences.
+- STEP 27 is partially complete. Location shows analytical leave-one-out compatibility and coverage changes, geometric vetoes and the result without simultaneous vetoes. Neither scoring formula nor the 14 baseline recipes changed.
+
+## Next evaluation work — planned
+
+Continue practical NMPZ rounds with saved sessions and the analytical lock. Check browser replay against real libraries and review contradictory clues. Automated true-location metrics, worldwide candidate area and regional comparisons remain pending. Confidence models, alternative response curves, evidence grouping and relative heatmaps remain separate future experiments. Earlier step notes below are historical.
+
 ## Original milestone sequence
 
 - 0.0.1 — Interactive map, application shell, documentation.
