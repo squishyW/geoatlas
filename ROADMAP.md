@@ -8,9 +8,13 @@ The observation engine, local libraries and native detail rendering are implemen
 - STEP 26.2 separates validated single-clue draft previews from enabled-only combined Apply. Geometric is the shared default with explicit arithmetic available. Combined and Evidence can be locked to discrete analytical cells while retaining exploration preferences.
 - STEP 27 is partially complete. Location shows analytical leave-one-out compatibility and coverage changes, geometric vetoes and the result without simultaneous vetoes. Neither scoring formula nor the 14 baseline recipes changed.
 
+## Batch 2 — implemented
+
+Explicit analytical area scans, exact-cell truth rank and ties, 10/25/50 km recovery, optional global omission and veto analysis, sequential strategy comparison, cancellable progress, JSON reports and registry-based feature dictionaries are available under Data & map. The benchmark always uses the analytical grid. Existing formulas and all 14 landscape recipes remain unchanged.
+
 ## Next evaluation work — planned
 
-Continue practical NMPZ rounds with saved sessions and the analytical lock. Check browser replay against real libraries and review contradictory clues. Automated true-location metrics, worldwide candidate area and regional comparisons remain pending. Confidence models, alternative response curves, evidence grouping and relative heatmaps remain separate future experiments. Earlier step notes below are historical.
+Continue practical NMPZ rounds with saved sessions and the analytical lock. Check browser replay against real libraries and review contradictory clues. Compare saved rounds and measure real-browser scan latency and memory. Interactive comparisons of separate candidate regions remain pending. Confidence models, alternative response curves, evidence grouping and relative heatmaps remain separate future experiments. Earlier step notes below are historical.
 
 ## Original milestone sequence
 
