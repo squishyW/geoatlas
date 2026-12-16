@@ -41,6 +41,8 @@ export const weightedGeometric: InferenceStrategy = evidence => combine(evidence
 
 
 // Serializable selection shared by overview, inspector and native tile workers.
+// Bump when scientific response, missing-data or aggregation semantics change.
+export const MODEL_VERSION='weighted-compatibility-v1';
 export type InferenceMode = 'geometric' | 'arithmetic';
 export const preferredInferenceMode:InferenceMode='geometric';
 export function inferenceStrategy(mode:InferenceMode=preferredInferenceMode):InferenceStrategy{

@@ -81,6 +81,8 @@ export function renderNativePixels(job:NativeTileJob, data:ReadonlyMap<NativeKey
     throw new Error('Invalid detail job');
   const land=job.maskLand?data.get('land'):undefined;
   if(job.maskLand && land?.length!==PIXELS) throw new Error('Native land mask required');
+  // A coarse interpolated field already contains response scores. Only
+  // raw measurements (including native samples) pass through compile().
   const fields=job.fields.map(f=>{
     const values=f.native?data.get(f.native):f.coarse;
     if(values?.length!==PIXELS) throw new Error('Missing native field: '+f.id);

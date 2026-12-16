@@ -6,9 +6,9 @@ import {encodeSession,decodeSession,type Metadata} from './features/EvaluationSe
 import ObservationPanel from './components/ObservationPanel';
 import {importJsonPreset} from './features/JsonPreset';
 import LocationInspector from './components/LocationInspector';
-import type {InspectorClue,InspectorValue} from './features/InspectorPresentation';
+import {appliedClues,type InspectorValue} from './features/InspectorPresentation';
 import {loadLandscapeDrafts,type LandscapePreset,type LandscapeLoadMode} from './features/LandscapePresets';
-import {EXTRA_IDS,EXTRA_FEATURES,defaultExtras,extraRaster,bindExtra,validateExtras,unpackRGB,isOccurrence,type ExtraId,type ExtraSetting} from './features/ExtraFeatures';
+import {EXTRA_IDS,EXTRA_FEATURES,defaultExtras,extraRaster,validateExtras,unpackRGB,type ExtraId,type ExtraSetting} from './features/ExtraFeatures';
 import { demoPoint, prepareDemoSelection, type DemoKey } from './layers/DemoLibrary';
 import { requestDemoRasters } from './layers/DemoWorker';
 import { TILE_SIZE, type RasterOverlay } from './layers/ReliefTiles';
@@ -20,9 +20,9 @@ import { PLANT_PROXIMITY,type PlantProximityId } from './features/PlantProximity
 import { switchPlantQuality } from './features/PlantQuality';
 import { emptyStore, importDatasets, datasetFor, availableFeatures, landFractionFor, domainFor, type DatasetStore } from './layers/DatasetStore';
 import type { EvaluatedParameter } from './features/Parameter';
-import { METRICS, defaultSettings, draftsFrom, parseObservation, applyDrafts, type ObservationDraft } from './features/ObservationSettings';
-import { inferenceStrategy,preferredInferenceMode,type InferenceMode } from './engine/Inference';
-import { combineParameters } from './engine/CombinedInference';
+import { defaultSettings, draftsFrom, parseObservation, applyDrafts, type ObservationDraft } from './features/ObservationSettings';
+import { preferredInferenceMode,type InferenceMode } from './engine/Inference';
+import {compilePlan} from './engine/InferencePlan';
 import { NativeDetailClient } from './layers/NativeDetailClient';
 import { tileInterpolationPlan, smoothSampler } from './layers/SmoothTiles';
 import { librarySupported, chooseLibrary, rememberedLibrary, rememberLibrary, openLocalLibrary, prepareLocalSelection, loadLibraryNativeFiles, type LibraryHandle, type LoadedLibrary, type LocalCatalogue, type OpenedLocalLibrary } from './layers/LocalLibrary';
@@ -128,13 +128,14 @@ export default function App() {
   const activeFeature = feature(metric);
   const activeRaster = datasetFor(store, metric);
   const extraAvailable=useMemo(()=>store.kind === 'demo' ? EXTRA_IDS : catalogue ? catalogue.extras : EXTRA_IDS.filter(id=>extraRaster(store.rasters,id)),[store,catalogue]);
-  const extraParameters=useMemo(()=>extraAvailable.flatMap(id=>extraApplied[id].enabled?[{id,parameter:bindExtra(id,extraRaster(store.rasters,id)!,extraApplied[id]),weight:extraApplied[id].weight}]:[]),[store,extraAvailable,extraApplied]);
+  const plan=useMemo(()=>compilePlan(store,settings,extraApplied,strategy),[store,settings,extraApplied,strategy]);
+  const {applied,combined,extra:extraParameters}=plan;
   const hasData = available.length > 0 || extraAvailable.length>0;
   const syntheticPoint = isDemo && cell ? demoPoint(cell.row, cell.column) : null;
   const detailFields = useMemo(() => {
-    const ids = mode === 'combined' || mode === 'coverage'
-      ? available.filter(id => settings[id].enabled) : available.filter(id => id === metric);
-    return ids.flatMap(id => {
+    const fields = mode === 'combined' || mode === 'coverage'
+      ? plan.ranges : [{id:metric,weight:settings[metric].weight,target:preview??settings[metric].observation}];
+    return fields.flatMap(({id,weight,target}) => {
       const raster = datasetFor(store,id);
       if(!raster)return [];
       let key: NativeFeature | undefined;
@@ -143,26 +144,17 @@ export default function App() {
       else if (id === 'variability' && useFixedStd) key = 'variability';
       else if (id==='treeCover'||id==='bareCover'||id==='grassCover'||id==='cropCover'||id==='shrubCover'||id==='builtUpCover') key=id;
       const native = key && nativeAllowedForMode(key,mode) && nativeClient?.keys.has(key) ? key : undefined;
-      return [{id,raster,native,weight:settings[id].weight,observation:mode==="compatibility" && preview ? preview : settings[id].observation}];
+      return [{id,raster,native,weight,observation:target}];
     });
-  }, [store, available, settings, metric, mode, preview, nativeClient, useFixedStd]);
+  }, [store, plan, settings, metric, mode, preview, nativeClient, useFixedStd]);
   const analyticalOnly=lockApplies(locked,mode);
   const smooth=smoothPreference&&!analyticalOnly;
   const useDetail = !analyticalOnly && !isDemo && detailEnabled && !showImagery && nativeClient !== null &&
     detailFields.some(f => f.native !== undefined);
   const metricName = activeFeature.label;
-  const parameters = useMemo(() => Object.fromEntries(FEATURES.map(id => {
-    const raster = datasetFor(store, id);
-    return [id, raster ? feature(id).bind(raster, settings[id].observation) : null];
-  })) as Record<FeatureId, EvaluatedParameter | null>, [store, settings]);
-  const parameter = useMemo(() => mode==='compatibility' && preview && activeRaster
-    ? activeFeature.bind(activeRaster,preview) : parameters[metric],
-    [mode,preview,activeRaster,activeFeature,parameters,metric]);
-  const applied = useMemo(() => [...METRICS.flatMap(m => {
-    const p = parameters[m];
-    return p && settings[m].enabled ? [{ id:m, parameter: p, weight: settings[m].weight }] : [];
-  }),...extraParameters], [parameters,settings,extraParameters]);
-  const combined = useMemo(()=>combineParameters(GLOBAL_GRID,applied,inferenceStrategy(strategy)),[applied,strategy]);
+  const parameter=useMemo(()=>mode==='compatibility'&&activeRaster
+    ? activeFeature.bind(activeRaster,preview??settings[metric].observation):null,
+    [mode,activeRaster,activeFeature,preview,settings,metric]);
   const index = cell ? GLOBAL_GRID.cellToIndex(cell.row, cell.column) : null;
   const fraction = index !== null && landFraction ? landFraction.values[index] : null;
   const domain = index === null ? null : domainFor(store, index);
@@ -175,7 +167,8 @@ export default function App() {
   const eligible = index === null ? null : eligibility(index);
   const imageryAtLocation = index === null || !imagery ? null : imageryStatus(imagery, index);
   const score = index !== null && parameter && eligible === 'inside' ? parameter.scoreAt(index) : null;
-  const result = index !== null && eligible === 'inside' && combined.observationCount > 0 ? combined.evaluateAt(index) : null;
+  const inspection=index!==null&&eligible==='inside'&&applied.length?plan.inspect(index):null;
+  const result=inspection?.result??null;
   const overlay = useMemo<RasterOverlay | null>(() => {
     if (!visible) return null;
     const domainSources = [
@@ -197,10 +190,7 @@ export default function App() {
       smoothLayer = {
         strategy,
         minimumCoverage,
-        fields: [
-          ...detailFields.map(f => ({ sample: eligibleSample(parameters[f.id]!), weight: f.weight, discrete: false })),
-          ...extraParameters.map(p => ({ sample: eligibleSample(p.parameter), weight: p.weight, discrete: isOccurrence(p.id) })),
-        ],
+        fields: applied.map(p=>({sample:eligibleSample(p.parameter),weight:p.weight,discrete:p.discrete})),
         palette: compatibilityColor,
       };
     } else if (smooth && mode !== 'coverage') {
@@ -226,7 +216,7 @@ export default function App() {
             const status=eligibility(indices[i]);
             mask[i]=status==='inside'?1:status==='outside'?0:2;
           }
-          const plan=smooth&&mode!=='coverage'?tileInterpolationPlan(z,x,y):null;
+          const interpolation=smooth&&mode!=='coverage'?tileInterpolationPlan(z,x,y):null;
           const fields: TileField[] = detailFields.map(f => {
             const coarse = new Float32Array(indices.length);
             const native=f.native&&z>=nativeMinZoom(f.native)?f.native:undefined;
@@ -234,13 +224,14 @@ export default function App() {
             const scoreMode=interpolate&&mode!=='relief';
             if (!native) {
               if (interpolate) {
+                const evaluator=mode==='compatibility'?parameter:plan.ranges.find(o=>o.id===f.id)?.parameter;
                 const cache=new Map<number,number|null>();
                 const sample=(i:number)=>{
-                  if(!cache.has(i))cache.set(i,eligibility(i)==='inside'?(scoreMode?(parameters[f.id]?.scoreAt(i)??null):(Number.isFinite(f.raster.values[i])?f.raster.values[i]:null)):null);
+                  if(!cache.has(i))cache.set(i,eligibility(i)==='inside'?(scoreMode?(evaluator?.scoreAt(i)??null):(Number.isFinite(f.raster.values[i])?f.raster.values[i]:null)):null);
                   return cache.get(i)!;
                 };
                 for(let r=0;r<TILE_SIZE;r++)for(let c=0;c<TILE_SIZE;c++){
-                  coarse[r*TILE_SIZE+c]=plan!.sample(sample,r,c)??NaN;
+                  coarse[r*TILE_SIZE+c]=interpolation!.sample(sample,r,c)??NaN;
                 }
               } else for(let i=0;i<indices.length;i++)coarse[i]=f.raster.values[indices[i]];
             }
@@ -253,9 +244,9 @@ export default function App() {
               if(!cache.has(i))cache.set(i,eligibility(i)==='inside'?p.parameter.scoreAt(i):null);
               return cache.get(i)!;
             };
-            if(smooth&&mode==='combined'&&!isOccurrence(p.id)){
+            if(smooth&&mode==='combined'&&!p.discrete){
               for(let r=0;r<TILE_SIZE;r++)for(let c=0;c<TILE_SIZE;c++)
-                values[r*TILE_SIZE+c]=plan!.sample(sample,r,c)??NaN;
+                values[r*TILE_SIZE+c]=interpolation!.sample(sample,r,c)??NaN;
             }else for(let i=0;i<indices.length;i++)values[i]=sample(indices[i])??NaN;
             return {values,weight:p.weight};
           }):[];
@@ -263,7 +254,7 @@ export default function App() {
         },
       } : undefined,
       attribution: Array.from(new Set((mode === 'combined' || mode === 'coverage'
-        ? METRICS.filter(m => settings[m].enabled).map(m => datasetFor(store, m))
+        ? plan.ranges.map(o=>datasetFor(store,o.id))
         : [activeRaster]).filter(r => r !== undefined).map(r => r.manifest.sourceName).concat(domainSources,mode==='combined'||mode==='coverage'?extraParameters.map(p=>extraRaster(store.rasters,p.id)!.manifest.sourceName):[]))).map(escapeAttribution).join(' · '),
       colorAt: index => {
         const status = eligibility(index);
@@ -284,13 +275,13 @@ export default function App() {
         return activeFeature.rawColor(raw);
       },
     };
-  }, [activeRaster, visible, mode, parameter, landFraction, activeFeature, combined, store, settings, countries, selectedCountries, imagery, restrictImagery, showImagery, eligibility, useDetail, nativeClient, detailFields, smooth, parameters,extraParameters,strategy,minimumCoverage]);
+  }, [activeRaster, visible, mode, parameter, landFraction, activeFeature, combined, store, settings, countries, selectedCountries, imagery, restrictImagery, showImagery, eligibility, useDetail, nativeClient, detailFields, smooth, plan,applied,extraParameters,strategy,minimumCoverage]);
   const displayedValue = location && overlay?.smooth
     ? smoothSampler(GLOBAL_GRID, overlay.smooth)(location.lat, location.lon) : null;
 
   // Inspection uses the same bound parameters and applied settings as inference.
   const inspectorValues:InspectorValue[]=[];
-  const inspectorClues:InspectorClue[]=[];
+
   if(index!==null&&domain!=='outside'){
     for(const id of available){
       const f=feature(id),raster=datasetFor(store,id);
@@ -298,12 +289,6 @@ export default function App() {
       const status=!syntheticPoint&&!raster?'unloaded':typeof raw==='number'&&Number.isFinite(raw)?'known':'missing';
       const value=status==='unloaded'?'Not loaded':status==='known'?f.formatValue(raw!):'No data';
       inspectorValues.push({id,label:f.label,category:f.category,status,value});
-      const p=parameters[id],setting=settings[id];
-      if(result&&p&&setting.enabled&&setting.weight>0){
-        const {min,max,tolerance}=setting.observation;
-        const unit=f.unit==='1'?'':' '+f.unit;
-        inspectorClues.push({id,label:f.label,value,target:`Target: ${min}–${max}${unit} · tolerance ${tolerance}${unit}`,weight:setting.weight,score:p.scoreAt(index)});
-      }
     }
     for(const id of extraAvailable){
       const f=EXTRA_FEATURES[id],raster=extraRaster(store.rasters,id);
@@ -312,10 +297,12 @@ export default function App() {
       const status=!syntheticPoint&&!raster?'unloaded':(id==='soilColour'?rgb!==null:raw===1)?'known':'missing';
       const value=status==='unloaded'?'Not loaded':id==='soilColour'?(rgb?'RGB '+rgb.join(', '):'No data'):raw===1?'Recorded presence':'Unknown (no record)';
       inspectorValues.push({id,label:f.label,category:f.category,status,value});
-      const p=extraParameters.find(p=>p.id===id);
-      if(result&&p&&p.weight>0)inspectorClues.push({id,label:f.label,value,target:id==='soilColour'?'Target: '+extraApplied[id].hex+' · ΔE uncertainty '+extraApplied[id].sigma:'Target: registered presence (not actual distribution)',weight:p.weight,score:p.parameter.scoreAt(index)});
     }
   }
+  const inspectorClues=inspection?appliedClues(inspection,inspectorValues,id=>{
+    const unit=feature(id as FeatureId).unit;
+    return unit==='1'?'':' '+unit;
+  }):[];
 
   async function withSelectedLayers(keys: readonly DemoKey[], apply: (next: DatasetStore) => void, demo=isDemo) {
     selectionRequest.current?.abort();
@@ -351,8 +338,8 @@ export default function App() {
     catch(e){setFilterError(e instanceof Error?e.message:'Invalid target');return;}
     const show = () => { setPreview(target); setFilterError(''); setMetric(next); setMode(view); setShowImagery(false); setVisible(true); };
     if (!isDemo&&!catalogue) { show(); return; }
-    const active = FEATURES.filter(id => settings[id].enabled);
-    const extras = EXTRA_IDS.filter(id => extraApplied[id].enabled);
+    const active=plan.ranges.map(o=>o.id);
+    const extras=plan.extra.map(o=>o.id);
     void withSelectedLayers([next, ...active, ...extras], library => { setStore(library); show(); });
   }
 
@@ -390,8 +377,8 @@ export default function App() {
     setMode('relief'); setShowImagery(false); setFilterError('');
   }
 
-  const evaluationInput=useMemo(()=>({grid:GLOBAL_GRID,applied,eligibility,
-    land:landFraction?.values,minimumCoverage}),[applied,eligibility,landFraction,minimumCoverage]);
+  const evaluationInput=useMemo(()=>({plan,grid:plan.grid,applied,eligibility,
+    land:landFraction?.values,minimumCoverage}),[plan,applied,eligibility,landFraction,minimumCoverage]);
   const sessionContext={store,catalogue,countries,imagery,available,extraAvailable};
   function replaySession(text:string,done:(meta:Metadata)=>void){
     const session=decodeSession(text,sessionContext);
@@ -429,6 +416,8 @@ export default function App() {
            extraAvailable.some(id=>extraInput[id].enabled&&!extraRaster(library.rasters,id)))
           throw new Error('Missing selected dataset');
         const extras = validateExtras(extraInput, library.rasters);
+        // Verify all bindings before publishing any part of the selection.
+        compilePlan(library,next,extras,strategy);
         committed?.();
         setPreview(null);
         setStore(library);
@@ -551,7 +540,7 @@ export default function App() {
       setLibraryFolders([]);
       if(catalogue){setNativeClient(null);setLibraryMessage('Manual import mode: currently loaded rasters retained; reopen the folder to restore on-demand discovery.');}
       if(isDemo){setCountries(null);setSelectedCountries(new Set());setImagery(null);setRestrictImagery(false);setNativeClient(null);setLibraryMessage('Real dataset loaded.');}
-      if (isDemo || catalogue || files.length === 3 || files.length === 5 || !hasData || !next.rasters.has(activeRaster?.manifest.id ?? '')) {
+      if (isDemo || catalogue || plan.ranges.some(o=>!datasetFor(next,o.id)) || files.length === 3 || files.length === 5 || !hasData || !next.rasters.has(activeRaster?.manifest.id ?? '')) {
         resetObservations(availableFeatures(next)[0] ?? initialMetric);
       }
       setVisible(true);

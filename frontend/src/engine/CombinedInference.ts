@@ -11,6 +11,7 @@ export interface CombinedInference {
   readonly grid: GeographicGrid;
   readonly observationCount: number;
   evaluateAt(index: number): InferenceResult;
+  createSampler(): (index:number)=>{weight:number;score:number|null}[];
 }
 
 export function combineParameters(
@@ -29,13 +30,21 @@ export function combineParameters(
   if (new Set(active.map(o => o.parameter.id)).size !== active.length) {
     throw new Error('Duplicate active parameter');
   }
-  return {
-    grid, observationCount: active.length,
-    evaluateAt(index) {
+  // Each consumer owns its scratch. Never share a mutable evidence buffer
+  // between asynchronous scans, inspection and the live renderer.
+  function createSampler(){
+    const evidence=active.map(({weight})=>({weight,score:null as number|null}));
+    return (index:number)=>{
       if (!Number.isSafeInteger(index) || index < 0 || index >= grid.cellCount) {
         throw new RangeError('Inference cell index outside grid');
       }
-      return strategy(active.map(({parameter, weight}) => ({ score: parameter.scoreAt(index), weight })));
-    },
-  };
+      for(let j=0;j<active.length;j++)evidence[j].score=active[j].parameter.scoreAt(index);
+      return evidence;
+    };
+  }
+  const sample=createSampler();
+  return Object.freeze({
+    grid, observationCount: active.length,createSampler,
+    evaluateAt(index:number){return strategy(sample(index));}
+  });
 }
