@@ -52,3 +52,27 @@ test('demo identity is independent of lazy residency and incompatible with real 
 test('missing restricted imagery cannot silently produce unrestricted replay',()=>{
   assert.throws(()=>save({...ctx,imagery:null}),/imagery/);
 });
+
+import {createGlobalGrid} from '../src/grid/GridDefinition.ts';
+import {feature} from '../src/features/FeatureRegistry.ts';
+import {report} from '../src/engine/EvaluationRun.ts';
+test('session JSON replay reconstructs identical two-strategy analytical results',async()=>{
+  const grid=createGlobalGrid(90);
+  const context={...ctx,available:['elevation','localRelief']};
+  const settings=defaultSettings();
+  for(const id in settings)settings[id].enabled=context.available.includes(id);
+  const blank=defaultExtras();
+  const encode=s=>encodeSession(context,meta,policy,new Set(),false,s,blank);
+  const text=encode(settings);
+  const decoded=decodeSession(text,context);
+  const replay=applyDrafts(decoded.preset.drafts,defaultSettings(),context.available);
+  function analyse(s){
+    const applied=context.available.map(id=>{
+      const score=feature(id).compile(s[id].observation);
+      return {id,weight:s[id].weight,parameter:{id,grid,scoreAt:i=>score(i*150)}};
+    });
+    return report({grid,applied,eligibility:()=> 'inside',minimumCoverage:policy.minimumCoverage},
+      encode(s),true,{sensitivity:true,signal:new AbortController().signal,progress:()=>{}});
+  }
+  assert.deepEqual(await analyse(settings),await analyse(replay));
+});

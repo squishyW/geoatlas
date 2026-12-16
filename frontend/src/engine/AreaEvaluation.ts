@@ -94,7 +94,7 @@ export async function evaluateArea(input:AnalyticalInput,mode:InferenceMode,poin
   // with production normalization, avoiding subtraction of nearly equal sums.
   let omissions:ReturnType<typeof sample>[]|undefined;
   const median=new WeightedMedian();
-  const known=new AreaSum(),greater=new AreaSum(),tied=new AreaSum();
+  const known=new AreaSum(),unknown=new AreaSum(),greater=new AreaSum(),tied=new AreaSum();
   let maximum:number|null=null,unknownEligibilityCells=0;
   let last=performance.now();
   async function pause(progress:number){
@@ -119,7 +119,6 @@ export async function evaluateArea(input:AnalyticalInput,mode:InferenceMode,poin
       const fraction=land?land[i]:1;
       if(!(fraction>0&&fraction<=1))throw new Error('Invalid eligible land fraction');
       const area=full*fraction;
-      areas.eligible+=area;
       const evidence=sample(i);
       const result=strategy(evidence);
       const score=result.compatibility;
@@ -153,7 +152,7 @@ export async function evaluateArea(input:AnalyticalInput,mode:InferenceMode,poin
       }
       coverage[Math.floor(result.coverage!*4)].area+=area;
       if(!meetsEvidenceCoverage(result.coverage,minimumCoverage))areas.filtered+=area;
-      if(score===null){areas.unknown+=area;continue;}
+      if(score===null){unknown.add(area);continue;}
       known.add(area);
       if(score===0)areas.zero+=area;
       count(areas.candidates,score,area);
@@ -166,6 +165,8 @@ export async function evaluateArea(input:AnalyticalInput,mode:InferenceMode,poin
     }
   }
   areas.known=known.value;
+  areas.unknown=unknown.value;
+  areas.eligible=areas.known+areas.unknown;
   const weightedMedian=await median.select(areas.known,f=>pause(.8+.2*f));
   options.signal.throwIfAborted();
   options.progress(1);
