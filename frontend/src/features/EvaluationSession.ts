@@ -55,6 +55,7 @@ export function encodeSession(context:Context,meta:Metadata,policy:Policy,
     if(s.enabled) observations.push(id==='soilColour'?{id,weight:s.weight,hex:s.hex,sigma:s.sigma}:{id,weight:s.weight});
   }
   if(!observations.length)throw new Error('Apply at least one observation before exporting');
+  if(restrict&&!context.imagery)throw new Error('Missing active imagery domain');
   const countries=[...selected].sort((a,b)=>a-b);
   const domain={countries,countryHash:countries.length?context.countries?.sha256:null,
     imageryHash:restrict?context.imagery?.sha256:null};

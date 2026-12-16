@@ -157,10 +157,11 @@ export default function App() {
   const parameter = useMemo(() => mode==='compatibility' && preview && activeRaster
     ? activeFeature.bind(activeRaster,preview) : parameters[metric],
     [mode,preview,activeRaster,activeFeature,parameters,metric]);
-  const combined = useMemo(() => combineParameters(GLOBAL_GRID, [...METRICS.flatMap(m => {
+  const applied = useMemo(() => [...METRICS.flatMap(m => {
     const p = parameters[m];
-    return p && settings[m].enabled ? [{ parameter: p, weight: settings[m].weight }] : [];
-  }),...extraParameters.map(({parameter,weight})=>({parameter,weight}))],inferenceStrategy(strategy)), [parameters, settings,extraParameters,strategy]);
+    return p && settings[m].enabled ? [{ id:m, parameter: p, weight: settings[m].weight }] : [];
+  }),...extraParameters], [parameters,settings,extraParameters]);
+  const combined = useMemo(()=>combineParameters(GLOBAL_GRID,applied,inferenceStrategy(strategy)),[applied,strategy]);
   const index = cell ? GLOBAL_GRID.cellToIndex(cell.row, cell.column) : null;
   const fraction = index !== null && landFraction ? landFraction.values[index] : null;
   const domain = index === null ? null : domainFor(store, index);

@@ -48,3 +48,7 @@ test('demo identity is independent of lazy residency and incompatible with real 
   assert.equal(decodeSession(text,demo).meta.name,meta.name);
   assert.throws(()=>decodeSession(text,ctx),/release/);
 });
+
+test('missing restricted imagery cannot silently produce unrestricted replay',()=>{
+  assert.throws(()=>save({...ctx,imagery:null}),/imagery/);
+});
