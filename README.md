@@ -4,6 +4,12 @@ GeoAtlas is a browser-based world atlas for landscape study and post-round GeoGu
 
 See [Scientific inference](docs/INFERENCE.md) for the applied plan, sampling rules, model version and extension checklist.
 
+## Screenshot reasoning
+
+In **Observations → Scene reasoning**, record visual evidence alone or import a [linked scene](docs/SCENES.md). Review original hypotheses, edit targets and use explicit Apply. Core and supporting proposals start enabled. Speculative proposals start disabled. These categories, identification certainty and regional representativeness have no mathematical influence. The lightweight JSON preset importer remains available.
+
+Use **Data & map → Evaluation session → Export feature dictionary** with the [screenshot-analysis template](docs/SCREENSHOT_PROMPT.md). V2 sessions optionally preserve the applied scene alongside actual scientific settings and separate evaluation notes. The original scene can also be exported independently.
+
 ## Development
 
 Requires Node.js 22.12+ (or a compatible newer LTS) and npm.

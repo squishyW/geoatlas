@@ -92,3 +92,13 @@ test('draft replacement, validation failures, successful Apply and ordinary pres
   assert.equal(current.appliedScene.name,'Different');
   assert.deepEqual(provenance(current,{type:'commit',scene:current.scene}),emptyProvenance);
 });
+
+import {readFileSync} from 'node:fs';
+test('all documented examples import with the active feature registry',()=>{
+  for(const file of ['SCENES.md','SCREENSHOT_PROMPT.md']){
+    const doc=readFileSync(new URL('../../docs/'+file,import.meta.url),'utf8');
+    const examples=[...doc.matchAll(/```json\s+([\s\S]*?)```/g)];
+    assert.ok(examples.length>0);
+    for(const [,json] of examples)importScene(json,FEATURES,EXTRA_IDS);
+  }
+});

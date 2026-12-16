@@ -27,3 +27,9 @@ geoatlas-report-v1 embeds the session and model. Report generation checks the pl
 - For confidence-aware inference the minimum scientific changes are observation settings including extras, InferencePlan, CombinedInference evidence construction and Inference aggregation. Propagate any new evidence field through SmoothTiles, native job preparation and NativeTileModel, inspector clues and omission diagnostics. Version persistence and add controls only after parity tests pass. No raster pipeline changes are implied.
 
 Run the mixed-evidence plan tests, analytical and session tests, the complete frontend suite, TypeScript, production build and rendering benchmark. Compare numerical scores on equivalent inputs and pixel outputs separately.
+
+## Descriptive reasoning (Batch 4)
+
+Scene.ts validates visual evidence separately and submits all proposed targets together to JsonPreset.ts. Selection changes draft enablement only. The provenance reducer tracks original draft and applied scenes separately. The application commits reasoning after successful binding and replay verification. Inspector and session export use only the applied snapshot. FeatureDictionary.ts supplies both exported interpretation guidance and non-blocking warnings. ScenePanel.tsx displays these separately from analytical results.
+
+EvaluationSession.ts validates the optional scene in v2 independently of the applied rows. On replay only omitted drafts inherit original proposal settings and remain disabled. The scorer never reads these descriptive labels. Future mathematical reliability parameters require explicit versioned scientific inputs and independent calibration. See [scene semantics](SCENES.md).

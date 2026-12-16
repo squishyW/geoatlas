@@ -16,6 +16,10 @@ Explicit analytical area scans, exact-cell truth rank and ties, 10/25/50 km reco
 
 The [compiled inference plan](docs/INFERENCE.md) shares applied targets, scientific evaluators and source identities across map, inspector and analysis. Numerical features use a domain-independent linear response. Session v2 records model and binding identities, retaining v1 replay. Cross-path parity tests cover both strategies. Area summaries use compensated sums and a corrected weighted median boundary. Existing recipes, response mathematics and inference baselines remain unchanged.
 
+## Batch 4 — implemented
+
+[Visual scenes](docs/SCENES.md) support qualitative evidence, linked hypotheses, editable selection by class, advisory interpretation warnings and optional reasoning in v2 evaluation sessions. The dictionary includes scope guidance for external [screenshot analysis](docs/SCREENSHOT_PROMPT.md). The scientific model and historical landscape presets remain unchanged. Real-round assessment of the workflow and future confidence modelling remain pending.
+
 ## Next evaluation work — planned
 
 Continue practical NMPZ rounds with saved sessions and the analytical lock. Check browser replay against real libraries and review contradictory clues. Compare saved rounds and measure real-browser scan latency and memory. Interactive comparisons of separate candidate regions remain pending. Confidence models, alternative response curves, evidence grouping and relative heatmaps remain separate future experiments. Earlier step notes below are historical.
