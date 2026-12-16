@@ -49,7 +49,7 @@ function VisualDraft({disabled,compose}:{disabled:boolean;compose:(text:string)=
   const [description,setDescription]=useState('');
   const [scope,setScope]=useState<Visual['scope']>('immediate');
   const [certainty,setCertainty]=useState<Visual['certainty']>('medium');
-  return <details>
+  return <details className="visual-draft">
     <summary>Start a visual-only scene</summary>
     <label>Name<input value={name} maxLength={120} onChange={e=>setName(e.target.value)}/></label>
     <label>What can you see?<textarea rows={2} value={description} maxLength={1000} onChange={e=>setDescription(e.target.value)}/></label>
@@ -112,11 +112,13 @@ export default function ScenePanel({scene,appliedScene,current,appliedIds,select
           }catch(e){setError(e instanceof Error?e.message:'Cannot read scene');}
           finally{setReading(false);}
         }}/>
+      <div className="scene-import-actions">
       <button type="button" disabled={disabled||reading} onClick={()=>{setText(example);setError('');}}>Example</button>
       <button type="button" disabled={disabled||reading||!text.trim()} onClick={()=>{
         try{load(checkImporter(text,'scene'));setText('');setError('');}
         catch(e){setError(e instanceof Error?e.message:'Invalid scene');}
       }}>Load scene drafts</button>
+      </div>
       {error&&<p className="error" role="alert">{error}</p>}
       {scene&&<>
         <h3>{scene.name}</h3>{scene.notes&&<p>{scene.notes}</p>}

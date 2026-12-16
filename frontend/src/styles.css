@@ -259,3 +259,17 @@ aside { min-width:0; container-type:inline-size; }
   .coordinates, .session-actions { grid-template-columns:1fr; }
   .workspace-group > summary small { float:none; display:block; }
 }
+
+/* Small scene, library and coordinate-entry usability fixes. */
+.visual-draft label { display:block; margin-bottom:8px; }
+.visual-draft textarea, .visual-draft select, .scene-review > textarea { display:block; padding:8px; background:#101b23; color:inherit; border:1px solid #52636c; border-radius:6px; }
+.visual-draft textarea, .scene-review > textarea { resize:vertical; }
+.visual-draft > button { display:block; margin-top:10px; }
+.scene-review > textarea { margin-top:10px; }
+.scene-import-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; }
+.scene-import-actions > button { margin:0; }
+.local-library-help { margin-bottom:0; }
+.local-library-help:not([open]) > summary { margin-bottom:0; }
+.coordinate-entry label { display:block; min-width:0; }
+.coordinate-entry input { min-width:0; }
+.coordinate-entry button { width:100%; margin-top:6px; }

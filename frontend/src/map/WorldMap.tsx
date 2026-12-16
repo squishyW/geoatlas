@@ -15,13 +15,14 @@ interface Props {
   overlay: RasterOverlay | null;
   opacity: number;
   location:Location|null;
+  focusLocation:Location|null;
   clipCoast:boolean;
   coastlineFile:File|null;
 }
 const LAYER = 'geoatlas-relief';
 let protocolCounter = 0;
 
-export default function WorldMap({ onSelect, onStatus, overlay, opacity, location,clipCoast,coastlineFile }: Props) {
+export default function WorldMap({ onSelect, onStatus, overlay, opacity, location,focusLocation,clipCoast,coastlineFile }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const [readyMap, setReadyMap] = useState<maplibregl.Map | null>(null);
@@ -218,6 +219,13 @@ export default function WorldMap({ onSelect, onStatus, overlay, opacity, locatio
     const marker=new maplibregl.Marker({color:'#244d75',scale:0.75}).setLngLat([location.lon,location.lat]).addTo(readyMap);
     return ()=>{marker.remove();};
   },[readyMap,location]);
+
+  useEffect(()=>{
+    if(!readyMap||mapRef.current!==readyMap||!focusLocation||location!==focusLocation)return;
+    const {lat,lon}=focusLocation;
+    // Keep the scientific selection exact; only the Mercator camera is clamped.
+    readyMap.jumpTo({center:[lon,Math.max(-85.051129,Math.min(85.051129,lat))],zoom:Math.max(6,readyMap.getZoom())});
+  },[readyMap,focusLocation,location]);
 
   return <>
     <div ref={container} className="map" aria-label="Interactive world map"/>

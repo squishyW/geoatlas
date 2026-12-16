@@ -47,6 +47,10 @@ function escapeAttribution(value: string) {
 
 export default function App() {
   const [location, setLocation] = useState<Location | null>(null);
+  const [focusLocation,setFocusLocation]=useState<Location|null>(null);
+  const [latitude,setLatitude]=useState('');
+  const [longitude,setLongitude]=useState('');
+  const [coordinateError,setCoordinateError]=useState('');
   const [status, setStatus] = useState('Loading basemap…');
   const [sidebar, setSidebar] = useState<'observations'|'data'|'location'|'evaluation'>('observations');
   const [store, setStore] = useState(emptyStore);
@@ -662,7 +666,7 @@ export default function App() {
             </>}
           </div>}
           {!librarySupported() && <p className="muted">Remembered folders require a compatible browser (e.g. desktop Chrome or Edge). Use individual imports below.</p>}
-          <details className="advanced-settings"><summary>Local library help</summary>
+          <details className="advanced-settings local-library-help"><summary>Local library help</summary>
           <p className="muted">Choose GeoAtlasData (or its processed folder) once. The catalogue is discovered from manifests; scientific arrays load when selected. The terrain bundle and country domain remain available. Files stay on your computer.</p>
           </details>
           </details>
@@ -810,6 +814,28 @@ export default function App() {
               selectedCountries,restrictImagery,plan,appliedScene)}/>
         </div>
         <div hidden={sidebar!=='location'}>
+          <details className="workspace-group coordinate-entry" open>
+            <summary>Set exact coordinates</summary>
+            <form onSubmit={event=>{
+              event.preventDefault();
+              const lat=Number(latitude),lon=Number(longitude);
+              if(!latitude.trim()||!longitude.trim()||!Number.isFinite(lat)||!Number.isFinite(lon)||lat < -90||lat > 90||lon < -180||lon > 180){
+                setCoordinateError('Enter latitude from −90 to 90 and longitude from −180 to 180.');
+                return;
+              }
+              const next={lat,lon};
+              setCoordinateError('');
+              setLocation(next);
+              setFocusLocation(next);
+            }}>
+              <div className="coordinates">
+                <label>Latitude<input value={latitude} type="number" step="any" min={-90} max={90} required placeholder="e.g. 54.516679" onChange={event=>{setLatitude(event.target.value);setCoordinateError('');}}/></label>
+                <label>Longitude<input value={longitude} type="number" step="any" min={-180} max={180} required placeholder="e.g. -128.563842" onChange={event=>{setLongitude(event.target.value);setCoordinateError('');}}/></label>
+              </div>
+              <button type="submit" className="primary-button">Go to coordinates</button>
+              {coordinateError&&<p className="error" role="alert">{coordinateError}</p>}
+            </form>
+          </details>
            <LocationInspector scene={appliedScene} applied={{drafts:draftsFrom(settings),extraDrafts:extraApplied}} location={location} cell={cell} country={countries?selectedCountry?.name??'Unknown / unassigned':null}
              fraction={fraction} domain={domain} eligible={eligible} imagery={imageryAtLocation} result={result}
              clues={inspectorClues} values={inspectorValues} strategy={strategy} minimumCoverage={minimumCoverage} nativeDetail={useDetail} locked={locked} smoothed={Boolean(overlay?.smooth)}
@@ -817,7 +843,7 @@ export default function App() {
              interpolated={displayedValue!==null&&(mode==='combined'||mode==='compatibility')&&!showImagery?{label:mode==='combined'?'combined':metricName,score:displayedValue}:null}/>
          </div>
        </aside>
-      <div className="map-panel"><WorldMap onSelect={setLocation} onStatus={setStatus} overlay={overlay} opacity={opacity} location={location} clipCoast={clipCoast&&(isDemo||Boolean(landFraction))} coastlineFile={coastlineFile}/><div className="map-status" role="status">{isDemo?'SYNTHETIC DEMO · ':''}{status} · {overlay ? (showImagery ? 'SYNTHETIC coverage — TEST ONLY' : (mode === 'relief' ? metricName : mode === 'combined' ? 'Combined compatibility ('+strategy+')' : mode === 'coverage' ? 'Evidence coverage' : metricName + ' draft preview') + (useDetail ? ' · native detail on zoom' : overlay.smooth ? ' · smooth / 0.1° data' : ' · 0.1° cells')) : 'No visible scientific layer'}</div>
+      <div className="map-panel"><WorldMap onSelect={setLocation} onStatus={setStatus} overlay={overlay} opacity={opacity} location={location} focusLocation={focusLocation} clipCoast={clipCoast&&(isDemo||Boolean(landFraction))} coastlineFile={coastlineFile}/><div className="map-status" role="status">{isDemo?'SYNTHETIC DEMO · ':''}{status} · {overlay ? (showImagery ? 'SYNTHETIC coverage — TEST ONLY' : (mode === 'relief' ? metricName : mode === 'combined' ? 'Combined compatibility ('+strategy+')' : mode === 'coverage' ? 'Evidence coverage' : metricName + ' draft preview') + (useDetail ? ' · native detail on zoom' : overlay.smooth ? ' · smooth / 0.1° data' : ' · 0.1° cells')) : 'No visible scientific layer'}</div>
       {overlay&&!showImagery&&<div className="map-key" aria-label="Map legend">
         <strong>{mode==='relief'?metricName:mode==='coverage'?'Evidence coverage':'Compatibility'}</strong>
         <div className="map-key-gradient" style={{background:'linear-gradient(90deg, '+(mode==='relief'?activeFeature.legend:COMPATIBILITY_PALETTE).map(s=>'rgb('+s.color.join(',')+')').join(', ')+')'}}/>
