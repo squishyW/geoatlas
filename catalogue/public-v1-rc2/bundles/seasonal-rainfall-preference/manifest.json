@@ -1,0 +1,54 @@
+{
+  "id": "chelsa-v2.1-bio18-bio19-seasonal-rainfall-preference-v1",
+  "grid": {
+    "id": "global-wgs84-3600x1800",
+    "crs": "EPSG:4326",
+    "west": -180,
+    "east": 180,
+    "south": -90,
+    "north": 90,
+    "width": 3600,
+    "height": 1800
+  },
+  "layout": "north-to-south, west-to-east, row-major",
+  "dtype": "float32",
+  "byteOrder": "little",
+  "nodata": "NaN",
+  "unit": "1",
+  "file": "seasonal-rainfall-preference.f32",
+  "bytes": 25920000,
+  "sha256": "a8e587520692f6f235122d4476d11dc40c6f0c6c45aa6886c11d816815a51fe4",
+  "validCells": 6264000,
+  "source": {
+    "name": "CHELSA v2.1 BIO18/BIO19 (1981\u20132010), seasonal rainfall preference derived by GeoAtlas",
+    "reference": "https://www.chelsa-climate.org/datasets/chelsa_bioclim",
+    "baseline": "1981\u20132010",
+    "resolution": "30 arc-seconds",
+    "warmestQuarter": {
+      "variable": "BIO18",
+      "url": "https://os.zhdk.cloud.switch.ch/chelsav2/GLOBAL/climatologies/1981-2010/bio/CHELSA_bio18_1981-2010_V.2.1.tif",
+      "sha256": "27e091df90dcc39a21f80d08730716c0a76d90f11da0d45cf48b5dd7df80451f",
+      "scale": 0.1,
+      "offset": 0.0,
+      "dtype": "uint16",
+      "nodata": 65535.0,
+      "maskFlags": [
+        "nodata"
+      ]
+    },
+    "coldestQuarter": {
+      "variable": "BIO19",
+      "url": "https://os.zhdk.cloud.switch.ch/chelsav2/GLOBAL/climatologies/1981-2010/bio/CHELSA_bio19_1981-2010_V.2.1.tif",
+      "sha256": "9b8920f4d3c0b088ce3f0f7fbe17b1a656aac5fdbd14733194acb201a71ff5fa",
+      "scale": 0.1,
+      "offset": 0.0,
+      "dtype": "uint16",
+      "nodata": 65535.0,
+      "maskFlags": [
+        "nodata"
+      ]
+    }
+  },
+  "aggregation": "GDAL overlap-weighted mean of each quarter precipitation raster, decoded once; (cold-warm)/(cold+warm) of regional means",
+  "limitations": "Dimensionless contrast of mean monthly precipitation in the warmest and coldest quarters, not fixed calendar seasons or a climate classification. Both regional means must be valid and their sum positive; zero total is unknown. Source-declared gaps are excluded independently; unmarked zeros are retained as in the other CHELSA precipitation layers. If source validity footprints differ, regional means can represent different valid samples. Coarse land domain masks ocean in the app. Dry places with small nonzero rainfall can still have extreme ratios; combine with annual rainfall. Modelled 1981\u20132010 normal."
+}

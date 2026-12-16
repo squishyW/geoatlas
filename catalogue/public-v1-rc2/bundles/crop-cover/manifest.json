@@ -1,0 +1,37 @@
+{
+  "id": "copernicus-lc100-v3.0.1-2019-crop-cover",
+  "grid": {
+    "id": "global-wgs84-3600x1800",
+    "crs": "EPSG:4326",
+    "west": -180,
+    "east": 180,
+    "south": -90,
+    "north": 90,
+    "width": 3600,
+    "height": 1800
+  },
+  "layout": "north-to-south, west-to-east, row-major",
+  "dtype": "float32",
+  "byteOrder": "little",
+  "nodata": "NaN",
+  "unit": "%",
+  "file": "crop-cover.f32",
+  "bytes": 25920000,
+  "sha256": "8d3ed5593d597ee76f13588cfc8d264578ea5a867bdf638c80d95289cda37eee",
+  "validCells": 1567261,
+  "source": {
+    "name": "Copernicus LC100 v3.0.1 (2019), Crops cover fraction, adapted by GeoAtlas; CC BY 4.0",
+    "url": "https://zenodo.org/records/3939050/files/PROBAV_LC100_global_v3.0.1_2019-nrt_Crops-CoverFraction-layer_EPSG-4326.tif?download=1",
+    "sha256": "e28fbed0003fffbdb7b38ec3807239fffbb9d76e85bfa23951577e757379ada8",
+    "publishedMD5": "70fbae5079a9af854025abe33a4aecde",
+    "doi": "10.5281/zenodo.3939050",
+    "license": "CC-BY-4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "year": 2019,
+    "resolution": "100 m",
+    "nodata": 255,
+    "citation": "Buchhorn et al. (2020), Copernicus Global Land Service: Land Cover 100m: collection 3: epoch 2019: Globe, V3.0.1"
+  },
+  "aggregation": "GDAL overlap-weighted mean of valid source cover percentages in angular space",
+  "limitations": "2019 satellite-derived regional land cover estimate; not roadside visibility or present-day vegetation. Source footprint and missing samples remain unknown; zero is a valid observation. Coastal and mixed cells average available samples; not exact area-weighted coverage."
+}

@@ -1,0 +1,39 @@
+{
+  "id": "chelsa-v2.1-bio14-1981-2010",
+  "grid": {
+    "id": "global-wgs84-3600x1800",
+    "crs": "EPSG:4326",
+    "west": -180,
+    "east": 180,
+    "south": -90,
+    "north": 90,
+    "width": 3600,
+    "height": 1800
+  },
+  "layout": "north-to-south, west-to-east, row-major",
+  "dtype": "float32",
+  "byteOrder": "little",
+  "nodata": "NaN",
+  "unit": "mm/month",
+  "file": "driest-month.f32",
+  "bytes": 25920000,
+  "sha256": "612032f355364b7e78bcf24712f4992fa76636cafbf59f0dd91787c2868db9d7",
+  "validCells": 6264000,
+  "source": {
+    "name": "CHELSA v2.1 BIO14 (1981\u20132010)",
+    "url": "https://os.zhdk.cloud.switch.ch/chelsav2/GLOBAL/climatologies/1981-2010/bio/CHELSA_bio14_1981-2010_V.2.1.tif",
+    "sha256": "9871eee93986cafac449524173d8e721b340f1445035f42338e92ec6a5d3b628",
+    "reference": "https://www.chelsa-climate.org/datasets/chelsa_bioclim",
+    "baseline": "1981\u20132010",
+    "resolution": "30 arc-seconds",
+    "scale": 0.1,
+    "offset": 0.0,
+    "dtype": "uint16",
+    "nodata": null,
+    "maskFlags": [
+      "all_valid"
+    ]
+  },
+  "aggregation": "GDAL overlap-weighted mean of valid encoded samples, scale applied once",
+  "limitations": "Precipitation in driest climatological month; modelled climatological normal, not current weather. Averaging local indices is not recalculating the index from monthly regional means. Source-declared gaps remain unknown; unmarked samples treated as valid."
+}

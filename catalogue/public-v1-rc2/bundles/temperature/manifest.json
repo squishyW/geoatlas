@@ -1,0 +1,42 @@
+{
+  "id": "chelsa-v2.1-bio1-1981-2010",
+  "grid": {
+    "id": "global-wgs84-3600x1800",
+    "crs": "EPSG:4326",
+    "west": -180,
+    "east": 180,
+    "south": -90,
+    "north": 90,
+    "width": 3600,
+    "height": 1800
+  },
+  "layout": "north-to-south, west-to-east, row-major",
+  "dtype": "float32",
+  "byteOrder": "little",
+  "nodata": "NaN",
+  "unit": "\u00b0C",
+  "file": "temperature.f32",
+  "bytes": 25920000,
+  "sha256": "c9ab3b7ea0cffec10f65c4af57d8be9434a6ef80ef8cd2a008ddc1cc7d473ffd",
+  "validCells": 6264000,
+  "source": {
+    "name": "CHELSA v2.1 BIO1 (1981\u20132010)",
+    "url": "https://os.zhdk.cloud.switch.ch/chelsav2/GLOBAL/climatologies/1981-2010/bio/CHELSA_bio1_1981-2010_V.2.1.tif",
+    "sha256": "f584314e12be7cd63d0e2292f4655173030e3e547ce36a2a97ecbdabc4f87a53",
+    "license": "CC0-1.0",
+    "reference": "https://www.chelsa-climate.org/datasets/chelsa_bioclim",
+    "doi": "10.16904/envidat.332",
+    "baseline": "1981\u20132010",
+    "resolution": "30 arc-seconds",
+    "scale": 0.1,
+    "offset": -273.15,
+    "dtype": "uint16",
+    "nodata": null,
+    "effectiveNodata": 0,
+    "maskFlags": [
+      "all_valid"
+    ]
+  },
+  "aggregation": "GDAL overlap-weighted mean of valid source samples in angular grid; scale and offset applied once",
+  "limitations": "Modelled 1981\u20132010 mean annual near-surface air temperature; not current weather. Source gaps remain unknown; zero encoding is excluded when no validity metadata exists. Coastal means depend on available source samples. Aggregation smooths local extremes."
+}

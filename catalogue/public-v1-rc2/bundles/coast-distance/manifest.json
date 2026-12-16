@@ -1,0 +1,31 @@
+{
+  "id": "natural-earth-v5.1.2-coast-distance-km",
+  "grid": {
+    "id": "global-wgs84-3600x1800",
+    "crs": "EPSG:4326",
+    "west": -180,
+    "east": 180,
+    "south": -90,
+    "north": 90,
+    "width": 3600,
+    "height": 1800
+  },
+  "layout": "north-to-south, west-to-east, row-major",
+  "dtype": "float32",
+  "byteOrder": "little",
+  "nodata": "NaN",
+  "unit": "km",
+  "file": "coast-distance.f32",
+  "bytes": 25920000,
+  "sha256": "b5124f62c432719fec40e8dff651138b66b9d0d4f5cfd4f2083f2cfd48796435",
+  "validCells": 2194729,
+  "source": {
+    "name": "Natural Earth 1:10m coastline, v5.1.2 repository release",
+    "url": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_10m_coastline.geojson",
+    "sha256": "6f75ae0e0de157b14946e2255eb1f5486d9a13819032e26d4610852d296788f6",
+    "license": "Public domain",
+    "landMaskSha256": "f66ae4386618f01e86a53c7c3f669848d9623e67ca68a8755eb3bcd51b8f922d"
+  },
+  "aggregation": "Nearest densified coastline sample on unit sphere; great-circle kilometres from cell centre",
+  "limitations": "Approximate spherical distance; samples at most 5 km apart along generalized lon/lat lines. Coastal cell centres may lie offshore; small islands and coast geometry can be missing. Natural Earth includes the Caspian Sea; other inland lake shores are not included. Outside land domain remains unknown."
+}

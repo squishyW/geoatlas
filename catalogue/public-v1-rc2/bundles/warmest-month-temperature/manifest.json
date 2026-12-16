@@ -1,0 +1,40 @@
+{
+  "id": "chelsa-v2.1-bio5-1981-2010",
+  "grid": {
+    "id": "global-wgs84-3600x1800",
+    "crs": "EPSG:4326",
+    "west": -180,
+    "east": 180,
+    "south": -90,
+    "north": 90,
+    "width": 3600,
+    "height": 1800
+  },
+  "layout": "north-to-south, west-to-east, row-major",
+  "dtype": "float32",
+  "byteOrder": "little",
+  "nodata": "NaN",
+  "unit": "\u00b0C",
+  "file": "warmest-month-temperature.f32",
+  "bytes": 25920000,
+  "sha256": "d0e64a1a32afc8068e043f3d00069df2a8fdddd210d3bd1245832845f483b636",
+  "validCells": 6264000,
+  "source": {
+    "name": "CHELSA v2.1 BIO5 (1981\u20132010)",
+    "url": "https://os.zhdk.cloud.switch.ch/chelsav2/GLOBAL/climatologies/1981-2010/bio/CHELSA_bio5_1981-2010_V.2.1.tif",
+    "sha256": "9f88f80555cebeb35ae277cfdd1b5bbb11de71050bdc44e1ee0e980f9c478a8d",
+    "reference": "https://www.chelsa-climate.org/datasets/chelsa_bioclim",
+    "baseline": "1981\u20132010",
+    "resolution": "30 arc-seconds",
+    "scale": 0.1,
+    "offset": -273.15,
+    "dtype": "uint16",
+    "nodata": null,
+    "maskFlags": [
+      "all_valid"
+    ],
+    "effectiveNodata": 0
+  },
+  "aggregation": "GDAL overlap-weighted mean of valid encoded samples; scale and offset applied once",
+  "limitations": "Mean daily maximum temperature of warmest month; modelled climatological normal, not current weather. Averaging local indices is not recalculating the index from monthly regional means. Source gaps remain unknown; encoded zero is excluded when no validity metadata exists."
+}

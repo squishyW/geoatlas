@@ -1,0 +1,41 @@
+{
+  "id": "chelsa-v2.1-bio12-1981-2010",
+  "grid": {
+    "id": "global-wgs84-3600x1800",
+    "crs": "EPSG:4326",
+    "west": -180,
+    "east": 180,
+    "south": -90,
+    "north": 90,
+    "width": 3600,
+    "height": 1800
+  },
+  "layout": "north-to-south, west-to-east, row-major",
+  "dtype": "float32",
+  "byteOrder": "little",
+  "nodata": "NaN",
+  "unit": "mm/year",
+  "file": "precipitation.f32",
+  "bytes": 25920000,
+  "sha256": "f243fb7f55950b5e8f136a2b11e6270eebc6e5114c9eb05aec9bf532ad86d16b",
+  "validCells": 6264000,
+  "source": {
+    "name": "CHELSA v2.1 BIO12 (1981\u20132010)",
+    "url": "https://os.zhdk.cloud.switch.ch/chelsav2/GLOBAL/climatologies/1981-2010/bio/CHELSA_bio12_1981-2010_V.2.1.tif",
+    "sha256": "070c2309ead1ae703652e87f1ca51ba390c9ddfd9a236944528ae8b1c53a4e9a",
+    "license": "CC0-1.0",
+    "reference": "https://www.chelsa-climate.org/datasets/chelsa_bioclim",
+    "doi": "10.16904/envidat.332",
+    "baseline": "1981\u20132010",
+    "resolution": "30 arc-seconds",
+    "scale": 0.1,
+    "offset": 0.0,
+    "dtype": "uint16",
+    "nodata": null,
+    "maskFlags": [
+      "all_valid"
+    ]
+  },
+  "aggregation": "GDAL overlap-weighted mean of valid source samples in angular grid; scale applied once",
+  "limitations": "Modelled 1981\u20132010 climate normal, including snow water equivalent; not current rainfall. Source-declared gaps remain unknown; unmarked samples are treated as valid. Coastal means depend on available source samples. Very high precipitation may be limited by source encoding; aggregation smooths local extremes."
+}

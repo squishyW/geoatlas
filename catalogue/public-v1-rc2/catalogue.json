@@ -1,0 +1,1596 @@
+{
+  "schema": "geoatlas-catalogue-v1",
+  "release": "public-v1-rc2",
+  "attribution": {
+    "url": "ATTRIBUTION.md",
+    "bytes": 3986,
+    "sha256": "d7c4a27e356603d167a7feb05bfc569b88cd0a1651bcd63abb3e8b374ee02672"
+  },
+  "bundles": [
+    {
+      "id": "terrain",
+      "kind": "scientific",
+      "features": [
+        "elevation",
+        "variability",
+        "localRelief"
+      ],
+      "required": true,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/terrain/manifest.json",
+          "bytes": 7997,
+          "sha256": "da9ae3d47b2589ed7614ae1ef2dbb4060a2f07db67367f2495af1e5c40f5d64f"
+        },
+        "assets": [
+          {
+            "file": "land-relief.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "dae062ec20453ed9ab2a47e8aaec3e82aa63c0109de2b326f74b15ff34d8e3eb",
+            "url": "bundles/terrain/land-relief.f32.gz",
+            "bytes": 7972349,
+            "sha256": "1f9b706b1a1422f8845075fabd8194e74d42066717a84debdf792bad158a32ef"
+          },
+          {
+            "file": "land-fraction.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "f66ae4386618f01e86a53c7c3f669848d9623e67ca68a8755eb3bcd51b8f922d",
+            "url": "bundles/terrain/land-fraction.f32.gz",
+            "bytes": 294841,
+            "sha256": "5846c5d7fb96826feb487080f9c2a903adc3c5f655b9cbf69f11e4975641a9e8"
+          },
+          {
+            "file": "terrain-std.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "28aeb9c703cff2550acd5c48a340a6c9beb912aa162b69a9783c2237d559b23a",
+            "url": "bundles/terrain/terrain-std.f32.gz",
+            "bytes": 8084327,
+            "sha256": "4b504ee549ad96255a4b3a56477dff621ad1d03a1d7aefce21f64ad6375f6832"
+          },
+          {
+            "file": "terrain-range.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "b005749611a1f94de92e55ae25418c5c1c3244616021a9c6da6ecb36fb3530cc",
+            "url": "bundles/terrain/terrain-range.f32.gz",
+            "bytes": 7710414,
+            "sha256": "22e90bfa5fe47d4176e19698dad649b818741f802d269c8b27c5650682e3a333"
+          }
+        ]
+      },
+      "nativeLevels": []
+    },
+    {
+      "id": "tree-cover",
+      "kind": "scientific",
+      "features": [
+        "treeCover"
+      ],
+      "required": false,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/tree-cover/manifest.json",
+          "bytes": 1678,
+          "sha256": "fccc9fe33256b3bb8de9b8e805cad041ccb54eaaf0b6a4389b6c5acf0afc442a"
+        },
+        "assets": [
+          {
+            "file": "tree-cover.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "6e77a60364054f39331eba7b5467c380837cdfb683f55e766f6aa7a620558ea6",
+            "url": "bundles/tree-cover/tree-cover.f32.gz",
+            "bytes": 4872223,
+            "sha256": "a798cc9257d669a20968646157997b0e927c3934dcac5759dba0b5ec8f8992f4"
+          }
+        ]
+      },
+      "nativeLevels": []
+    },
+    {
+      "id": "bare-cover",
+      "kind": "scientific",
+      "features": [
+        "bareCover"
+      ],
+      "required": false,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/bare-cover/manifest.json",
+          "bytes": 1678,
+          "sha256": "c623d5dc659245b74e52efb720f3684d53927f730130a71a375f5b8f568e6001"
+        },
+        "assets": [
+          {
+            "file": "bare-cover.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "e0cd14a1a6b6531f6dd87b77ac90538f334ae08d5728b5117787b976ddffd170",
+            "url": "bundles/bare-cover/bare-cover.f32.gz",
+            "bytes": 5146452,
+            "sha256": "1bd214db9258d7f95f621c5d305b6173c24fa250e53b5eeaf938c41dce949d88"
+          }
+        ]
+      },
+      "nativeLevels": []
+    },
+    {
+      "id": "grass-cover",
+      "kind": "scientific",
+      "features": [
+        "grassCover"
+      ],
+      "required": false,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/grass-cover/manifest.json",
+          "bytes": 1682,
+          "sha256": "97c6803de472847598f7b7b4c293a4d7a850a00330a01cdd767bbd22cc592687"
+        },
+        "assets": [
+          {
+            "file": "grass-cover.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "e6a4e70c9d224a6206a1a16402d28987e9b2cc13c450177aaf34bf37bb80dc14",
+            "url": "bundles/grass-cover/grass-cover.f32.gz",
+            "bytes": 5426530,
+            "sha256": "d7104f63588233e8fe59be55d3b838c1dbf7ac49d953247f7d7cd7d7b42a597d"
+          }
+        ]
+      },
+      "nativeLevels": []
+    },
+    {
+      "id": "crop-cover",
+      "kind": "scientific",
+      "features": [
+        "cropCover"
+      ],
+      "required": false,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/crop-cover/manifest.json",
+          "bytes": 1680,
+          "sha256": "3487a938da19648381000951c382cf969ad01dacc4a586fb1e848ea2aa91bf81"
+        },
+        "assets": [
+          {
+            "file": "crop-cover.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "8d3ed5593d597ee76f13588cfc8d264578ea5a867bdf638c80d95289cda37eee",
+            "url": "bundles/crop-cover/crop-cover.f32.gz",
+            "bytes": 3684664,
+            "sha256": "9db407fbc7a838c2df57491def832229245c615f2924ea19fec89fb63992224c"
+          }
+        ]
+      },
+      "nativeLevels": []
+    },
+    {
+      "id": "needleleaf-forest",
+      "kind": "scientific",
+      "features": [
+        "needleleafForest"
+      ],
+      "required": false,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/needleleaf-forest/manifest.json",
+          "bytes": 1847,
+          "sha256": "fe97305ce885870d5f66bf0d0e47808ebe9450663b8fba641f7379bb37ea4868"
+        },
+        "assets": [
+          {
+            "file": "needleleaf-forest.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "e885a2789ceef026309b19902f2bd40ba2400340d91d0c2e7573132471c2e817",
+            "url": "bundles/needleleaf-forest/needleleaf-forest.f32.gz",
+            "bytes": 1999429,
+            "sha256": "9bd0274b54a0177816d3bc8f93059d232ba9afd98806d4034077e1fbce3237bb"
+          }
+        ]
+      },
+      "nativeLevels": []
+    },
+    {
+      "id": "broadleaf-forest",
+      "kind": "scientific",
+      "features": [
+        "broadleafForest"
+      ],
+      "required": false,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/broadleaf-forest/manifest.json",
+          "bytes": 1845,
+          "sha256": "3e0b212a93675243fd65221c67096a5a68a51fb0bcf661153538dbb2fcc24817"
+        },
+        "assets": [
+          {
+            "file": "broadleaf-forest.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "dcc7e8076c3b9c9469cb25ff4ffe52157d1162d19ad962f56870df623e1d4457",
+            "url": "bundles/broadleaf-forest/broadleaf-forest.f32.gz",
+            "bytes": 2635235,
+            "sha256": "c33fe87f4971690223c361ae454a369b336c4b05108c750bd015f75443282691"
+          }
+        ]
+      },
+      "nativeLevels": []
+    },
+    {
+      "id": "evergreen-needleleaf",
+      "kind": "scientific",
+      "features": [
+        "evergreenNeedleleaf"
+      ],
+      "required": false,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/evergreen-needleleaf/manifest.json",
+          "bytes": 1829,
+          "sha256": "8eac3bc5e1b5d32885f7cbd39faf117887a5222f0dfc1b2b3a9f78f96ddc4498"
+        },
+        "assets": [
+          {
+            "file": "evergreen-needleleaf.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "5e17ce6511ebc20b6ea52b6123181d78a81049f15a0396591f16be154074953c",
+            "url": "bundles/evergreen-needleleaf/evergreen-needleleaf.f32.gz",
+            "bytes": 1694454,
+            "sha256": "b65db431cef3212a69bb15c2b4a13799528a916f329e14b62a32141f927ff750"
+          }
+        ]
+      },
+      "nativeLevels": []
+    },
+    {
+      "id": "deciduous-needleleaf",
+      "kind": "scientific",
+      "features": [
+        "deciduousNeedleleaf"
+      ],
+      "required": false,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/deciduous-needleleaf/manifest.json",
+          "bytes": 1829,
+          "sha256": "b8b655c0bf9628f933d6a96993c42e2864460e9ed709078cd9db59bf91971ab0"
+        },
+        "assets": [
+          {
+            "file": "deciduous-needleleaf.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "eaf2a33a8cf88791e0c16bc89ccb6e19329adc2cb243a231c500d9ea3f81015a",
+            "url": "bundles/deciduous-needleleaf/deciduous-needleleaf.f32.gz",
+            "bytes": 681902,
+            "sha256": "ad1cf8e2f21dde899f2902ebe528bcb99555cd5e4db4df68bb8eb36d87280fcf"
+          }
+        ]
+      },
+      "nativeLevels": []
+    },
+    {
+      "id": "evergreen-broadleaf",
+      "kind": "scientific",
+      "features": [
+        "evergreenBroadleaf"
+      ],
+      "required": false,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/evergreen-broadleaf/manifest.json",
+          "bytes": 1827,
+          "sha256": "1f24fcdf518bdc45ebc08fe25185583740b7466f8989ceeaa14404579229a9bf"
+        },
+        "assets": [
+          {
+            "file": "evergreen-broadleaf.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "a141265d68ca5fe6cbb8a8b56efd1c65d3d4101cc0f26041087c733694084889",
+            "url": "bundles/evergreen-broadleaf/evergreen-broadleaf.f32.gz",
+            "bytes": 1051612,
+            "sha256": "bc39132d569938a21caae5c6bf06f3eaf21ce2d50882d96d80ecac3769b259c8"
+          }
+        ]
+      },
+      "nativeLevels": []
+    },
+    {
+      "id": "deciduous-broadleaf",
+      "kind": "scientific",
+      "features": [
+        "deciduousBroadleaf"
+      ],
+      "required": false,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/deciduous-broadleaf/manifest.json",
+          "bytes": 1827,
+          "sha256": "5968b8617643321311c9f0a4d9207f4cb082082273cdf67a3d2c8c26c9cf408a"
+        },
+        "assets": [
+          {
+            "file": "deciduous-broadleaf.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "de076f1ee896d7ed36abacdb465d3429ca7ede72402a3c38d4e2c81f887597e6",
+            "url": "bundles/deciduous-broadleaf/deciduous-broadleaf.f32.gz",
+            "bytes": 2144180,
+            "sha256": "f4f6e07c48d5882864228db68589e934037c8af8509dbc99f5899762cb2fb917"
+          }
+        ]
+      },
+      "nativeLevels": []
+    },
+    {
+      "id": "mixed-forest",
+      "kind": "scientific",
+      "features": [
+        "mixedForest"
+      ],
+      "required": false,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/mixed-forest/manifest.json",
+          "bytes": 1813,
+          "sha256": "84a34a5b5680c75ea6b2d507f3da62844f54d487485047631a6f3dac341d493b"
+        },
+        "assets": [
+          {
+            "file": "mixed-forest.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "1bcfe17b18b3ee9d0ba16e345c0a55d5cd7119be14aa960bb7c5cd64ffed8de2",
+            "url": "bundles/mixed-forest/mixed-forest.f32.gz",
+            "bytes": 1171398,
+            "sha256": "450b6513843632943817a68fe55173e77c6403d22e1c5b326abab785bed21546"
+          }
+        ]
+      },
+      "nativeLevels": []
+    },
+    {
+      "id": "precipitation",
+      "kind": "scientific",
+      "features": [
+        "precipitation"
+      ],
+      "required": false,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/precipitation/manifest.json",
+          "bytes": 1613,
+          "sha256": "05712fecb9c3f42b2cf33c350280f6ed9970b2d7d6fe9cebef830bffba21e53e"
+        },
+        "assets": [
+          {
+            "file": "precipitation.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "f243fb7f55950b5e8f136a2b11e6270eebc6e5114c9eb05aec9bf532ad86d16b",
+            "url": "bundles/precipitation/precipitation.f32.gz",
+            "bytes": 22011712,
+            "sha256": "c4e5477e1d076a8370e007f8120013c593e1607a3bf7374e3de56d5a91e411ed"
+          }
+        ]
+      },
+      "nativeLevels": []
+    },
+    {
+      "id": "temperature",
+      "kind": "scientific",
+      "features": [
+        "temperature"
+      ],
+      "required": false,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/temperature/manifest.json",
+          "bytes": 1595,
+          "sha256": "5af83f9721d6a22fc1496e5f9214d60d85b9db22c72138cad5cf58de0e2e01a0"
+        },
+        "assets": [
+          {
+            "file": "temperature.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "c9ab3b7ea0cffec10f65c4af57d8be9434a6ef80ef8cd2a008ddc1cc7d473ffd",
+            "url": "bundles/temperature/temperature.f32.gz",
+            "bytes": 13221849,
+            "sha256": "aa2b3f91653d1ff931eb7d91d7c7b272b109fef67ebcc3a59e6b5f6d0e793a4d"
+          }
+        ]
+      },
+      "nativeLevels": []
+    },
+    {
+      "id": "seasonal-rainfall-preference",
+      "kind": "scientific",
+      "features": [
+        "seasonalRainfallPreference"
+      ],
+      "required": false,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/seasonal-rainfall-preference/manifest.json",
+          "bytes": 2471,
+          "sha256": "0dcb441b721d951baf2c1ac52a4d7ef32a0a69303206b7f99f0bd4dc15d0ef1e"
+        },
+        "assets": [
+          {
+            "file": "seasonal-rainfall-preference.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "a8e587520692f6f235122d4476d11dc40c6f0c6c45aa6886c11d816815a51fe4",
+            "url": "bundles/seasonal-rainfall-preference/seasonal-rainfall-preference.f32.gz",
+            "bytes": 22777848,
+            "sha256": "b1b34c9ce4152c449445bceff7c819d3b72b013b544c77734881c59b6198be53"
+          }
+        ]
+      },
+      "nativeLevels": []
+    },
+    {
+      "id": "warmest-month-temperature",
+      "kind": "scientific",
+      "features": [
+        "warmestMonthTemperature"
+      ],
+      "required": false,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/warmest-month-temperature/manifest.json",
+          "bytes": 1543,
+          "sha256": "7a5ad58b1324019dea93152f341e4c3f7a0baa66364e4b9a43ab701e57e7a8ea"
+        },
+        "assets": [
+          {
+            "file": "warmest-month-temperature.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "d0e64a1a32afc8068e043f3d00069df2a8fdddd210d3bd1245832845f483b636",
+            "url": "bundles/warmest-month-temperature/warmest-month-temperature.f32.gz",
+            "bytes": 12607664,
+            "sha256": "c09649998becd8da1b0fab6c3c888d885bb1e38d4796b1a41510a965647db4b7"
+          }
+        ]
+      },
+      "nativeLevels": []
+    },
+    {
+      "id": "coldest-month-temperature",
+      "kind": "scientific",
+      "features": [
+        "coldestMonthTemperature"
+      ],
+      "required": false,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/coldest-month-temperature/manifest.json",
+          "bytes": 1543,
+          "sha256": "c06e248a6f78a11e6af5750f6694bc52d49b6cad244b48888eb71aea4a0bf97d"
+        },
+        "assets": [
+          {
+            "file": "coldest-month-temperature.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "1bdcb37e26a48c27ba72ed79c89e600f0d19777a6d898ed59b623488cb71d21f",
+            "url": "bundles/coldest-month-temperature/coldest-month-temperature.f32.gz",
+            "bytes": 14609861,
+            "sha256": "af8359a953c07c65b859661ade7ef92ead561f9b261560d899d2a82431444cfa"
+          }
+        ]
+      },
+      "nativeLevels": []
+    },
+    {
+      "id": "shrub-cover",
+      "kind": "scientific",
+      "features": [
+        "shrubCover"
+      ],
+      "required": false,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/shrub-cover/manifest.json",
+          "bytes": 1682,
+          "sha256": "f2748724aa41fa7ba3d91e67e4aaf36b053a663a5897e9d1cb4a413c194cf1e7"
+        },
+        "assets": [
+          {
+            "file": "shrub-cover.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "4400187b170f8f571aa5c6763fd62e21764eb70445608d99e67141d31ca51eea",
+            "url": "bundles/shrub-cover/shrub-cover.f32.gz",
+            "bytes": 5511097,
+            "sha256": "68ec0eaf1b7b5926f0c46f3dc6810c356ac4b7287e34c33b495fd449eec86fbd"
+          }
+        ]
+      },
+      "nativeLevels": []
+    },
+    {
+      "id": "built-up-cover",
+      "kind": "scientific",
+      "features": [
+        "builtUpCover"
+      ],
+      "required": false,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/built-up-cover/manifest.json",
+          "bytes": 1692,
+          "sha256": "d8a5486f9ad71e733982d8a56d3e027e33a000c439eb99a398df46a009881620"
+        },
+        "assets": [
+          {
+            "file": "built-up-cover.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "07de28c541b161e8465bf2562944778a11af6be2eaebb02ad48fcdd33e63af7e",
+            "url": "bundles/built-up-cover/built-up-cover.f32.gz",
+            "bytes": 2945502,
+            "sha256": "23ef69d90ea261b292daabb73cbaac5e13abeb664d42602c076db64a447274f3"
+          }
+        ]
+      },
+      "nativeLevels": []
+    },
+    {
+      "id": "coast-distance",
+      "kind": "scientific",
+      "features": [
+        "coastDistance"
+      ],
+      "required": false,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/coast-distance/manifest.json",
+          "bytes": 1407,
+          "sha256": "e0e127366b5fbc8a64d9723d3aa267f867609572e18039d8eac8c081a111fd5f"
+        },
+        "assets": [
+          {
+            "file": "coast-distance.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "b5124f62c432719fec40e8dff651138b66b9d0d4f5cfd4f2083f2cfd48796435",
+            "url": "bundles/coast-distance/coast-distance.f32.gz",
+            "bytes": 8054519,
+            "sha256": "27b15f166038605d55d9c457973932c61d6443e429bb07d6a8be1eeac603e921"
+          }
+        ]
+      },
+      "nativeLevels": []
+    },
+    {
+      "id": "temperature-range",
+      "kind": "scientific",
+      "features": [
+        "temperatureRange"
+      ],
+      "required": false,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/temperature-range/manifest.json",
+          "bytes": 1455,
+          "sha256": "01bdc0eac79a9ba768b503ca3a941601812659cd8b67b6949e2ed552b4182871"
+        },
+        "assets": [
+          {
+            "file": "temperature-range.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "f63678da5b066e973b04b00cff8a8ff5e6798caae5237b1c0c28348e4f7eb723",
+            "url": "bundles/temperature-range/temperature-range.f32.gz",
+            "bytes": 18328237,
+            "sha256": "408b899716643aafbf83f37836c210530f35122ea9bf47bced3a147052894c18"
+          }
+        ]
+      },
+      "nativeLevels": []
+    },
+    {
+      "id": "precipitation-seasonality",
+      "kind": "scientific",
+      "features": [
+        "precipitationSeasonality"
+      ],
+      "required": false,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/precipitation-seasonality/manifest.json",
+          "bytes": 1492,
+          "sha256": "b314c8865e446b5678dd29831396e3d6ed6485965160b4d8074ddba3ec7192f3"
+        },
+        "assets": [
+          {
+            "file": "precipitation-seasonality.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "1fcca9d6f1f6fa2b13af646b90da15c156d2290551a2973d61fda5bb28caee95",
+            "url": "bundles/precipitation-seasonality/precipitation-seasonality.f32.gz",
+            "bytes": 21646646,
+            "sha256": "d83818a5c9fb5fa1a40826e7dd508df4529c0db6c49c26b89f1cb6ce07c43b39"
+          }
+        ]
+      },
+      "nativeLevels": []
+    },
+    {
+      "id": "driest-month",
+      "kind": "scientific",
+      "features": [
+        "driestMonth"
+      ],
+      "required": false,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/driest-month/manifest.json",
+          "bytes": 1474,
+          "sha256": "a8f9e16e4b0abe32ad0a59d8020d10169dad71052272e036cd66d6fd9885ce0c"
+        },
+        "assets": [
+          {
+            "file": "driest-month.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "612032f355364b7e78bcf24712f4992fa76636cafbf59f0dd91787c2868db9d7",
+            "url": "bundles/driest-month/driest-month.f32.gz",
+            "bytes": 20573122,
+            "sha256": "75c97bbaab219121d8a4dc8ca5d98535405d83912602e798ffcb5dd1defd75c6"
+          }
+        ]
+      },
+      "nativeLevels": []
+    },
+    {
+      "id": "red-soil",
+      "kind": "scientific",
+      "features": [
+        "redSoil"
+      ],
+      "required": false,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/red-soil/manifest.json",
+          "bytes": 1997,
+          "sha256": "50c800c3a2de30d7d11aef428ab0534e8e2868521e767f8dcf69531ca09fe12c"
+        },
+        "assets": [
+          {
+            "file": "red-soil.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "7da16cd771af00910f7c0352e4e09d61e630264cb2e25aff9d047941e95606a5",
+            "url": "bundles/red-soil/red-soil.f32.gz",
+            "bytes": 1839859,
+            "sha256": "1cf184e93dfb22589a650c9ff8d7567bc85e9932f29200db7351ab059840c0c6"
+          }
+        ]
+      },
+      "nativeLevels": []
+    },
+    {
+      "id": "yellow-soil",
+      "kind": "scientific",
+      "features": [
+        "yellowSoil"
+      ],
+      "required": false,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/yellow-soil/manifest.json",
+          "bytes": 2002,
+          "sha256": "d3fd5d7ebc1cdb9ef9bd48817cb92a4acde7bf18e7417d60512152cc0923099e"
+        },
+        "assets": [
+          {
+            "file": "yellow-soil.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "e58d37f90ec92c65b2f9f1e5d016f909088e112337f61ee941471760326ef0d0",
+            "url": "bundles/yellow-soil/yellow-soil.f32.gz",
+            "bytes": 1745707,
+            "sha256": "5eaa9d7a81fd072e09c00a14086ae586bceb25093dd49ccaabcaa59c47b32d5d"
+          }
+        ]
+      },
+      "nativeLevels": []
+    },
+    {
+      "id": "hematite",
+      "kind": "scientific",
+      "features": [
+        "hematite"
+      ],
+      "required": false,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/hematite/manifest.json",
+          "bytes": 1908,
+          "sha256": "cf1d11a5446a316a8404e83eff3569111f32cc6d4664545f75296c11a361e0d0"
+        },
+        "assets": [
+          {
+            "file": "hematite.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "beac874478a4d0159e1cf0643a8624b21267be1ea22aa726bbda40442dba545b",
+            "url": "bundles/hematite/hematite.f32.gz",
+            "bytes": 2401692,
+            "sha256": "afe2051e64582b2d13a104efe6b193d0087446908684bf087a352ca5a6c9ab81"
+          }
+        ]
+      },
+      "nativeLevels": []
+    },
+    {
+      "id": "goethite",
+      "kind": "scientific",
+      "features": [
+        "goethite"
+      ],
+      "required": false,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/goethite/manifest.json",
+          "bytes": 1917,
+          "sha256": "e471ab627a165c905131fb2abf9a5c856258b3f76a0efc348e831929b769bfa6"
+        },
+        "assets": [
+          {
+            "file": "goethite.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "308307bf2b94a1e38fad0e6db16f56b6332e74dda5678a035017e9ce25d9cb00",
+            "url": "bundles/goethite/goethite.f32.gz",
+            "bytes": 2317531,
+            "sha256": "92214237bd72e378d75f9deb8dbead81b1ef26c18cbfc1cb48f61dcaf6dee821"
+          }
+        ]
+      },
+      "nativeLevels": []
+    },
+    {
+      "id": "soil-clay",
+      "kind": "scientific",
+      "features": [
+        "soilClay"
+      ],
+      "required": false,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/soil-clay/manifest.json",
+          "bytes": 1720,
+          "sha256": "c4884006c0b831aea972d7559075de0cfc3f4f4edced246699a385439f96ea4b"
+        },
+        "assets": [
+          {
+            "file": "soil-clay.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "5b64d23663c7565d8bf0abfeaee335a8b35697ba0a7324d3680a2c974b8be8c2",
+            "url": "bundles/soil-clay/soil-clay.f32.gz",
+            "bytes": 1019052,
+            "sha256": "d9137cb324f33ce1691d7d04de794d891a02dfd72c4670e7536bf593ee8437aa"
+          }
+        ]
+      },
+      "nativeLevels": []
+    },
+    {
+      "id": "soil-silt",
+      "kind": "scientific",
+      "features": [
+        "soilSilt"
+      ],
+      "required": false,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/soil-silt/manifest.json",
+          "bytes": 1720,
+          "sha256": "527efb87dd09f7ef3058f5a0b2f1eb234687c8ab60b663796c21d26f4a4ba607"
+        },
+        "assets": [
+          {
+            "file": "soil-silt.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "819986ab1b41d9b883a0aa6eccfbb4255d7e32d12e9cabadd18bde667d3519f2",
+            "url": "bundles/soil-silt/soil-silt.f32.gz",
+            "bytes": 1032945,
+            "sha256": "6388a5eca936fd19f60eff1899963edcd068dda2eb0042e7a526df9179394eaa"
+          }
+        ]
+      },
+      "nativeLevels": []
+    },
+    {
+      "id": "soil-sand",
+      "kind": "scientific",
+      "features": [
+        "soilSand"
+      ],
+      "required": false,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/soil-sand/manifest.json",
+          "bytes": 1720,
+          "sha256": "1e7f54f97efa39b9aaae9aa95588b14b8310c42570768f2f7a6eb1f8d74bdaf3"
+        },
+        "assets": [
+          {
+            "file": "soil-sand.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "dc459886f69b6576c076d6245cb9d6f6dc84dffbd6d77e2e6a7b0f0adc5500af",
+            "url": "bundles/soil-sand/soil-sand.f32.gz",
+            "bytes": 976697,
+            "sha256": "a551daad7b5232ecc3a28cd3be92e496de4973eb3b777d023c02a0e1779b03c3"
+          }
+        ]
+      },
+      "nativeLevels": []
+    },
+    {
+      "id": "calcite",
+      "kind": "scientific",
+      "features": [
+        "calcite"
+      ],
+      "required": false,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/calcite/manifest.json",
+          "bytes": 1914,
+          "sha256": "89aaa2516e2017bb59fba327c535182dd9af34a24675193a335297b643604949"
+        },
+        "assets": [
+          {
+            "file": "calcite.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "83ac5967cd9c6d7112264c222f85884f704192a45ba8270c57a174092b7a5b77",
+            "url": "bundles/calcite/calcite.f32.gz",
+            "bytes": 2199599,
+            "sha256": "323da62ac7b718d749346a3f692964ef75c583a609da84ebb886f3623636dd43"
+          }
+        ]
+      },
+      "nativeLevels": []
+    },
+    {
+      "id": "kaolinite",
+      "kind": "scientific",
+      "features": [
+        "kaolinite"
+      ],
+      "required": false,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/kaolinite/manifest.json",
+          "bytes": 1911,
+          "sha256": "167d5b1065fde3cbeab67c4d1c19033b0ad7b59506f3a182d2b107e348e5ac2a"
+        },
+        "assets": [
+          {
+            "file": "kaolinite.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "e17f6e46989d7d0d6dfe38692c07d3acd036b645540c3a135b59579d08a764bc",
+            "url": "bundles/kaolinite/kaolinite.f32.gz",
+            "bytes": 2376167,
+            "sha256": "9b5bc4acaa0e511826a9086a5aefbc6377f0faa4655a95a2e753cf6bc1660e61"
+          }
+        ]
+      },
+      "nativeLevels": []
+    },
+    {
+      "id": "quartz",
+      "kind": "scientific",
+      "features": [
+        "quartz"
+      ],
+      "required": false,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/quartz/manifest.json",
+          "bytes": 1911,
+          "sha256": "f808e7709f7c7b099945bd26675228c7f2c32aec4a6827029eb84ba27d334119"
+        },
+        "assets": [
+          {
+            "file": "quartz.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "d6b843277b3974d74fee9029ded0094da04104f1587f855da3ba6f050891d854",
+            "url": "bundles/quartz/quartz.f32.gz",
+            "bytes": 2414256,
+            "sha256": "40ced1a14b3a52ce46625db8668a996b3a6be8a6001149dbab81eadfcf2259fa"
+          }
+        ]
+      },
+      "nativeLevels": []
+    },
+    {
+      "id": "gypsum",
+      "kind": "scientific",
+      "features": [
+        "gypsum"
+      ],
+      "required": false,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/gypsum/manifest.json",
+          "bytes": 1911,
+          "sha256": "e07fd884159d50b404b23f1648d6ee0f57291cd13e451c0180f79a7d7f7a4cd9"
+        },
+        "assets": [
+          {
+            "file": "gypsum.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "b4b3249c27b52ed43c99fea61d906fc7f6ff31cd895bef0a15f0b99f125f1ef4",
+            "url": "bundles/gypsum/gypsum.f32.gz",
+            "bytes": 234567,
+            "sha256": "587a9d3dddb7dd07fb7730b64d6a50659f413bf7fdc3da8e60bfb35e189e798b"
+          }
+        ]
+      },
+      "nativeLevels": []
+    },
+    {
+      "id": "smectite",
+      "kind": "scientific",
+      "features": [
+        "smectite"
+      ],
+      "required": false,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/smectite/manifest.json",
+          "bytes": 1908,
+          "sha256": "a86e2627a48b27c439a7d0486e4b1f39b1254e50c2e05a27fe5b38cd62f14e73"
+        },
+        "assets": [
+          {
+            "file": "smectite.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "a84f809f476120851292a83d2b4ad6096f87982ffb7488df89c1158ce600ad87",
+            "url": "bundles/smectite/smectite.f32.gz",
+            "bytes": 2150460,
+            "sha256": "0c4707bbfeb880fff7acb7f2ae9fa20e4a108a5a505581f2b6262e35e072cb5a"
+          }
+        ]
+      },
+      "nativeLevels": []
+    },
+    {
+      "id": "feldspars",
+      "kind": "scientific",
+      "features": [
+        "feldspars"
+      ],
+      "required": false,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/feldspars/manifest.json",
+          "bytes": 1920,
+          "sha256": "56601d289b21e38c359f7d2aabbe3d6eef545e0e216ca6f74317e949d86e3510"
+        },
+        "assets": [
+          {
+            "file": "feldspars.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "4df0000f062adc9a34f1c8d2e09e4a499135737938af8b3cdf9afa68954b1bd4",
+            "url": "bundles/feldspars/feldspars.f32.gz",
+            "bytes": 2444851,
+            "sha256": "738a141f1efecec59a9abc434a1497c04aec37ff33075eb842684436e43c1c57"
+          }
+        ]
+      },
+      "nativeLevels": []
+    },
+    {
+      "id": "illite",
+      "kind": "scientific",
+      "features": [
+        "illite"
+      ],
+      "required": false,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/illite/manifest.json",
+          "bytes": 1902,
+          "sha256": "afc5aa932b75ba32a1611c7fd4ff0247cc0a4523d586f568079e77f2fa86d6e4"
+        },
+        "assets": [
+          {
+            "file": "illite.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "272342ee01a73fd8bd87686eca1dad87542008d6f14ae578bb3a8870154db354",
+            "url": "bundles/illite/illite.f32.gz",
+            "bytes": 2419345,
+            "sha256": "421290f53edff66d76d3ff3f10d404bba6d0b7682a521b5c69e1540831b53072"
+          }
+        ]
+      },
+      "nativeLevels": []
+    },
+    {
+      "id": "chlorite",
+      "kind": "scientific",
+      "features": [
+        "chlorite"
+      ],
+      "required": false,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/chlorite/manifest.json",
+          "bytes": 1917,
+          "sha256": "10bad986ca2e023771c782397a86fe404eb1b7ad6ad64edc259f1c605e58fe5a"
+        },
+        "assets": [
+          {
+            "file": "chlorite.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "ed93b140115bd0b4b8f7e14a493bc0630b1c7444aea3c5d6b3c0593e36d9eca0",
+            "url": "bundles/chlorite/chlorite.f32.gz",
+            "bytes": 2435678,
+            "sha256": "157eed3722541d35230d86ad025be2bae73441afb13a1c31b9fca7af04c0c838"
+          }
+        ]
+      },
+      "nativeLevels": []
+    },
+    {
+      "id": "vermiculite",
+      "kind": "scientific",
+      "features": [
+        "vermiculite"
+      ],
+      "required": false,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/vermiculite/manifest.json",
+          "bytes": 1917,
+          "sha256": "e91d66d3422423f1dffba98eefb2768431db85bb9b368f968a2a26c031e182b2"
+        },
+        "assets": [
+          {
+            "file": "vermiculite.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "74c19650f3e4d1a310c90f8be588b84d1d228be7414c4f9054f0f3f6c8566225",
+            "url": "bundles/vermiculite/vermiculite.f32.gz",
+            "bytes": 2082515,
+            "sha256": "a4c636d6c1e9c78ac338162b54c1977c1765ae5d1044737347623288be9e403e"
+          }
+        ]
+      },
+      "nativeLevels": []
+    },
+    {
+      "id": "mica",
+      "kind": "scientific",
+      "features": [
+        "mica"
+      ],
+      "required": false,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/mica/manifest.json",
+          "bytes": 1896,
+          "sha256": "04c463d80ca9a7b1d741bf348cef361fc25c7cc4b28335a876afffcb9c33197e"
+        },
+        "assets": [
+          {
+            "file": "mica.f32",
+            "encoding": "gzip",
+            "decodedBytes": 25920000,
+            "decodedSha256": "6833461a1abc7bb2c35afbcea6d08d9d30f8bc63d1fcd25328175249d0e12511",
+            "url": "bundles/mica/mica.f32.gz",
+            "bytes": 2389484,
+            "sha256": "2b58d695bc63302c05176368c4c1fb82436dda833295cb06a48c15b6eefacbb2"
+          }
+        ]
+      },
+      "nativeLevels": []
+    },
+    {
+      "id": "countries",
+      "kind": "countries",
+      "features": [],
+      "required": false,
+      "overview": {
+        "grid": {
+          "id": "global-wgs84-3600x1800",
+          "crs": "EPSG:4326",
+          "west": -180,
+          "east": 180,
+          "south": -90,
+          "north": 90,
+          "width": 3600,
+          "height": 1800
+        },
+        "resolutionDegrees": 0.1,
+        "manifest": {
+          "url": "bundles/countries/manifest.json",
+          "bytes": 23273,
+          "sha256": "fc039581e5727819e2c13eb80bed368ed6c259420c34917078be955d8acc2cf8"
+        },
+        "assets": [
+          {
+            "file": "countries.u16",
+            "encoding": "gzip",
+            "decodedBytes": 12960000,
+            "decodedSha256": "12a0db59e0df5ef9163f5a1bb15703480c0e46eb8f8a06725218f29c82d10ad0",
+            "url": "bundles/countries/countries.u16.gz",
+            "bytes": 98273,
+            "sha256": "ff2986057d8c627612e8dca2386cde6e5ad7cb4dc41d9aafc077ef20a70c1bf9"
+          }
+        ]
+      },
+      "nativeLevels": []
+    }
+  ]
+}

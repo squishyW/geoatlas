@@ -1,0 +1,43 @@
+{
+  "id": "j2014-c2-goethite-v1",
+  "grid": {
+    "id": "global-wgs84-3600x1800",
+    "crs": "EPSG:4326",
+    "west": -180,
+    "east": 180,
+    "south": -90,
+    "north": 90,
+    "width": 3600,
+    "height": 1800
+  },
+  "layout": "north-to-south, west-to-east, row-major",
+  "dtype": "float32",
+  "byteOrder": "little",
+  "nodata": "NaN",
+  "unit": "%",
+  "file": "goethite.f32",
+  "bytes": 25920000,
+  "sha256": "308307bf2b94a1e38fad0e6db16f56b6332e74dda5678a035017e9ce25d9cb00",
+  "validCells": 1481517,
+  "source": {
+    "name": "Gon\u00e7alves Ageitos et al. (2023), J2014-C2-SMA; adapted by GeoAtlas",
+    "doi": "10.5281/zenodo.8091828",
+    "url": "https://doi.org/10.5281/zenodo.8091828",
+    "license": "CC-BY-4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "files": {
+      "clay": {
+        "filename": "J2014-C2-SMA_CLAY_minfrac_0.083deg.nc",
+        "sha256": "c1cd7cd1e42990aba53cfc46b26b3903797e730e15ba7bd04b68bb7ea1aeb2d1"
+      },
+      "silt": {
+        "filename": "J2014-C2-SMA_SILT_minfrac_0.083deg.nc",
+        "sha256": "8d6a494e79c1bfb4ce5a070e6a1c7bb62089fd8d07f8f18e990e6c166686c478"
+      }
+    },
+    "resolution": "1/12 degree; two out-of-domain longitude columns removed",
+    "sourceEncoding": "Mineral mass proportions 0..1; HWSD texture percentages 0..100; source labels both %w"
+  },
+  "aggregation": "Sum of texture percentage times mineral mass proportion for represented size fractions, before resampling; GDAL overlap-weighted mean of valid angular cells",
+  "limitations": "Modelled goethite contribution from clay and silt size fractions, expressed as percent of soil mass; sand mineralogy and other unrepresented fractions unknown. Not measured total mineral content, soil colour, or a calibrated colour predictor. Dominant soil-unit atlas; missing data remain NaN. No normalization of mineral sums."
+}

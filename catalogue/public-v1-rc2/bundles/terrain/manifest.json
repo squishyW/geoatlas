@@ -1,0 +1,138 @@
+{
+  "id": "etopo-2022-v1-60s-land-mean",
+  "grid": {
+    "id": "global-wgs84-3600x1800",
+    "crs": "EPSG:4326",
+    "west": -180,
+    "east": 180,
+    "south": -90,
+    "north": 90,
+    "width": 3600,
+    "height": 1800
+  },
+  "layout": "north-to-south, west-to-east, row-major",
+  "dtype": "float32",
+  "byteOrder": "little",
+  "nodata": "NaN",
+  "unit": "m",
+  "file": "land-relief.f32",
+  "bytes": 25920000,
+  "sha256": "dae062ec20453ed9ab2a47e8aaec3e82aa63c0109de2b326f74b15ff34d8e3eb",
+  "validCells": 2194729,
+  "source": {
+    "name": "NOAA NCEI ETOPO 2022 and Natural Earth",
+    "url": "https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/60s/60s_surface_elev_gtif/ETOPO_2022_v1_60s_N90W180_surface.tif",
+    "sha256": "9d27d4b8ea8e76977e2988bca667d7c8fa68b927355feffcddd6b4875a7fd08e",
+    "crsWkt": "COMPD_CS[\"WGS 84 + EGM2008 height\",GEOGCS[\"WGS 84\",DATUM[\"WGS_1984\",SPHEROID[\"WGS 84\",6378137,298.257223563,AUTHORITY[\"EPSG\",\"7030\"]],AUTHORITY[\"EPSG\",\"6326\"]],PRIMEM[\"Greenwich\",0,AUTHORITY[\"EPSG\",\"8901\"]],UNIT[\"degree\",0.0174532925199433,AUTHORITY[\"EPSG\",\"9122\"]],AXIS[\"Latitude\",NORTH],AXIS[\"Longitude\",EAST],AUTHORITY[\"EPSG\",\"4326\"]],VERT_CS[\"EGM2008 height\",VERT_DATUM[\"EGM2008 geoid\",2005,AUTHORITY[\"EPSG\",\"1027\"]],UNIT[\"metre\",1,AUTHORITY[\"EPSG\",\"9001\"]],AXIS[\"Gravity-related height\",UP],AUTHORITY[\"EPSG\",\"3855\"]],AUTHORITY[\"EPSG\",\"9518\"]]",
+    "land": {
+      "name": "Natural Earth 1:10m land polygons, v5.1.2 repository release",
+      "url": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_10m_land.geojson",
+      "sha256": "1ac90796408bc6ad6911d69448485d3c4dbf2190370080368a09976e1c9f7416",
+      "license": "Public domain"
+    }
+  },
+  "aggregation": "Arithmetic mean of finite land-classified samples",
+  "limitations": "Land classified at source pixel centres using generalized coastline polygons; small islands and inland waters may be missed. Fractions count samples, not exact area.",
+  "landFraction": {
+    "id": "natural-earth-land-fraction",
+    "grid": {
+      "id": "global-wgs84-3600x1800",
+      "crs": "EPSG:4326",
+      "west": -180,
+      "east": 180,
+      "south": -90,
+      "north": 90,
+      "width": 3600,
+      "height": 1800
+    },
+    "layout": "north-to-south, west-to-east, row-major",
+    "dtype": "float32",
+    "byteOrder": "little",
+    "nodata": "NaN",
+    "unit": "1",
+    "file": "land-fraction.f32",
+    "bytes": 25920000,
+    "sha256": "f66ae4386618f01e86a53c7c3f669848d9623e67ca68a8755eb3bcd51b8f922d",
+    "validCells": 6480000,
+    "source": {
+      "name": "Natural Earth 1:10m land polygons, v5.1.2 repository release",
+      "url": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_10m_land.geojson",
+      "sha256": "1ac90796408bc6ad6911d69448485d3c4dbf2190370080368a09976e1c9f7416",
+      "license": "Public domain"
+    },
+    "aggregation": "Fraction of source pixel centres classified as land",
+    "limitations": "Land classified at source pixel centres using generalized coastline polygons; small islands and inland waters may be missed. Fractions count samples, not exact area."
+  },
+  "variability": {
+    "id": "etopo-2022-v1-60s-land-std",
+    "grid": {
+      "id": "global-wgs84-3600x1800",
+      "crs": "EPSG:4326",
+      "west": -180,
+      "east": 180,
+      "south": -90,
+      "north": 90,
+      "width": 3600,
+      "height": 1800
+    },
+    "layout": "north-to-south, west-to-east, row-major",
+    "dtype": "float32",
+    "byteOrder": "little",
+    "nodata": "NaN",
+    "unit": "m",
+    "file": "terrain-std.f32",
+    "bytes": 25920000,
+    "sha256": "28aeb9c703cff2550acd5c48a340a6c9beb912aa162b69a9783c2237d559b23a",
+    "validCells": 2182016,
+    "source": {
+      "name": "NOAA NCEI ETOPO 2022 and Natural Earth",
+      "url": "https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/60s/60s_surface_elev_gtif/ETOPO_2022_v1_60s_N90W180_surface.tif",
+      "sha256": "9d27d4b8ea8e76977e2988bca667d7c8fa68b927355feffcddd6b4875a7fd08e",
+      "crsWkt": "COMPD_CS[\"WGS 84 + EGM2008 height\",GEOGCS[\"WGS 84\",DATUM[\"WGS_1984\",SPHEROID[\"WGS 84\",6378137,298.257223563,AUTHORITY[\"EPSG\",\"7030\"]],AUTHORITY[\"EPSG\",\"6326\"]],PRIMEM[\"Greenwich\",0,AUTHORITY[\"EPSG\",\"8901\"]],UNIT[\"degree\",0.0174532925199433,AUTHORITY[\"EPSG\",\"9122\"]],AXIS[\"Latitude\",NORTH],AXIS[\"Longitude\",EAST],AUTHORITY[\"EPSG\",\"4326\"]],VERT_CS[\"EGM2008 height\",VERT_DATUM[\"EGM2008 geoid\",2005,AUTHORITY[\"EPSG\",\"1027\"]],UNIT[\"metre\",1,AUTHORITY[\"EPSG\",\"9001\"]],AXIS[\"Gravity-related height\",UP],AUTHORITY[\"EPSG\",\"3855\"]],AUTHORITY[\"EPSG\",\"9518\"]]",
+      "land": {
+        "name": "Natural Earth 1:10m land polygons, v5.1.2 repository release",
+        "url": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_10m_land.geojson",
+        "sha256": "1ac90796408bc6ad6911d69448485d3c4dbf2190370080368a09976e1c9f7416",
+        "license": "Public domain"
+      }
+    },
+    "aggregation": "Population standard deviation of finite land elevations within target cell",
+    "limitations": "Land classified at source pixel centres using generalized coastline polygons; small islands and inland waters may be missed. Fractions count samples, not exact area. Terrain metrics use original 60-second samples within one 0.1-degree cell; physical width varies by latitude. At least four valid land samples and at least half the classified land samples must be valid."
+  },
+  "localRelief": {
+    "id": "etopo-2022-v1-60s-land-range",
+    "grid": {
+      "id": "global-wgs84-3600x1800",
+      "crs": "EPSG:4326",
+      "west": -180,
+      "east": 180,
+      "south": -90,
+      "north": 90,
+      "width": 3600,
+      "height": 1800
+    },
+    "layout": "north-to-south, west-to-east, row-major",
+    "dtype": "float32",
+    "byteOrder": "little",
+    "nodata": "NaN",
+    "unit": "m",
+    "file": "terrain-range.f32",
+    "bytes": 25920000,
+    "sha256": "b005749611a1f94de92e55ae25418c5c1c3244616021a9c6da6ecb36fb3530cc",
+    "validCells": 2182016,
+    "source": {
+      "name": "NOAA NCEI ETOPO 2022 and Natural Earth",
+      "url": "https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/60s/60s_surface_elev_gtif/ETOPO_2022_v1_60s_N90W180_surface.tif",
+      "sha256": "9d27d4b8ea8e76977e2988bca667d7c8fa68b927355feffcddd6b4875a7fd08e",
+      "crsWkt": "COMPD_CS[\"WGS 84 + EGM2008 height\",GEOGCS[\"WGS 84\",DATUM[\"WGS_1984\",SPHEROID[\"WGS 84\",6378137,298.257223563,AUTHORITY[\"EPSG\",\"7030\"]],AUTHORITY[\"EPSG\",\"6326\"]],PRIMEM[\"Greenwich\",0,AUTHORITY[\"EPSG\",\"8901\"]],UNIT[\"degree\",0.0174532925199433,AUTHORITY[\"EPSG\",\"9122\"]],AXIS[\"Latitude\",NORTH],AXIS[\"Longitude\",EAST],AUTHORITY[\"EPSG\",\"4326\"]],VERT_CS[\"EGM2008 height\",VERT_DATUM[\"EGM2008 geoid\",2005,AUTHORITY[\"EPSG\",\"1027\"]],UNIT[\"metre\",1,AUTHORITY[\"EPSG\",\"9001\"]],AXIS[\"Gravity-related height\",UP],AUTHORITY[\"EPSG\",\"3855\"]],AUTHORITY[\"EPSG\",\"9518\"]]",
+      "land": {
+        "name": "Natural Earth 1:10m land polygons, v5.1.2 repository release",
+        "url": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_10m_land.geojson",
+        "sha256": "1ac90796408bc6ad6911d69448485d3c4dbf2190370080368a09976e1c9f7416",
+        "license": "Public domain"
+      }
+    },
+    "aggregation": "Maximum minus minimum finite land elevation within target cell",
+    "limitations": "Land classified at source pixel centres using generalized coastline polygons; small islands and inland waters may be missed. Fractions count samples, not exact area. Terrain metrics use original 60-second samples within one 0.1-degree cell; physical width varies by latitude. At least four valid land samples and at least half the classified land samples must be valid."
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "id": "chelsa-v2.1-bio6-1981-2010",
+  "grid": {
+    "id": "global-wgs84-3600x1800",
+    "crs": "EPSG:4326",
+    "west": -180,
+    "east": 180,
+    "south": -90,
+    "north": 90,
+    "width": 3600,
+    "height": 1800
+  },
+  "layout": "north-to-south, west-to-east, row-major",
+  "dtype": "float32",
+  "byteOrder": "little",
+  "nodata": "NaN",
+  "unit": "\u00b0C",
+  "file": "coldest-month-temperature.f32",
+  "bytes": 25920000,
+  "sha256": "1bdcb37e26a48c27ba72ed79c89e600f0d19777a6d898ed59b623488cb71d21f",
+  "validCells": 6264000,
+  "source": {
+    "name": "CHELSA v2.1 BIO6 (1981\u20132010)",
+    "url": "https://os.zhdk.cloud.switch.ch/chelsav2/GLOBAL/climatologies/1981-2010/bio/CHELSA_bio6_1981-2010_V.2.1.tif",
+    "sha256": "fffa9e9948933a0e9b5fd4fb3e299e310e7e52e56785c7c493e1a543b44acfc1",
+    "reference": "https://www.chelsa-climate.org/datasets/chelsa_bioclim",
+    "baseline": "1981\u20132010",
+    "resolution": "30 arc-seconds",
+    "scale": 0.1,
+    "offset": -273.15,
+    "dtype": "uint16",
+    "nodata": null,
+    "maskFlags": [
+      "all_valid"
+    ],
+    "effectiveNodata": 0
+  },
+  "aggregation": "GDAL overlap-weighted mean of valid encoded samples; scale and offset applied once",
+  "limitations": "Mean daily minimum temperature of coldest month; modelled climatological normal, not current weather. Averaging local indices is not recalculating the index from monthly regional means. Source gaps remain unknown; encoded zero is excluded when no validity metadata exists."
+}
