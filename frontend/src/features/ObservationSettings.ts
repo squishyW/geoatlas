@@ -37,7 +37,7 @@ export function parseObservation(metric: FeatureId, draft: ObservationDraft): El
   feature(metric).validate(observation);
   return observation;
 }
-export function applyDrafts(drafts: ObservationDrafts, previous: ObservationSettings, available: readonly FeatureId[], inspected: FeatureId): ObservationSettings {
+export function applyDrafts(drafts: ObservationDrafts, previous: ObservationSettings, available: readonly FeatureId[]): ObservationSettings {
   const next = { ...previous };
   for (const metric of METRICS) {
     const d = drafts[metric];
@@ -46,8 +46,7 @@ export function applyDrafts(drafts: ObservationDrafts, previous: ObservationSett
       continue;
     }
     try {
-      // Disabled observations do not block applying other filters, unless explicitly inspected.
-      const observation = d.enabled || metric === inspected ? parseObservation(metric, d) : previous[metric].observation;
+      const observation = d.enabled ? parseObservation(metric, d) : previous[metric].observation;
       const weight = d.enabled ? Number(d.weight) : previous[metric].weight;
       if (d.enabled && (!d.weight.trim() || !Number.isFinite(weight) || weight <= 0)) throw new Error('Weight must be positive');
       next[metric] = { enabled: d.enabled, weight, observation };

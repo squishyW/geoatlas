@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createGlobalGrid, GeographicGrid } from '../src/grid/GridDefinition.ts';
 import { combineParameters } from '../src/engine/CombinedInference.ts';
 import { weightedGeometric } from '../src/engine/Inference.ts';
-import { defaultSettings, draftsFrom, applyDrafts, selectPreset, presetForDraft } from '../src/features/ObservationSettings.ts';
+import { defaultSettings, draftsFrom, applyDrafts, parseObservation, selectPreset, presetForDraft } from '../src/features/ObservationSettings.ts';
 
 const grid = createGlobalGrid(90);
 const parameter = (id, scores, g = grid) => ({ id, grid: g, scoreAt: i => scores[i] ?? null });
@@ -68,5 +68,22 @@ test('unavailable observations stay disabled; invalid active drafts fail atomica
   draft.variability.enabled = false;
   draft.variability.min = '-10';
   assert.doesNotThrow(() => applyDrafts(draft, original, available, 'elevation'));
-  assert.throws(() => applyDrafts(draft, original, available, 'variability'), /negative/);
+  assert.throws(() => parseObservation('variability',draft.variability), /negative/);
+});
+
+import {importJsonPreset} from '../src/features/JsonPreset.ts';
+import {defaultExtras} from '../src/features/ExtraFeatures.ts';
+test('valid import ignores malformed former inspection target',()=>{
+  const applied=defaultSettings(), drafts=draftsFrom(applied);
+  drafts.variability.min='';
+  const available=['variability','elevation'];
+  const preset={schema:'geoatlas-preset-v1',name:'test',observations:[
+    {id:'elevation',min:0,max:100,tolerance:20,weight:1}
+  ]};
+  const next=importJsonPreset(JSON.stringify(preset),drafts,defaultExtras(),available,[]);
+  assert.throws(()=>parseObservation('variability',next.drafts.variability));
+  const result=applyDrafts(next.drafts,applied,available);
+  assert.equal(result.variability.enabled,false);
+  assert.equal(result.elevation.observation.max,100);
+  assert.deepEqual(applied,defaultSettings());
 });

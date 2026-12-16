@@ -17,7 +17,7 @@ import { PLANT_PROXIMITY,type PlantProximityId } from './features/PlantProximity
 import { switchPlantQuality } from './features/PlantQuality';
 import { emptyStore, importDatasets, datasetFor, availableFeatures, landFractionFor, domainFor, type DatasetStore } from './layers/DatasetStore';
 import type { EvaluatedParameter } from './features/Parameter';
-import { METRICS, defaultSettings, draftsFrom, applyDrafts, type ObservationDraft } from './features/ObservationSettings';
+import { METRICS, defaultSettings, draftsFrom, parseObservation, applyDrafts, type ObservationDraft } from './features/ObservationSettings';
 import { inferenceStrategy,preferredInferenceMode,type InferenceMode } from './engine/Inference';
 import { combineParameters } from './engine/CombinedInference';
 import { NativeDetailClient } from './layers/NativeDetailClient';
@@ -100,6 +100,7 @@ export default function App() {
   const [showImagery, setShowImagery] = useState(false);
   const [domainLoading, setDomainLoading] = useState(false);
   const [domainError, setDomainError] = useState('');
+  const [preview,setPreview]=useState<ReturnType<typeof parseObservation>|null>(null);
   const [metric, setMetric] = useState<Metric>(initialMetric);
   const [opacity, setOpacity] = useState(0.65);
   const [strategy,setStrategy]=useState<InferenceMode>(preferredInferenceMode);
@@ -138,9 +139,9 @@ export default function App() {
       else if (id === 'variability' && useFixedStd) key = 'variability';
       else if (id==='treeCover'||id==='bareCover'||id==='grassCover'||id==='cropCover'||id==='shrubCover'||id==='builtUpCover') key=id;
       const native = key && nativeAllowedForMode(key,mode) && nativeClient?.keys.has(key) ? key : undefined;
-      return [{id,raster,native,weight:settings[id].weight,observation:settings[id].observation}];
+      return [{id,raster,native,weight:settings[id].weight,observation:mode==="compatibility" && preview ? preview : settings[id].observation}];
     });
-  }, [store, available, settings, metric, mode, nativeClient, useFixedStd]);
+  }, [store, available, settings, metric, mode, preview, nativeClient, useFixedStd]);
   const useDetail = !isDemo && detailEnabled && !showImagery && nativeClient !== null &&
     detailFields.some(f => f.native !== undefined);
   const metricName = activeFeature.label;
@@ -148,7 +149,9 @@ export default function App() {
     const raster = datasetFor(store, id);
     return [id, raster ? feature(id).bind(raster, settings[id].observation) : null];
   })) as Record<FeatureId, EvaluatedParameter | null>, [store, settings]);
-  const parameter = parameters[metric];
+  const parameter = useMemo(() => mode==='compatibility' && preview && activeRaster
+    ? activeFeature.bind(activeRaster,preview) : parameters[metric],
+    [mode,preview,activeRaster,activeFeature,parameters,metric]);
   const combined = useMemo(() => combineParameters(GLOBAL_GRID, [...METRICS.flatMap(m => {
     const p = parameters[m];
     return p && settings[m].enabled ? [{ parameter: p, weight: settings[m].weight }] : [];
@@ -336,7 +339,10 @@ export default function App() {
   }
 
   function inspectFeature(next:Metric, view:'relief'|'compatibility') {
-    const show = () => { setMetric(next); setMode(view); setShowImagery(false); setVisible(true); };
+    let target:typeof preview=null;
+    try { if(view==='compatibility') target=parseObservation(next,drafts[next]); }
+    catch(e){setFilterError(e instanceof Error?e.message:'Invalid target');return;}
+    const show = () => { setPreview(target); setFilterError(''); setMetric(next); setMode(view); setShowImagery(false); setVisible(true); };
     if (!isDemo&&!catalogue) { show(); return; }
     const active = FEATURES.filter(id => settings[id].enabled);
     const extras = EXTRA_IDS.filter(id => extraApplied[id].enabled);
@@ -373,13 +379,13 @@ export default function App() {
   function resetObservations(nextMetric = available[0] ?? initialMetric) {
     setExtraDrafts(defaultExtras());setExtraApplied(defaultExtras());
     const initial = blankSettings();
-    setSettings(initial); setDrafts(draftsFrom(initial)); setMetric(nextMetric);
+    setSettings(initial); setDrafts(draftsFrom(initial)); setPreview(null); setMetric(nextMetric);
     setMode('relief'); setShowImagery(false); setFilterError('');
   }
 
   function applyObservation() {
     try {
-      const next = applyDrafts(drafts, settings, available, metric);
+      const next = applyDrafts(drafts, settings, available);
       const selectedPlantTaxa=new Set<string>();
       for(const [key,p] of Object.entries(PLANT_PROXIMITY)){
         if(!next[key as FeatureId].enabled)continue;
@@ -388,7 +394,11 @@ export default function App() {
         selectedPlantTaxa.add(p.taxon);
       }
       const apply = (library: DatasetStore) => {
+        if(available.some(id=>next[id].enabled&&!datasetFor(library,id)) ||
+           extraAvailable.some(id=>extraDrafts[id].enabled&&!extraRaster(library.rasters,id)))
+          throw new Error('Missing selected dataset');
         const extras = validateExtras(extraDrafts, library.rasters);
+        setPreview(null);
         setStore(library);
         setSettings(next); setExtraApplied(extras);
         setMode('combined');
@@ -397,7 +407,7 @@ export default function App() {
       if (isDemo||catalogue) {
         const active = available.filter(id => next[id].enabled);
         const extras = extraAvailable.filter(id => extraDrafts[id].enabled);
-        void withSelectedLayers([...(available.includes(metric)?[metric]:[]), ...active, ...extras], apply);
+        void withSelectedLayers([...active, ...extras], apply);
       } else apply(store);
     } catch (e) {
       setFilterError(e instanceof Error ? e.message : 'Invalid observation range');
@@ -627,8 +637,8 @@ export default function App() {
             <label htmlFor="opacity">Opacity: {Math.round(opacity * 100)}%</label>
             <input id="opacity" type="range" min="0" max="1" step="0.05" value={opacity} onChange={e => setOpacity(Number(e.target.value))}/>
             <div className="view-switch" role="group" aria-label="Map view">
-              <button type="button" aria-pressed={!showImagery && mode === 'relief'} onClick={() => {setShowImagery(false); setMode('relief'); setVisible(true);}}>Raw values</button>
-              <button type="button" aria-pressed={!showImagery && mode === 'compatibility'} onClick={() => {setShowImagery(false); setMode('compatibility'); setVisible(true);}}>Single</button>
+              <button type="button" aria-pressed={!showImagery && mode === 'relief'} onClick={() => {inspectFeature(metric,'relief');}}>Raw values</button>
+              <button type="button" aria-pressed={!showImagery && mode === 'compatibility'} onClick={() => {inspectFeature(metric,'compatibility');}}>Single</button>
               <button type="button" aria-pressed={!showImagery && mode === 'combined'} onClick={() => {setShowImagery(false); setMode('combined'); setVisible(true);}}>Combined</button>
               <button type="button" aria-pressed={!showImagery && mode === 'coverage'} onClick={() => {setShowImagery(false); setMode('coverage'); setVisible(true);}}>Evidence coverage</button>
             </div>
