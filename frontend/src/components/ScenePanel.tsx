@@ -1,3 +1,4 @@
+import {checkImporter} from '../features/ImportHint';
 import {useState} from 'react';
 import {classes,edited,entry,scopes,SCENE_LIMIT,selectScene,type Scene,type Selection,type Hypothesis,type Visual,type ClueId} from '../features/Scene';
 import {interpretationWarnings} from '../features/FeatureDictionary';
@@ -107,13 +108,13 @@ export default function ScenePanel({scene,appliedScene,current,appliedIds,select
           setError('');setReading(true);setText('');
           try{
             if(file.size>SCENE_LIMIT*4)throw new Error('Scene file too large');
-            setText(await file.text());
+            setText(checkImporter(await file.text(), 'scene'));
           }catch(e){setError(e instanceof Error?e.message:'Cannot read scene');}
           finally{setReading(false);}
         }}/>
       <button type="button" disabled={disabled||reading} onClick={()=>{setText(example);setError('');}}>Example</button>
       <button type="button" disabled={disabled||reading||!text.trim()} onClick={()=>{
-        try{load(text);setText('');setError('');}
+        try{load(checkImporter(text,'scene'));setText('');setError('');}
         catch(e){setError(e instanceof Error?e.message:'Invalid scene');}
       }}>Load scene drafts</button>
       {error&&<p className="error" role="alert">{error}</p>}

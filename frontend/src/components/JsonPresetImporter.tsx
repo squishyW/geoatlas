@@ -1,3 +1,4 @@
+import {checkImporter} from '../features/ImportHint';
 import {useRef,useState} from 'react';
 import {JSON_PRESET_MAX_CHARS} from '../features/JsonPreset';
 const example=JSON.stringify({schema:'geoatlas-preset-v1',name:'Example',observations:[{id:'localRelief',min:0,max:150,tolerance:100,weight:1}]},null,2);
@@ -11,7 +12,7 @@ export default function JsonPresetImporter({disabled,onLoad}:{disabled:boolean;o
   function edit(value:string){setText(value);setError('');setMessage('');}
   function load(){
     try{
-      const result=onLoad(text);
+      const result=onLoad(checkImporter(text,'preset'));
       setError('');setMessage(result.name+' · '+result.count+' clues loaded. Review and Apply.');
       setText('');
       if(panel.current)panel.current.open=false;
@@ -31,8 +32,8 @@ export default function JsonPresetImporter({disabled,onLoad}:{disabled:boolean;o
         const chosen=e.target.files?.[0];e.target.value='';
         if(!chosen)return;
         if(chosen.size>JSON_PRESET_MAX_CHARS){setError('JSON file exceeds 64 KiB');return;}
-        setReading(true);
-        try{edit(await chosen.text());}catch(err){setError(err instanceof Error?err.message:String(err));}
+        edit('');setReading(true);
+        try{edit(checkImporter(await chosen.text(), 'preset'));}catch(err){setError(err instanceof Error?err.message:String(err));}
         finally{setReading(false);}
       }}/>
       {error&&<p className="error" role="alert">{error}</p>}

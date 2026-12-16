@@ -48,7 +48,7 @@ function escapeAttribution(value: string) {
 export default function App() {
   const [location, setLocation] = useState<Location | null>(null);
   const [status, setStatus] = useState('Loading basemap…');
-  const [sidebar, setSidebar] = useState<'observations'|'data'|'location'>('observations');
+  const [sidebar, setSidebar] = useState<'observations'|'data'|'location'|'evaluation'>('observations');
   const [store, setStore] = useState(emptyStore);
   const [catalogue,setCatalogue]=useState<LocalCatalogue|null>(null);
   const [coastlineFile,setCoastlineFile]=useState<File|null>(null);
@@ -111,6 +111,7 @@ export default function App() {
   const [strategy,setStrategy]=useState<InferenceMode>(preferredInferenceMode);
   // 0 = off. This is a display preference, not part of applied observations.
   const [minimumCoverage,setMinimumCoverage]=useState(0);
+  const [inferenceOpen,setInferenceOpen]=useState(true);
   const [evidenceSettingsOpen,setEvidenceSettingsOpen]=useState(false);
   const [mode, setMode] = useState<'relief' | 'compatibility' | 'combined' | 'coverage'>('relief');
   const [extraDrafts,setExtraDrafts]=useState(defaultExtras);
@@ -611,8 +612,8 @@ export default function App() {
     <main>
       <aside>
         <div className="sidebar-tabs" role="group" aria-label="Workspace">
-          {(['observations','data','location'] as const).map(tab=><button type="button" key={tab} aria-pressed={sidebar===tab}
-            onClick={()=>setSidebar(tab)}>{tab==='observations'?'Observations':tab==='data'?'Data & map':'Location'}</button>)}
+          {(['observations','data','location','evaluation'] as const).map(tab=><button type="button" key={tab} aria-pressed={sidebar===tab}
+            onClick={()=>setSidebar(tab)}>{tab==='observations'?'Observations':tab==='data'?'Data & map':tab==='location'?'Location':'Evaluation'}</button>)}
         </div>
         {isDemo&&<div className="demo-warning" role="status">DEMO · synthetic values, not real geography</div>}
         {loading && selectionRequest.current && <p role="status">{isDemo?'Preparing synthetic layers…':'Loading selected scientific layers…'}</p>}
@@ -628,11 +629,11 @@ export default function App() {
               <button type="button" aria-pressed={mode==='combined'&&!showImagery} onClick={()=>{setMode('combined');setShowImagery(false);setVisible(true);}}>Combined heatmap</button>
               <button type="button" aria-pressed={mode==='coverage'&&!showImagery} onClick={()=>{setMode('coverage');setShowImagery(false);setVisible(true);}}>Evidence</button>
             </div>
-            {strategy!=='geometric'&&<div className="active-coverage-filter"><small>Matching: Average (arithmetic)</small><button type="button" onClick={()=>setStrategy('geometric')}>Reset</button><button type="button" onClick={()=>setSidebar('data')}>Edit</button></div>}
+            {strategy!=='geometric'&&<div className="active-coverage-filter"><small>Matching: Average (arithmetic)</small><button type="button" onClick={()=>setStrategy('geometric')}>Reset</button><button type="button" onClick={()=>{setSidebar('data');setInferenceOpen(true);}}>Edit</button></div>}
             {minimumCoverage>0&&<div className="active-coverage-filter">
               <small>Evidence filter: ≥ {Math.round(minimumCoverage*100)}%{mode!=='combined'?' (combined only)':''}</small>
               <button type="button" onClick={()=>setMinimumCoverage(0)} aria-label="Turn off minimum evidence coverage">Off</button>
-              <button type="button" onClick={()=>{setSidebar('data');setEvidenceSettingsOpen(true);}}>Edit</button>
+              <button type="button" onClick={()=>{setSidebar('data');setInferenceOpen(true);setEvidenceSettingsOpen(true);}}>Edit</button>
             </div>}
             <div className="quick-opacity"><label htmlFor="quick-opacity">Overlay {Math.round(opacity*100)}%</label><input id="quick-opacity" type="range" min="0" max="1" step="0.05" value={opacity} onChange={e=>setOpacity(Number(e.target.value))}/></div>
             <ObservationPanel scene={scene} appliedScene={appliedScene} onSceneLoad={loadScene} onSelection={setSelection} available={available} extraAvailable={extraAvailable} extraDrafts={extraDrafts} extraApplied={extraApplied} onExtraPatch={updateExtra} drafts={drafts} settings={settings} inspected={metric}
@@ -641,14 +642,14 @@ export default function App() {
           </>}
         </div>
         <div hidden={sidebar!=='data'}>
-        <section>
-          <h2>Dataset library</h2>
+          {libraryMessage && <p className="muted" role="status">{libraryMessage}</p>}
+          {libraryError && <p className="error" role="alert">{libraryError}</p>}
+          <details className="workspace-group" open={!hasData}>
+            <summary>Scientific library<small>{libraryLoading?'Loading…':isDemo?'Demo':catalogue?.release??(hasData?'Loaded':'Choose data')}</small></summary>
           <div className="library-controls">
             <button type="button" className="primary-button" disabled={dataBusy} onClick={()=>void openPublishedLibrary()}>Open published datasets</button>
             {catalogue?.release&&<small>Published release: {catalogue.release} · {catalogue.attributionUrl&&<a href={catalogue.attributionUrl} target="_blank" rel="noreferrer">Source attribution</a>}</small>}
           </div>
-          <button type="button" className="demo-button" disabled={dataBusy} onClick={loadDemo}>Load demo datasets (test only)</button>
-          <p className="muted">Choose GeoAtlasData (or its processed folder) once. The catalogue is discovered from manifests; scientific arrays load when selected. The terrain bundle and country domain remain available. Files stay on your computer.</p>
           {librarySupported() && <div className="library-controls">
             <button type="button" className="primary-button" disabled={dataBusy}
               onClick={() => void openLibrary(Boolean(libraryHandle))}>
@@ -661,27 +662,13 @@ export default function App() {
             </>}
           </div>}
           {!librarySupported() && <p className="muted">Remembered folders require a compatible browser (e.g. desktop Chrome or Edge). Use individual imports below.</p>}
-          {libraryMessage && <p className="muted" role="status">{libraryMessage}</p>}
-          {libraryError && <p className="error" role="alert">{libraryError}</p>}
-          {libraryFolders.length>0 && <p className="muted">Discovered: {libraryFolders.join(', ')}</p>}
-          <EvaluationPanel dictionary={()=>dictionary(sessionContext)} input={evaluationInput}
-            policyKey={JSON.stringify([strategy,locked,smoothPreference,detailEnabled,useFixedStd])}
-            disabled={!hasData||dataBusy}
-            replay={replaySession} encode={meta=>encodeSession(sessionContext,meta,
-              {strategy,minimumCoverage,locked,smooth:smoothPreference,detail:detailEnabled,fixedStd:useFixedStd},
-              selectedCountries,restrictImagery,plan,appliedScene)}/>
-          <details className="advanced-settings"><summary>Individual dataset import</summary>
-          <label htmlFor="dataset">Select a complete terrain / land bundle or a registered manifest and raster pair</label>
-          <input id="dataset" type="file" accept=".json,.f32" multiple disabled={dataBusy} onChange={e => {
-            const files = Array.from(e.currentTarget.files ?? []);
-            e.currentTarget.value = '';
-            if (files.length) void importFiles(files);
-          }}/>
-          <p className="muted" role="status">{loading ? 'Validating dataset…' : hasData ? isDemo ? 'Synthetic demo rasters loaded.' : store.rasters.size + ' raster(s) loaded and checksums verified.' : 'Files remain on your computer.'}</p>
-          {error && <p className="error" role="alert">{error}</p>}
+          <details className="advanced-settings"><summary>Local library help</summary>
+          <p className="muted">Choose GeoAtlasData (or its processed folder) once. The catalogue is discovered from manifests; scientific arrays load when selected. The terrain bundle and country domain remain available. Files stay on your computer.</p>
+          </details>
           </details>
           {hasData && <>
-            <p className="muted">{store.rasters.size} {isDemo?'synthetic demo':'verified scientific'} rasters loaded · {(Array.from(store.rasters.values()).reduce((sum,r)=>sum+r.values.byteLength,0)/1e6).toFixed(2)} MB of raster arrays.{catalogue?' '+(catalogue.features.length+catalogue.extras.length)+' observations available.':''}</p>
+          <details className="workspace-group" open>
+            <summary>Map display<small>{!visible?'Hidden':showImagery?'Test coverage':({relief:'Raw',compatibility:'Preview',combined:'Combined',coverage:'Coverage'})[mode]+' · '+Math.round(opacity*100)+'%'}</small></summary>
             <label className="check-label"><input type="checkbox" checked={visible} onChange={e => setVisible(e.target.checked)}/> Show overlay</label>
             <label htmlFor="opacity">Opacity: {Math.round(opacity * 100)}%</label>
             <input id="opacity" type="range" min="0" max="1" step="0.05" value={opacity} onChange={e => setOpacity(Number(e.target.value))}/>
@@ -692,6 +679,22 @@ export default function App() {
               <button type="button" disabled={dataBusy} aria-pressed={!showImagery && mode === 'coverage'} onClick={() => {setShowImagery(false); setMode('coverage'); setVisible(true);}}>Evidence coverage</button>
             </div>
             <label className="check-label"><input type="checkbox" checked={locked} onChange={e=>setLocked(e.target.checked)}/> Lock Combined and Evidence to discrete 0.1° cells at every zoom</label>
+            <div className="view-switch" role="group" aria-label="Map rendering">
+              <button type="button" disabled={analyticalOnly} aria-pressed={smooth} onClick={()=>setSmooth(true)}>Smooth map</button>
+              <button type="button" disabled={analyticalOnly} aria-pressed={!smooth} onClick={()=>setSmooth(false)}>Discrete cells</button>
+            </div>
+            <label className="check-label"><input type="checkbox" checked={clipCoast} disabled={!isDemo&&!landFraction} onChange={e=>setClipCoast(e.target.checked)}/> Clip heatmap to coastline{isDemo?' (demo preview)':''}</label>
+            {coastlineWarning&&<p className="muted">{coastlineWarning}</p>}
+            <details className="advanced-settings"><summary>Resolution and map colours</summary>
+            <p className="muted">{useDetail?'Native zoom available: '+detailFields.filter(f=>f.native).map(f=>feature(f.id).label+' (z'+nativeMinZoom(f.native!)+')').join(', ')+'. Other clues remain coarse.':isDemo?'Demo uses artificial 0.1° cells.':'0.1° overview; no active finer source.'}</p>
+            {!isDemo&&detailError&&<p className="muted">{detailError}</p>}
+            <p className="muted">{analyticalOnly ? 'Evaluation lock active. Raw and Single retain exploration settings.' : smooth ? 'Smooth interpolation of 0.1° data; does not increase scientific resolution. Evidence coverage and eligibility masks remain discrete.' : 'Discrete scientific samples; finer sources are used automatically when available.'}</p>
+              <p className="muted">Scores are not probabilities. Grey indicates unknown evidence on land. Transparent cells may be outside the domain, missing data or below the coverage threshold.</p>
+            <p className="muted">{isDemo?'Artificial data; clipping is a visual preview only.':landFraction?'Street-map water geometry clips the display when available. Coarse land eligibility still controls inference; clipping cannot restore missing scientific data.':'No land domain loaded. Coastline clipping is disabled to preserve unmasked source values.'}</p>
+            </details>
+          </details>
+          <details className="workspace-group" open={inferenceOpen} onToggle={e=>setInferenceOpen(e.currentTarget.open)}>
+            <summary>Inference settings<small>{(strategy==='geometric'?'Intersection':'Average')+(minimumCoverage?' · ≥'+Math.round(minimumCoverage*100)+'%':'')}</small></summary>
             <label className="combine-clues">Combine clues<select value={strategy} onChange={e=>setStrategy(e.target.value as InferenceMode)}><option value="geometric">Intersection (geometric)</option><option value="arithmetic">Average (arithmetic)</option></select></label>
             <p className="muted">{strategy==='geometric'?'Known zero vetoes the match; weak clues reduce it strongly. Unknown evidence is reported separately.':'Strong clues can compensate for weak matches. Unknown evidence is reported separately.'}</p>
             <details className="evidence-settings" open={evidenceSettingsOpen} onToggle={event=>setEvidenceSettingsOpen(event.currentTarget.open)}>
@@ -702,24 +705,76 @@ export default function App() {
               <div className="evidence-choices" role="group" aria-label="Coverage shortcuts">{[0,.5,.75,1].map(value=><button type="button" key={value} aria-pressed={minimumCoverage===value} onClick={()=>setMinimumCoverage(value)}>{value===0?'Off':Math.round(value*100)+'%'}</button>)}</div>
               <p className="muted">Only the combined heatmap is filtered. Locations below the threshold have no heatmap colour; their scores are unchanged. The Evidence map remains unfiltered. Missing evidence is not a mismatch. Known values can still be uncertain or biased.</p>
             </details>
-            <div className="view-switch" role="group" aria-label="Map rendering">
-              <button type="button" disabled={analyticalOnly} aria-pressed={smooth} onClick={()=>setSmooth(true)}>Smooth map</button>
-              <button type="button" disabled={analyticalOnly} aria-pressed={!smooth} onClick={()=>setSmooth(false)}>Discrete cells</button>
+          </details>
+          </>}
+          <details className="workspace-group">
+            <summary>Search area<small>{(selectedCountries.size?selectedCountries.size+' selected':'All countries')+(restrictImagery?' · test mask':'')}</small></summary>
+          {!countries&&<p className="muted">{isDemo?'Country restrictions are unavailable in the demo.':'Open a library or import countries in Advanced settings.'}</p>}
+          {countries && <>
+            <label htmlFor="country-search">Find countries / territories</label>
+            <input id="country-search" value={countryQuery} onChange={e => setCountryQuery(e.target.value)} placeholder="e.g. Poland"/>
+            <div className="country-options">
+              {countries.countries.filter(c => (c.name + ' ' + c.code).toLowerCase().includes(countryQuery.toLowerCase())).map(c => <label key={c.value} className="check-label">
+                <input type="checkbox" checked={selectedCountries.has(c.value)} onChange={e => setSelectedCountries(old => {
+                  const next = new Set(old); if (e.target.checked) next.add(c.value); else next.delete(c.value); return next;
+                })}/>{c.name} ({c.code})
+              </label>)}
             </div>
-            <p className="muted">{useDetail?'Native zoom available: '+detailFields.filter(f=>f.native).map(f=>feature(f.id).label+' (z'+nativeMinZoom(f.native!)+')').join(', ')+'. Other clues remain coarse.':isDemo?'Demo uses artificial 0.1° cells.':'0.1° overview; no active finer source.'}</p>
-            {!isDemo&&detailError&&<p className="muted">{detailError}</p>}
-            <p className="muted">{analyticalOnly ? 'Evaluation lock active. Raw and Single retain exploration settings.' : smooth ? 'Smooth interpolation of 0.1° data; does not increase scientific resolution. Evidence coverage and eligibility masks remain discrete.' : 'Discrete scientific samples; finer sources are used automatically when available.'}</p>
-            {showImagery ? null : mode === 'relief' ? <div className="legend">{activeFeature.legend.map(s => <div key={s.value}><span style={{background: 'rgb(' + s.color.join(',') + ')'}}/>{s.value.toLocaleString()} {activeFeature.unit}{s.suffix ?? ''}</div>)}</div> :
-              <><div className="legend">{COMPATIBILITY_PALETTE.map(s => <div key={s.value}><span style={{background: 'rgb(' + s.color.join(',') + ')'}}/>{s.value.toFixed(2)}</div>)}</div><p className="muted">{mode === 'coverage' ? '0 = no known evidence; 1 = all active evidence known.' : '0 = no match; 1 = full match.'} {landFraction ? 'Transparent = outside land domain; grey = unknown.' : 'Transparent = no data.'} {mode !== 'coverage' && 'Scores are not probabilities.'} {mode==='combined'&&minimumCoverage>0&&' Transparent also means insufficient evidence at the selected threshold.'}</p></>}
-            <label className="check-label"><input type="checkbox" checked={clipCoast} disabled={!isDemo&&!landFraction} onChange={e=>setClipCoast(e.target.checked)}/> Clip heatmap to coastline{isDemo?' (demo preview)':''}</label>
-            <p className="muted">{isDemo?'Artificial data; clipping is a visual preview only.':landFraction?'Street-map water geometry clips the display when available. Coarse land eligibility still controls inference; clipping cannot restore missing scientific data.':'No land domain loaded. Coastline clipping is disabled to preserve unmasked source values.'}</p>
-            {coastlineWarning&&<p className="muted">{coastlineWarning}</p>}
-            <details className="advanced-settings"><summary>Dataset inventory</summary><div className="dataset-list">{catalogue?.release&&<p className="muted">Compressed transfer size per bundle: {catalogue.entries.map(e=>e.folder+' '+((e.transferBytes??0)/1e6).toFixed(2)+' MB').join(' · ')}. Loaded arrays are retained only while required.</p>}{(catalogue?catalogue.entries.flatMap(e=>e.manifests):Array.from(store.rasters.values()).map(r=>r.manifest)).map(m => <div key={m.id}><strong>{m.id}</strong><p className="muted">{m.sourceName} · {(m.bytes / 1e6).toFixed(2)} MB · {store.rasters.has(m.id)?'Loaded':'Not loaded'}</p><p className="muted">{m.limitations}</p></div>)}</div>
-            <button type="button" disabled={dataBusy} onClick={() => {setStore(emptyStore()); setCatalogue(null); setCoastlineFile(null); setCoastlineWarning(''); setLibraryFolders([]); setNativeClient(null); setCountries(null); setSelectedCountries(new Set()); setImagery(null); setRestrictImagery(false); setLibraryMessage(''); resetObservations(initialMetric); setError('');}}>Unload scientific datasets</button>
+            <p className="muted">{selectedCountries.size ? selectedCountries.size + ' selected' : 'All countries (unrestricted)'}</p>
+            <button type="button" onClick={() => setSelectedCountries(new Set())}>Clear country restrictions</button>
+            <details className="advanced-settings"><summary>Country source and limitations</summary>
+            <p className="muted">{countries.sourceName}. {countries.limitations}</p>
+            <button type="button" disabled={dataBusy} onClick={() => {setCountries(null); setSelectedCountries(new Set());}}>Unload countries</button>
             </details>
           </>}
-        </section>
+          {imagery && <>
+            <h3>Synthetic imagery — TEST ONLY</h3>
+            <p className="error">Artificial data. This is not Google Street View coverage.</p>
+            <label className="check-label"><input type="checkbox" checked={restrictImagery} onChange={e => {setRestrictImagery(e.target.checked); setShowImagery(false); setVisible(true);}}/> Restrict scientific overlays to test coverage</label>
+            <label className="check-label"><input type="checkbox" checked={showImagery} onChange={e => {setShowImagery(e.target.checked); setVisible(true);}}/> Show test coverage map</label>
+            {showImagery && <div className="legend">
+              <div><span style={{background:'rgb(50,140,219)'}}/> Known coverage (test)</div>
+              <div><span style={{background:'rgb(85,85,85)'}}/> Outside coverage (test)</div>
+              <div><span style={{background:'rgb(190,160,90)'}}/> Unknown coverage (test)</div>
+            </div>}
+            <p className="muted">{imagery.snapshot} · {imagery.limitations}</p>
+            <button type="button" disabled={dataBusy} onClick={() => {setImagery(null); setRestrictImagery(false); setShowImagery(false);}}>Unload test coverage</button>
+          </>}
+          <p className="muted">Country and imagery restrictions intersect with the land domain. They do not change geographical scores or evidence coverage.</p>
+          {(selectedCountries.size > 0 || restrictImagery) && <p className="muted">Excluded cells are transparent; amber cells have unknown eligibility and are not scored.</p>}
+          </details>
+          <details className="workspace-group">
+            <summary>Dataset inventory<small>{store.rasters.size+' loaded'}</small></summary>
+          {libraryFolders.length>0 && <p className="muted">Discovered: {libraryFolders.join(', ')}</p>}
+          {hasData && <>
+            <p className="muted">{store.rasters.size} {isDemo?'synthetic demo':'verified scientific'} rasters loaded · {(Array.from(store.rasters.values()).reduce((sum,r)=>sum+r.values.byteLength,0)/1e6).toFixed(2)} MB of raster arrays.{catalogue?' '+(catalogue.features.length+catalogue.extras.length)+' observations available.':''}</p>
+            <div className="dataset-list">{catalogue?.release&&<p className="muted">Compressed transfer size per bundle: {catalogue.entries.map(e=>e.folder+' '+((e.transferBytes??0)/1e6).toFixed(2)+' MB').join(' · ')}. Loaded arrays are retained only while required.</p>}{(catalogue?catalogue.entries.flatMap(e=>e.manifests):Array.from(store.rasters.values()).map(r=>r.manifest)).map(m => <div key={m.id}><strong>{m.id}</strong><p className="muted">{m.sourceName} · {(m.bytes / 1e6).toFixed(2)} MB · {store.rasters.has(m.id)?'Loaded':'Not loaded'}</p><p className="muted">{m.limitations}</p></div>)}</div>
+            <button type="button" disabled={dataBusy} onClick={() => {setStore(emptyStore()); setCatalogue(null); setCoastlineFile(null); setCoastlineWarning(''); setLibraryFolders([]); setNativeClient(null); setCountries(null); setSelectedCountries(new Set()); setImagery(null); setRestrictImagery(false); setLibraryMessage(''); resetObservations(initialMetric); setError('');}}>Unload scientific datasets</button>
+          </>}
+          </details>
+          <details className="workspace-group">
+            <summary>Advanced settings<small>{nativeClient?'Native connected':'Imports & tools'}</small></summary>
+          <details className="advanced-settings"><summary>Individual dataset import</summary>
+          <label htmlFor="dataset">Select a complete terrain / land bundle or a registered manifest and raster pair</label>
+          <input id="dataset" type="file" accept=".json,.f32" multiple disabled={dataBusy} onChange={e => {
+            const files = Array.from(e.currentTarget.files ?? []);
+            e.currentTarget.value = '';
+            if (files.length) void importFiles(files);
+          }}/>
+          <p className="muted" role="status">{loading ? 'Validating dataset…' : hasData ? isDemo ? 'Synthetic demo rasters loaded.' : store.rasters.size + ' raster(s) loaded and checksums verified.' : 'Files remain on your computer.'}</p>
+          {error && <p className="error" role="alert">{error}</p>}
+          </details>
         {!isDemo&&<section>
+          <details className="advanced-settings"><summary>Individual domain / test coverage import</summary>
+          <label htmlFor="domain-files">Import country or synthetic coverage manifest + binary raster</label>
+          <input id="domain-files" type="file" accept=".json,.u16,.u8" multiple disabled={dataBusy} onChange={e => {
+            const files = Array.from(e.currentTarget.files ?? []);
+            e.currentTarget.value = '';
+            if (files.length) void importDomain(files);
+          }}/>
+          {domainLoading && <p className="muted" role="status">Validating domain…</p>}
+          {domainError && <p className="error" role="alert">{domainError}</p>}
+          </details>
           <details className="advanced-settings"><summary>Advanced native zoom detail</summary>
           <p className="muted">Prepared detail TIFFs and original Copernicus cover TIFFs are discovered automatically when the saved library opens. Native land-cover resolution is available in raw-layer inspection only; cover compatibility and coverage keep the regional 0.1° scale. Other supported detail sources can refine on zoom. No Python runtime server.</p>
           {libraryHandle && <button type="button" disabled={dataBusy} onClick={()=>void importNative([],true)}>Load native detail from saved library</button>}
@@ -742,50 +797,17 @@ export default function App() {
           </>}
           </details>
         </section>}
-        {!isDemo&&<section className="exploration-domain">
-          <h2>Exploration domain</h2>
-          <details className="advanced-settings"><summary>Individual domain / test coverage import</summary>
-          <label htmlFor="domain-files">Import country or synthetic coverage manifest + binary raster</label>
-          <input id="domain-files" type="file" accept=".json,.u16,.u8" multiple disabled={dataBusy} onChange={e => {
-            const files = Array.from(e.currentTarget.files ?? []);
-            e.currentTarget.value = '';
-            if (files.length) void importDomain(files);
-          }}/>
-          {domainLoading && <p className="muted" role="status">Validating domain…</p>}
-          {domainError && <p className="error" role="alert">{domainError}</p>}
+          <button type="button" className="demo-button" disabled={dataBusy} onClick={loadDemo}>Load demo datasets (test only)</button>
           </details>
-          <p className="muted">Country and imagery restrictions intersect with the land domain. They do not change geographical scores or evidence coverage.</p>
-          {countries && <>
-            <h3>Country restrictions</h3>
-            <p className="muted">{selectedCountries.size ? selectedCountries.size + ' selected' : 'All countries (unrestricted)'}</p>
-            <label htmlFor="country-search">Find countries / territories</label>
-            <input id="country-search" value={countryQuery} onChange={e => setCountryQuery(e.target.value)} placeholder="e.g. Poland"/>
-            <div className="country-options">
-              {countries.countries.filter(c => (c.name + ' ' + c.code).toLowerCase().includes(countryQuery.toLowerCase())).map(c => <label key={c.value} className="check-label">
-                <input type="checkbox" checked={selectedCountries.has(c.value)} onChange={e => setSelectedCountries(old => {
-                  const next = new Set(old); if (e.target.checked) next.add(c.value); else next.delete(c.value); return next;
-                })}/>{c.name} ({c.code})
-              </label>)}
-            </div>
-            <button type="button" onClick={() => setSelectedCountries(new Set())}>Clear country restrictions</button>
-            <p className="muted">{countries.sourceName}. {countries.limitations}</p>
-            <button type="button" disabled={dataBusy} onClick={() => {setCountries(null); setSelectedCountries(new Set());}}>Unload countries</button>
-          </>}
-          {imagery && <>
-            <h3>Synthetic imagery — TEST ONLY</h3>
-            <p className="error">Artificial data. This is not Google Street View coverage.</p>
-            <label className="check-label"><input type="checkbox" checked={restrictImagery} onChange={e => {setRestrictImagery(e.target.checked); setShowImagery(false); setVisible(true);}}/> Restrict scientific overlays to test coverage</label>
-            <label className="check-label"><input type="checkbox" checked={showImagery} onChange={e => {setShowImagery(e.target.checked); setVisible(true);}}/> Show test coverage map</label>
-            {showImagery && <div className="legend">
-              <div><span style={{background:'rgb(50,140,219)'}}/> Known coverage (test)</div>
-              <div><span style={{background:'rgb(85,85,85)'}}/> Outside coverage (test)</div>
-              <div><span style={{background:'rgb(190,160,90)'}}/> Unknown coverage (test)</div>
-            </div>}
-            <p className="muted">{imagery.snapshot} · {imagery.limitations}</p>
-            <button type="button" disabled={dataBusy} onClick={() => {setImagery(null); setRestrictImagery(false); setShowImagery(false);}}>Unload test coverage</button>
-          </>}
-          {(selectedCountries.size > 0 || restrictImagery) && <p className="muted">Excluded cells are transparent; amber cells have unknown eligibility and are not scored.</p>}
-        </section>}
+        </div>
+        <div hidden={sidebar!=='evaluation'}>
+          {libraryError&&filterError===libraryError&&<p className="error" role="alert">{libraryError}</p>}
+          <EvaluationPanel location={location} dictionary={()=>dictionary(sessionContext)} input={evaluationInput}
+            policyKey={JSON.stringify([strategy,locked,smoothPreference,detailEnabled,useFixedStd])}
+            disabled={!hasData||dataBusy}
+            replay={replaySession} encode={meta=>encodeSession(sessionContext,meta,
+              {strategy,minimumCoverage,locked,smooth:smoothPreference,detail:detailEnabled,fixedStd:useFixedStd},
+              selectedCountries,restrictImagery,plan,appliedScene)}/>
         </div>
         <div hidden={sidebar!=='location'}>
            <LocationInspector scene={appliedScene} applied={{drafts:draftsFrom(settings),extraDrafts:extraApplied}} location={location} cell={cell} country={countries?selectedCountry?.name??'Unknown / unassigned':null}
