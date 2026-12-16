@@ -118,14 +118,22 @@ test('native coarse sampling plan matches the previous scalar interpolation exac
   }
 });
 test('discrete tile reuses cell colours at close zoom without changing pixels',()=>{
-  let calls=0;
-  const color=i=>{calls++;return [i%256,10,20,255];};
+  const calls=new Map();
+  const color=i=>{calls.set(i,(calls.get(i)??0)+1);return [i%256,10,20,255];};
   const tile=renderRasterTile(color,6,32,32);
-  assert.ok(calls<1024,'Expected repeated-cell reuse, got '+calls);
-  for(const row of [0,128,255])for(const col of [0,128,255]){
+  const expectedCells=new Set();
+  const expected=new Uint8ClampedArray(TILE_SIZE*TILE_SIZE*4);
+  // Derive the number of unique cells from the actual geographic grid and
+  // tile coordinates, rather than assuming a fixed upper bound.
+  for(let row=0;row<TILE_SIZE;row++)for(let col=0;col<TILE_SIZE;col++){
     const {lat,lon}=tilePixelCoordinate(6,32,32,col,row);
     const cell=GLOBAL_GRID.coordinateToCell(lat,lon);
     const i=GLOBAL_GRID.cellToIndex(cell.row,cell.column);
-    assert.deepEqual([...tile.slice((row*TILE_SIZE+col)*4,(row*TILE_SIZE+col)*4+4)],[i%256,10,20,255]);
+    expectedCells.add(i);
+    expected.set([i%256,10,20,255],(row*TILE_SIZE+col)*4);
   }
+  assert.ok(expectedCells.size<TILE_SIZE*TILE_SIZE,'Fixture must contain repeated cells');
+  assert.equal(calls.size,expectedCells.size);
+  for(const i of expectedCells)assert.equal(calls.get(i),1,'Cell '+i+' must be evaluated exactly once');
+  assert.deepEqual(tile,expected);
 });
