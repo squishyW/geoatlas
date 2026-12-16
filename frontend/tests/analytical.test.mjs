@@ -74,3 +74,48 @@ test('empty domain, missing evidence and outside truth remain explicit',async()=
   assert.equal(empty.weightedMedian,null);
   assert.equal(empty.rank,null);
 });
+
+import {compare} from '../src/engine/AreaEvaluation.ts';
+test('great circle recovery crosses the antimeridian and accounts for latitude',async()=>{
+  const input=fixture([[1,null,.5,0]]);
+  input.grid=new GeographicGrid({...input.grid.definition,west:-180,east:-179.6,north:80.05,south:79.95});
+  input.applied[0].parameter.grid=input.grid;
+  const r=await run(input,{lat:80,lon:179.99});
+  assert.equal(r.truth.status,'off-grid');
+  const n=r.nearby[0];
+  assert.equal(n.best,1);
+  close(n.mean,.5);
+  close(n.eligible,r.areas.eligible);
+  close(n.known,r.areas.known);
+  const equator=fixture([[1,.5,null,0]]);
+  equator.grid=new GeographicGrid({...input.grid.definition,north:.05,south:-.05});
+  equator.applied[0].parameter.grid=equator.grid;
+  const e=await run(equator,{lat:0,lon:179.99});
+  close(e.nearby[0].mean,1);
+  close(e.nearby[1].mean,.75);
+  close(e.nearby[2].mean,.5);
+});
+test('strategy comparison preserves input, omits missing and overlapping vetoes correctly',async()=>{
+  const input=fixture([[0,0,null,1],[0,1,.5,null]]);
+  const before=JSON.stringify(input);
+  const [g,a]=await compare(input,['geometric','arithmetic'],input.grid.cellToCoordinate(0,1),
+    {signal:new AbortController().signal,progress:()=>{},sensitivity:true});
+  assert.equal(JSON.stringify(input),before);
+  const unit=input.grid.getCellArea(0,0);
+  assert.equal(g.truth.compatibility,0);
+  close(a.truth.compatibility,2/3);
+  assert.equal(g.rank.atLeast,1);
+  close(a.rank.atLeast,.5);
+  close(g.clues[0].known,3*unit);
+  close(g.clues[0].zero,2*unit);
+  close(g.clues[0].exclusiveVeto,unit);
+  close(g.clues[0].overlappingVeto,unit);
+  close(g.clues[0].without[1].area,2*unit);
+  close(g.clues[1].without[1].area,unit);
+  assert.equal(a.clues[0].exclusiveVeto,0);
+});
+test('cancelled scans never return a completed result',async()=>{
+  const controller=new AbortController();
+  controller.abort();
+  await assert.rejects(run(fixture([[1]]),null,'geometric',{signal:controller.signal}),{name:'AbortError'});
+});

@@ -61,12 +61,26 @@ function rank(greater:number,tied:number,known:number,unknown:number){
     bounds:[atLeast*known/(known+unknown),(atLeast*known+unknown)/(known+unknown)]};
 }
 
+function distance(a:Coordinate,b:Coordinate){
+  const rad=Math.PI/180;
+  const h=Math.sin((a.lat-b.lat)*rad/2)**2+
+    Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin((a.lon-b.lon)*rad/2)**2;
+  return 12742.0176*Math.asin(Math.sqrt(Math.min(1,h)));
+}
+
 export async function evaluateArea(input:AnalyticalInput,mode:InferenceMode,point:Coordinate|null,options:RunOptions){
   const {grid,land,eligibility,minimumCoverage}=input;
   const {inspect,sample,strategy}=analytical(input,mode);
   const truth=inspect(point),target=truth?.compatibility??null;
   const areas={eligible:0,known:0,unknown:0,filtered:0,zero:0,candidates:candidates()};
   const coverage=[0,.25,.5,.75,1].map(min=>({min,area:0}));
+  const nearby=point?[10,25,50].map(km=>({km,best:null as number|null,sum:0,known:0,eligible:0})):[];
+  const clues=options.sensitivity?input.applied.map(({id})=>({
+    id,known:0,zero:0,exclusiveVeto:0,overlappingVeto:0,without:candidates()
+  })):[];
+  // Each omission references the same mutable per-cell samples. Recombine
+  // with production normalization, avoiding subtraction of nearly equal sums.
+  let omissions:ReturnType<typeof sample>[]|undefined;
   const median=new WeightedMedian();
   let greater=0,tied=0,maximum:number|null=null,unknownEligibilityCells=0;
   let last=performance.now();
@@ -81,6 +95,7 @@ export async function evaluateArea(input:AnalyticalInput,mode:InferenceMode,poin
   const {width,height}=grid.definition;
   for(let row=0;row<height;row++){
     const full=grid.getCellArea(row,0);
+    const near=point&&Math.abs(grid.cellToCoordinate(row,0).lat-point.lat)<.46;
     for(let col=0;col<width;col++){
       const i=row*width+col;
       if(i%128===0)await pause(.8*i/grid.cellCount);
@@ -94,6 +109,34 @@ export async function evaluateArea(input:AnalyticalInput,mode:InferenceMode,poin
       const evidence=sample(i);
       const result=strategy(evidence);
       const score=result.compatibility;
+      if(near&&point){
+        const km=distance(point,grid.cellToCoordinate(row,col));
+        for(const n of nearby)if(km<=n.km){
+          n.eligible+=area;
+          if(score!==null){
+            n.known+=area;n.sum+=area*score;
+            if(n.best===null||score>n.best)n.best=score;
+          }
+        }
+      }
+      if(clues.length){
+        omissions??=clues.map((_,j)=>evidence.filter((_,k)=>k!==j));
+        let zeros=0;
+        for(const e of evidence)if(e.score===0)zeros++;
+        for(let j=0;j<clues.length;j++){
+          const c=clues[j],s=evidence[j].score;
+          if(s!==null)c.known+=area;
+          if(s===0){
+            c.zero+=area;
+            if(mode==='geometric'){
+              if(zeros===1)c.exclusiveVeto+=area;
+              else c.overlappingVeto+=area;
+            }
+          }
+          if(mode==='geometric'&&zeros>Number(s===0))continue;
+          count(c.without,strategy(omissions[j]).compatibility,area);
+        }
+      }
       coverage[Math.floor(result.coverage!*4)].area+=area;
       if(!meetsEvidenceCoverage(result.coverage,minimumCoverage))areas.filtered+=area;
       if(score===null){areas.unknown+=area;continue;}
@@ -112,6 +155,19 @@ export async function evaluateArea(input:AnalyticalInput,mode:InferenceMode,poin
   options.signal.throwIfAborted();
   options.progress(1);
   return {mode,weighting:land?'land fraction':'full cells',areas,unknownEligibilityCells,
-    coverage,maximum,weightedMedian,truth,
+    coverage,maximum,weightedMedian,truth,clues,
+    nearby:nearby.map(({sum,...n})=>({...n,mean:n.known?sum/n.known:null})),
     rank:target===null||!areas.known?null:rank(greater,tied,areas.known,areas.unknown)};
+}
+
+export async function compare(input:AnalyticalInput,modes:readonly InferenceMode[],
+  point:Coordinate|null,options:RunOptions){
+  const results=[];
+  for(const mode of modes){
+    const base=results.length;
+    results.push(await evaluateArea(input,mode,point,{...options,
+      progress:f=>options.progress((base+f)/modes.length)}));
+    options.signal.throwIfAborted();
+  }
+  return results;
 }
