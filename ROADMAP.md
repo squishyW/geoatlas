@@ -12,6 +12,10 @@ The observation engine, local libraries and native detail rendering are implemen
 
 Explicit analytical area scans, exact-cell truth rank and ties, 10/25/50 km recovery, optional global omission and veto analysis, sequential strategy comparison, cancellable progress, JSON reports and registry-based feature dictionaries are available under Data & map. The benchmark always uses the analytical grid. Existing formulas and all 14 landscape recipes remain unchanged.
 
+## Batch 3 — implemented
+
+The [compiled inference plan](docs/INFERENCE.md) shares applied targets, scientific evaluators and source identities across map, inspector and analysis. Numerical features use a domain-independent linear response. Session v2 records model and binding identities, retaining v1 replay. Cross-path parity tests cover both strategies. Area summaries use compensated sums and a corrected weighted median boundary. Existing recipes, response mathematics and inference baselines remain unchanged.
+
 ## Next evaluation work — planned
 
 Continue practical NMPZ rounds with saved sessions and the analytical lock. Check browser replay against real libraries and review contradictory clues. Compare saved rounds and measure real-browser scan latency and memory. Interactive comparisons of separate candidate regions remain pending. Confidence models, alternative response curves, evidence grouping and relative heatmaps remain separate future experiments. Earlier step notes below are historical.
