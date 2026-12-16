@@ -1,3 +1,4 @@
+import {weightedArithmetic} from '../src/engine/Inference.ts';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {OBSERVATION_MODELS,rgbToLab,deltaE76,bindObservationModel} from '../src/features/ObservationModels.ts';
@@ -38,7 +39,7 @@ test('heterogeneous models use the unchanged weighted inference engine',()=>{
   const colour=bindObservationModel(OBSERVATION_MODELS.colour,'soil','Soil',source([[170,70,30],null]),{rgb:[170,70,30],sigma:20});
   const category=bindObservationModel(OBSERVATION_MODELS.categorical,'forest','Forest',source([{pine:0.5,other:0.5},{pine:1}]),{affinity:{pine:1}});
   const island=bindObservationModel(OBSERVATION_MODELS.boolean,'island','Island',source([false,true]),{expected:true});
-  const combined=combineParameters(grid,[range,colour,category,island].map(parameter=>({parameter,weight:1})));
+  const combined=combineParameters(grid,[range,colour,category,island].map(parameter=>({parameter,weight:1})),weightedArithmetic);
   near(combined.evaluateAt(0).compatibility,0.625);
   near(combined.evaluateAt(0).coverage,1);
   near(combined.evaluateAt(1).compatibility,2/3);

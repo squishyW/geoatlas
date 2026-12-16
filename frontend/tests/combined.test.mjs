@@ -1,3 +1,4 @@
+import {weightedArithmetic} from '../src/engine/Inference.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createGlobalGrid, GeographicGrid } from '../src/grid/GridDefinition.ts';
@@ -11,7 +12,7 @@ const parameter = (id, scores, g = grid) => ({ id, grid: g, scoreAt: i => scores
 test('combined score respects weights, known zero and unknown coverage', () => {
   const a = parameter('a', [1, 0, null, null]);
   const b = parameter('b', [0, 1, 0.6, null]);
-  const combined = combineParameters(grid, [{ parameter: a, weight: 2 }, { parameter: b, weight: 1 }]);
+  const combined = combineParameters(grid, [{ parameter: a, weight: 2 }, { parameter: b, weight: 1 }],weightedArithmetic);
   assert.equal(combined.observationCount, 2);
   assert.deepEqual(combined.evaluateAt(0), { compatibility: 2/3, coverage: 1 });
   assert.deepEqual(combined.evaluateAt(1), { compatibility: 1/3, coverage: 1 });
@@ -32,14 +33,15 @@ test('grid mismatches, duplicate active IDs and invalid indices are rejected', (
   assert.throws(() => combineParameters(grid, [{ parameter: parameter('b', [1], otherGrid), weight: 1 }]), /grid/);
   assert.throws(() => combineParameters(grid, [{ parameter: a, weight: 1 }, { parameter: a, weight: 2 }]), /Duplicate/);
   assert.throws(() => combineParameters(grid, [{ parameter: a, weight: -1 }]), RangeError);
-  const c = combineParameters(grid, [{ parameter: a, weight: 1 }]);
+  const c = combineParameters(grid, [{ parameter: a, weight: 1 }],weightedArithmetic);
   assert.throws(() => c.evaluateAt(-1), RangeError);
   assert.throws(() => c.evaluateAt(grid.cellCount), RangeError);
 });
 
 test('strategy remains injectable without changing parameters', () => {
   const observations = [{ parameter: parameter('a', [1]), weight: 1 }, { parameter: parameter('b', [0]), weight: 1 }];
-  assert.equal(combineParameters(grid, observations).evaluateAt(0).compatibility, 0.5);
+  assert.equal(combineParameters(grid, observations,weightedArithmetic).evaluateAt(0).compatibility, 0.5);
+  assert.equal(combineParameters(grid, observations).evaluateAt(0).compatibility, 0);
   assert.equal(combineParameters(grid, observations, weightedGeometric).evaluateAt(0).compatibility, 0);
 });
 

@@ -53,7 +53,7 @@ test('weighted arithmetic ignores unknown evidence, but reports coverage', () =>
   const e = [{ score: 0.8, weight: 2 }, { score: 0.2, weight: 1 }, { score: null, weight: 3 }];
   const result = weightedArithmetic(e);
   close(result.compatibility, 0.6); close(result.coverage, 0.5);
-  assert.equal(defaultInferenceStrategy, weightedArithmetic);
+  assert.equal(defaultInferenceStrategy, weightedGeometric);
 });
 test('weighted geometric penalizes weak matches and preserves known zero', () => {
   close(weightedGeometric([{ score: 1, weight: 1 }, { score: 0.25, weight: 1 }]).compatibility, 0.5);

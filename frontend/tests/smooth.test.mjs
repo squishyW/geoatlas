@@ -10,7 +10,7 @@ const near = (a,b) => assert.ok(Math.abs(a-b)<1e-10, a+' != '+b);
 test('a recorded occurrence influences only its own cell on a smooth combined map', () => {
   const plant = {weight: 1, discrete: true, sample: i => i === 0 ? 1 : null};
   const climate = {weight: 1, discrete: false, sample: () => 0};
-  const sample = fields => smoothSampler(grid, {fields, palette: () => [0,0,0,0]});
+  const sample = fields => smoothSampler(grid, {fields, strategy:'arithmetic', palette: () => [0,0,0,0]});
   assert.equal(sample([climate, plant])(1.5, 0.99), 0.5);
   assert.equal(sample([climate, plant])(1.5, 1.01), 0);
   assert.equal(sample([plant])(1.5, 1.01), null);

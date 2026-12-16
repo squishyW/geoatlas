@@ -9,7 +9,7 @@ import {tilePixelCoordinate} from '../src/layers/ReliefTiles.ts';
 const filled=v=>new Float32Array(PIXELS).fill(v);
 const field=(id,native,coarse,observation,weight=1)=>({id,native,coarse,observation,weight});
 const observation={min:500,max:1500,tolerance:0};
-const job={z:6,x:32,y:32,mode:'combined',eligibility:new Uint8Array(PIXELS).fill(1),maskLand:true,
+const job={strategy:'arithmetic',z:6,x:32,y:32,mode:'combined',eligibility:new Uint8Array(PIXELS).fill(1),maskLand:true,
   fields:[field('elevation','elevation',filled(0),observation,2),
           field('precipitation',undefined,filled(100),observation,1)]};
 const pixel=(array,i)=>[...array.slice(i*4,i*4+4)];
