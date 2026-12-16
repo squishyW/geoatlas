@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import WorldMap, { type Location } from './map/WorldMap';
+import {dictionary} from './features/FeatureDictionary';
 import EvaluationPanel from './components/EvaluationPanel';
 import {encodeSession,decodeSession,type Metadata} from './features/EvaluationSession';
 import ObservationPanel from './components/ObservationPanel';
@@ -649,7 +650,7 @@ export default function App() {
           {libraryMessage && <p className="muted" role="status">{libraryMessage}</p>}
           {libraryError && <p className="error" role="alert">{libraryError}</p>}
           {libraryFolders.length>0 && <p className="muted">Discovered: {libraryFolders.join(', ')}</p>}
-          <EvaluationPanel input={evaluationInput}
+          <EvaluationPanel dictionary={()=>dictionary(sessionContext)} input={evaluationInput}
             policyKey={JSON.stringify([strategy,locked,smoothPreference,detailEnabled,useFixedStd])}
             disabled={!hasData||loading||libraryLoading||domainLoading||detailConnecting}
             replay={replaySession} encode={meta=>encodeSession(sessionContext,meta,

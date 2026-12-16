@@ -7,6 +7,7 @@ import {SESSION_LIMIT,type Metadata} from '../features/EvaluationSession';
 interface Props{
   disabled:boolean;
   input:AnalyticalInput;
+  dictionary:()=>unknown;
   policyKey:string;
   encode:(meta:Metadata)=>string;
   replay:(text:string,done:(meta:Metadata)=>void)=>void;
@@ -18,7 +19,7 @@ function download(json:string,file:string){
   link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),1000);
 }
-export default function EvaluationPanel({disabled,encode,replay,input,policyKey}:Props){
+export default function EvaluationPanel({disabled,encode,replay,input,policyKey,dictionary}:Props){
   const [name,setName]=useState('');
   const [notes,setNotes]=useState('');
   const [lat,setLat]=useState('');
@@ -62,6 +63,7 @@ export default function EvaluationPanel({disabled,encode,replay,input,policyKey}
   }
   return <details className="advanced-settings"><summary>Evaluation session</summary>
     <p>Save applied clues with the current catalogue and map policy. Use the evaluation lock for repeatable analytical views.</p>
+    <button type="button" disabled={disabled} onClick={()=>download(JSON.stringify(dictionary(),null,2),'geoatlas-features.json')}>Export feature dictionary</button>
     <fieldset disabled={disabled||reading}>
       <label>Name<input value={name} maxLength={120} onChange={e=>setName(e.target.value)}/></label>
       <label>Notes (optional)<textarea value={notes} maxLength={4096} onChange={e=>setNotes(e.target.value)}/></label>
