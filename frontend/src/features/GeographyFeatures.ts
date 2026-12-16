@@ -1,7 +1,7 @@
 import type { RangeFeature } from './FeatureRegistry.ts';
 import { GLOBAL_GRID } from '../grid/GridDefinition.ts';
 import { bindParameter } from './Parameter.ts';
-import { elevationParameter,type ElevationObservation } from './ElevationParameter.ts';
+import { compileRange, type RangeObservation } from './RangeObservation.ts';
 import { temperatureColor,temperatureFeature } from './TemperatureFeature.ts';
 import { compatibilityColor,COMPATIBILITY_PALETTE } from '../layers/CompatibilityPalette.ts';
 
@@ -9,9 +9,9 @@ export const GEOGRAPHY_FOLDERS=['coast-distance','temperature-range','precipitat
 const preset=(id:string,label:string,min:number,max:number,tolerance:number)=>({id,label,observation:{min,max,tolerance}});
 function nonnegativeFeature(id:string,label:string,category:string,unit:string,description:string,displayMax:number,presets:ReturnType<typeof preset>[]):RangeFeature{
   const valid=(v:number)=>Number.isFinite(v)&&v>=0;
-  const compile=(o:ElevationObservation)=>{
+  const compile=(o:RangeObservation)=>{
     if(o.min<0)throw new RangeError('Expected nonnegative observation bounds');
-    const evaluate=elevationParameter.compile(o);
+    const evaluate=compileRange(o);
     return (v:number)=>valid(v)?evaluate(v):null;
   };
   return {kind:'range',label,category,unit,description,datasetIds:[id],defaultEnabled:false,
@@ -47,9 +47,9 @@ export const driestMonthFeature=nonnegativeFeature('chelsa-v2.1-bio14-1981-2010'
 function extremeTemperatureFeature(bio:'bio5'|'bio6',label:string,description:string,presets:ReturnType<typeof preset>[],defaultIndex:number):RangeFeature {
   const id='chelsa-v2.1-'+bio+'-1981-2010';
   const valid=(v:number)=>Number.isFinite(v)&&v>=-100&&v<=70;
-  const compile=(o:ElevationObservation)=>{
+  const compile=(o:RangeObservation)=>{
     if(o.min < -100 || o.max > 70)throw new RangeError('Expected Celsius bounds between -100 and 70');
-    const evaluate=elevationParameter.compile(o);
+    const evaluate=compileRange(o);
     return (v:number)=>valid(v)?evaluate(v):null;
   };
   return {kind:'range',label,category:'Climate',subcategory:'Seasonal temperatures',unit:'°C',datasetIds:[id],
@@ -86,9 +86,9 @@ export const aridityFeature:RangeFeature={...aiBase,defaultObservation:aiBase.pr
 // compatibility continues to use the normal match-score palette.
 const seasonalId='chelsa-v2.1-bio18-bio19-seasonal-rainfall-preference-v1';
 const seasonalValid=(v:number)=>Number.isFinite(v)&&v>=-1&&v<=1;
-const seasonalCompile=(o:ElevationObservation)=>{
+const seasonalCompile=(o:RangeObservation)=>{
   if(o.min< -1||o.max>1)throw new RangeError('Expected seasonal rainfall bounds between -1 and 1');
-  const evaluate=elevationParameter.compile(o);
+  const evaluate=compileRange(o);
   return (v:number)=>seasonalValid(v)?evaluate(v):null;
 };
 const seasonalPresets=[

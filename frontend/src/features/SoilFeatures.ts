@@ -1,7 +1,7 @@
 import type { RangeFeature } from './FeatureRegistry.ts';
 import { GLOBAL_GRID } from '../grid/GridDefinition.ts';
 import { bindParameter } from './Parameter.ts';
-import { elevationParameter,type ElevationObservation } from './ElevationParameter.ts';
+import { compileRange, type RangeObservation } from './RangeObservation.ts';
 import { compatibilityColor,COMPATIBILITY_PALETTE } from '../layers/CompatibilityPalette.ts';
 
 // Slider ceilings rounded above the observed output maxima (texture: physical 100%).
@@ -30,9 +30,9 @@ export function soilFeature(key:SoilFeatureId):RangeFeature {
   const d=SOIL_LAYERS[key];
   const id='j2014-c2-'+d.folder+'-v1';
   const valid=(v:number)=>Number.isFinite(v)&&v>=0&&v<=100;
-  const compile=(o:ElevationObservation)=>{
+  const compile=(o:RangeObservation)=>{
     if(o.min<0||o.max>100)throw new RangeError('Expected soil mass percentage between 0 and 100');
-    const evaluate=elevationParameter.compile(o);
+    const evaluate=compileRange(o);
     return (v:number)=>valid(v)?evaluate(v):null;
   };
   const texture=d.group==='Soil texture';

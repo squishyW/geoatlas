@@ -1,7 +1,7 @@
 import { GLOBAL_GRID } from '../grid/GridDefinition.ts';
 import type { ScalarRaster } from '../layers/ScalarRaster.ts';
 import { bindParameter, type ParameterDefinition } from './Parameter.ts';
-import { elevationParameter, type ElevationObservation } from './ElevationParameter.ts';
+import { compileRange, type RangeObservation } from './RangeObservation.ts';
 
 export type TerrainMetric = 'variability' | 'localRelief';
 
@@ -20,19 +20,19 @@ export const TERRAIN_METRICS = {
   },
 } as const;
 
-export function terrainParameter(metric: TerrainMetric): ParameterDefinition<number, ElevationObservation> {
+export function terrainParameter(metric: TerrainMetric): ParameterDefinition<number, RangeObservation> {
   const definition = TERRAIN_METRICS[metric];
   return {
     id: definition.id, name: definition.name,
     compile(observation) {
       if (observation.min < 0) throw new RangeError('Terrain variation cannot be negative');
-      const evaluate = elevationParameter.compile(observation);
+      const evaluate = compileRange(observation);
       return value => value < 0 ? null : evaluate(value);
     },
   };
 }
 
-export function bindTerrainRaster(raster: ScalarRaster, metric: TerrainMetric, observation: ElevationObservation) {
+export function bindTerrainRaster(raster: ScalarRaster, metric: TerrainMetric, observation: RangeObservation) {
   if (raster.manifest.id !== TERRAIN_METRICS[metric].rasterId || raster.manifest.unit !== 'm' ||
       raster.values.length !== GLOBAL_GRID.cellCount ||
       Object.entries(GLOBAL_GRID.definition).some(([key, value]) =>

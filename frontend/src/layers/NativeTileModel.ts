@@ -1,6 +1,6 @@
 import { GLOBAL_GRID } from '../grid/GridDefinition.ts';
 import { feature, type FeatureId } from '../features/FeatureRegistry.ts';
-import type { ElevationObservation } from '../features/ElevationParameter.ts';
+import { type RangeObservation } from '../features/RangeObservation.ts';
 import { defaultInferenceStrategy,inferenceStrategy,type InferenceMode } from '../engine/Inference.ts';
 import { compatibilityColor,combinedCompatibilityColor } from './CompatibilityPalette.ts';
 import { TILE_SIZE, tilePixelCoordinate, type RasterColor } from './ReliefTiles.ts';
@@ -44,7 +44,7 @@ export function nativeAllowedForMode(key:NativeKey,mode:DetailMode):boolean {
 export interface TileField {
   readonly id: FeatureId;
   readonly weight: number;
-  readonly observation: ElevationObservation;
+  readonly observation: RangeObservation;
   readonly coarse: Float32Array;
   readonly native?: NativeFeature;
   readonly coarseIsScore?: boolean;

@@ -1,15 +1,15 @@
 import type { RangeFeature } from './FeatureRegistry.ts';
 import { GLOBAL_GRID } from '../grid/GridDefinition.ts';
 import { bindParameter, type ParameterDefinition } from './Parameter.ts';
-import { elevationParameter, type ElevationObservation } from './ElevationParameter.ts';
+import { compileRange, type RangeObservation } from './RangeObservation.ts';
 import type { RasterColor } from '../layers/ReliefTiles.ts';
 
 export const PRECIPITATION_ID = 'chelsa-v2.1-bio12-1981-2010';
-const precipitationParameter: ParameterDefinition<number, ElevationObservation> = {
+const precipitationParameter: ParameterDefinition<number, RangeObservation> = {
   id: 'annual-precipitation', name: 'Annual precipitation',
   compile(observation) {
     if (observation.min < 0) throw new RangeError('Precipitation cannot be negative');
-    const evaluate = elevationParameter.compile(observation);
+    const evaluate = compileRange(observation);
     return value => value < 0 ? null : evaluate(value);
   },
 };

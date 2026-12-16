@@ -1,5 +1,5 @@
 import {bindParameter,type ParameterDefinition,type ParameterSource,type EvaluatedParameter} from './Parameter.ts';
-import {elevationParameter,type ElevationObservation} from './ElevationParameter.ts';
+import { compileRange, type RangeObservation } from './RangeObservation.ts';
 
 export type RGB=readonly [number,number,number];
 export type Lab=readonly [number,number,number];
@@ -8,7 +8,7 @@ export interface ColourObservation {readonly rgb:RGB;readonly sigma:number;}
 export interface CategoryObservation {readonly affinity:Readonly<Record<string,number>>;}
 export interface BooleanObservation {readonly expected:boolean;}
 export interface ObservationModels {
-  range:{raw:number;observation:ElevationObservation};
+  range:{raw:number;observation:RangeObservation};
   colour:{raw:RGB;observation:ColourObservation};
   categorical:{raw:CategoryFractions;observation:CategoryObservation};
   boolean:{raw:boolean;observation:BooleanObservation};
@@ -44,7 +44,7 @@ export const OBSERVATION_MODELS:{
 }={
   range:{
     kind:'range',
-    definition:(id,name)=>({id,name,compile:elevationParameter.compile}),
+    definition:(id,name)=>({id,name,compile:compileRange}),
   },
   colour:{
     kind:'colour',

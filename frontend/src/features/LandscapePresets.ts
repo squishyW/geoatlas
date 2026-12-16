@@ -1,10 +1,10 @@
 import {FEATURES,feature,type FeatureId} from './FeatureRegistry.ts';
 import {toDraft,type ObservationDrafts} from './ObservationSettings.ts';
-import type {ElevationObservation} from './ElevationParameter.ts';
+import { type RangeObservation } from './RangeObservation.ts';
 
 export interface LandscapeClue {
   readonly id:FeatureId;
-  readonly observation:ElevationObservation;
+  readonly observation:RangeObservation;
   readonly weight:number;
 }
 export interface LandscapePreset {

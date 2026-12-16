@@ -1,7 +1,7 @@
 import type { RangeFeature } from './FeatureRegistry.ts';
 import { GLOBAL_GRID } from '../grid/GridDefinition.ts';
 import { bindParameter } from './Parameter.ts';
-import { elevationParameter,type ElevationObservation } from './ElevationParameter.ts';
+import { compileRange, type RangeObservation } from './RangeObservation.ts';
 import { compatibilityColor,COMPATIBILITY_PALETTE } from '../layers/CompatibilityPalette.ts';
 
 export const PIGMENT_FOLDERS=['red-soil','yellow-soil'] as const;
@@ -11,9 +11,9 @@ export function pigmentFeature(key:PigmentKey):RangeFeature {
   const label=red?'Red / reddish soil':'Yellow / ochre soil';
   const id='j2014-c2-'+key+'-v1';
   const valid=(v:number)=>Number.isFinite(v)&&v>=0&&v<=100;
-  const compile=(o:ElevationObservation)=>{
+  const compile=(o:RangeObservation)=>{
     if(o.min<0||o.max>100)throw new RangeError('Expected pigment index between 0 and 100');
-    const evaluate=elevationParameter.compile(o);
+    const evaluate=compileRange(o);
     return (v:number)=>valid(v)?evaluate(v):null;
   };
   const presets=[

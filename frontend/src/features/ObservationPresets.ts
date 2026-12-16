@@ -1,4 +1,4 @@
-import type { ElevationObservation } from './ElevationParameter.ts';
+import { type RangeObservation } from './RangeObservation.ts';
 import type { TerrainMetric } from './TerrainParameter.ts';
 
 export type ObservationMetric = 'elevation' | TerrainMetric;
@@ -6,7 +6,7 @@ export type ObservationMetric = 'elevation' | TerrainMetric;
 export interface ObservationPreset {
   readonly id: string;
   readonly label: string;
-  readonly observation: ElevationObservation;
+  readonly observation: RangeObservation;
 }
 
 function preset(id: string, label: string, min: number, max: number, tolerance: number): ObservationPreset {
@@ -40,7 +40,7 @@ export const OBSERVATION_PRESETS: Readonly<Record<ObservationMetric, readonly Ob
   ]),
 });
 
-export function matchingPreset(metric: ObservationMetric, observation: ElevationObservation): ObservationPreset | undefined {
+export function matchingPreset(metric: ObservationMetric, observation: RangeObservation): ObservationPreset | undefined {
   return OBSERVATION_PRESETS[metric].find(p =>
     p.observation.min === observation.min &&
     p.observation.max === observation.max &&

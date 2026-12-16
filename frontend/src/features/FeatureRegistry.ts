@@ -1,7 +1,8 @@
 import type { ScalarRaster } from '../layers/ScalarRaster.ts';
 import { RELIEF_PALETTE, reliefColor, type RasterColor } from '../layers/ReliefTiles.ts';
 import { COMPATIBILITY_PALETTE, compatibilityColor } from '../layers/CompatibilityPalette.ts';
-import { bindElevationRaster, elevationParameter, type ElevationObservation } from './ElevationParameter.ts';
+import { bindElevationRaster } from './ElevationParameter.ts';
+import { compileRange, type RangeObservation } from './RangeObservation.ts';
 import { bindTerrainRaster, terrainParameter, TERRAIN_METRICS } from './TerrainParameter.ts';
 import { OBSERVATION_PRESETS, type ObservationPreset } from './ObservationPresets.ts';
 import type { EvaluatedParameter } from './Parameter.ts';
@@ -24,12 +25,12 @@ export interface RangeFeature {
   readonly unit: string;
   // Preferred dataset first. Land-only elevation takes priority over raw relief.
   readonly datasetIds: readonly string[];
-  readonly defaultObservation: ElevationObservation;
+  readonly defaultObservation: RangeObservation;
   readonly defaultEnabled: boolean;
   readonly presets: readonly ObservationPreset[];
-  readonly compile: (observation: ElevationObservation) => (value:number) => number | null;
-  readonly validate: (observation: ElevationObservation) => void;
-  readonly bind: (raster: ScalarRaster, observation: ElevationObservation) => EvaluatedParameter;
+  readonly compile: (observation: RangeObservation) => (value:number) => number | null;
+  readonly validate: (observation: RangeObservation) => void;
+  readonly bind: (raster: ScalarRaster, observation: RangeObservation) => EvaluatedParameter;
   readonly rawColor: (value: number) => RasterColor;
   readonly legend: readonly { value: number; color: readonly number[]; suffix?: string }[];
   readonly formatValue: (value: number) => string;
@@ -58,8 +59,8 @@ export const FEATURE_REGISTRY = {
     unit: 'm', datasetIds: ['etopo-2022-v1-60s-land-mean', 'etopo-2022-v1-60s-surface-mean'],
     defaultObservation: { min: 500, max: 1500, tolerance: 200 }, defaultEnabled: true,
     presets: OBSERVATION_PRESETS.elevation,
-    compile: observation => elevationParameter.compile(observation),
-    validate: observation => { elevationParameter.compile(observation); },
+    compile: observation => compileRange(observation),
+    validate: observation => { compileRange(observation); },
     bind: bindElevationRaster, rawColor: reliefColor,
     legend: RELIEF_PALETTE.filter(s => s.value !== -1),
     formatValue: value => Math.round(value).toLocaleString() + ' m',
@@ -122,7 +123,7 @@ export type FeatureId = keyof typeof FEATURE_REGISTRY;
 export const FEATURES = Object.keys(FEATURE_REGISTRY) as FeatureId[];
 export function feature(id: FeatureId): RangeFeature { return FEATURE_REGISTRY[id]; }
 
-export function findPreset(id: FeatureId, observation: ElevationObservation): ObservationPreset | undefined {
+export function findPreset(id: FeatureId, observation: RangeObservation): ObservationPreset | undefined {
   return feature(id).presets.find(p => p.observation.min === observation.min &&
     p.observation.max === observation.max && p.observation.tolerance === observation.tolerance);
 }

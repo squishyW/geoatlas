@@ -1,14 +1,14 @@
 import type { RangeFeature } from './FeatureRegistry.ts';
 import { GLOBAL_GRID } from '../grid/GridDefinition.ts';
 import { bindParameter, type ParameterDefinition } from './Parameter.ts';
-import { elevationParameter, type ElevationObservation } from './ElevationParameter.ts';
+import { compileRange, type RangeObservation } from './RangeObservation.ts';
 import type { RasterColor } from '../layers/ReliefTiles.ts';
 
 export const TEMPERATURE_ID = 'chelsa-v2.1-bio1-1981-2010';
-const temperatureParameter: ParameterDefinition<number, ElevationObservation> = {
+const temperatureParameter: ParameterDefinition<number, RangeObservation> = {
   id: 'annual-temperature', name: 'Mean annual temperature',
   compile(observation) {
-    return elevationParameter.compile(observation);
+    return compileRange(observation);
   },
 };
 const palette = [

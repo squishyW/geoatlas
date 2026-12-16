@@ -1,7 +1,7 @@
 import type {RangeFeature} from './FeatureRegistry.ts';
 import {GLOBAL_GRID} from '../grid/GridDefinition.ts';
 import {bindParameter} from './Parameter.ts';
-import {elevationParameter,type ElevationObservation} from './ElevationParameter.ts';
+import { compileRange, type RangeObservation } from './RangeObservation.ts';
 import {compatibilityColor,COMPATIBILITY_PALETTE} from '../layers/CompatibilityPalette.ts';
 
 export const PLANT_PROXIMITY = {
@@ -24,9 +24,9 @@ export function plantProximityFeature(key:PlantProximityId):RangeFeature {
   const {taxon,label,extended}=PLANT_PROXIMITY[key];
   const id='gbif-proximity-'+taxon+(extended?'-extended':'')+'-v1';
   const valid=(v:number)=>Number.isFinite(v)&&v>=0&&v<=20100;
-  const compile=(o:ElevationObservation)=>{
+  const compile=(o:RangeObservation)=>{
     if(o.min<0||o.max>20100)throw new RangeError('Expected distance between 0 and 20100 km');
-    const evaluate=elevationParameter.compile(o);
+    const evaluate=compileRange(o);
     return (v:number)=>valid(v)?MIN_PROXIMITY_SCORE+(1-MIN_PROXIMITY_SCORE)*evaluate(v)!:null;
   };
   const presets=[

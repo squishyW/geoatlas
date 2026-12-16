@@ -1,7 +1,7 @@
 import type { RangeFeature } from './FeatureRegistry.ts';
 import { GLOBAL_GRID } from '../grid/GridDefinition.ts';
 import { bindParameter, type ParameterDefinition } from './Parameter.ts';
-import { elevationParameter, type ElevationObservation } from './ElevationParameter.ts';
+import { compileRange, type RangeObservation } from './RangeObservation.ts';
 import type { RasterColor } from '../layers/ReliefTiles.ts';
 
 export const FOREST_LAYERS = {
@@ -30,11 +30,11 @@ export function coverFeature(id:CoverFeatureId):RangeFeature {
   const layer=COVER_LAYERS[id];
   const datasetId='copernicus-lc100-v3.0.1-2019-'+layer.folder;
   const valid=(v:number)=>Number.isFinite(v)&&v>=0&&v<=100;
-  const parameter:ParameterDefinition<number,ElevationObservation>={
+  const parameter:ParameterDefinition<number,RangeObservation>={
     id:layer.folder,name:layer.label,
     compile(observation){
       if(observation.min<0||observation.max>100)throw new RangeError('Cover must be between 0 and 100 percent');
-      const evaluate=elevationParameter.compile(observation);
+      const evaluate=compileRange(observation);
       return value=>valid(value)?evaluate(value):null;
     },
   };

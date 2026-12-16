@@ -1,4 +1,4 @@
-import type { ElevationObservation } from './ElevationParameter.ts';
+import { type RangeObservation } from './RangeObservation.ts';
 import { FEATURES, feature, findPreset, type FeatureId } from './FeatureRegistry.ts';
 
 export const METRICS = FEATURES;
@@ -6,7 +6,7 @@ export const METRIC_LABELS = Object.fromEntries(FEATURES.map(id => [id, feature(
 export interface ObservationSetting {
   enabled: boolean;
   weight: number;
-  observation: ElevationObservation;
+  observation: RangeObservation;
 }
 export interface ObservationDraft {
   enabled: boolean;
@@ -31,7 +31,7 @@ export function toDraft(setting: ObservationSetting): ObservationDraft {
 export function draftsFrom(settings: ObservationSettings): ObservationDrafts {
   return Object.fromEntries(FEATURES.map(id => [id, toDraft(settings[id])])) as ObservationDrafts;
 }
-export function parseObservation(metric: FeatureId, draft: ObservationDraft): ElevationObservation {
+export function parseObservation(metric: FeatureId, draft: ObservationDraft): RangeObservation {
   if ([draft.min, draft.max, draft.tolerance].some(v => !v.trim())) throw new Error('Enter all range values');
   const observation = { min: Number(draft.min), max: Number(draft.max), tolerance: Number(draft.tolerance) };
   feature(metric).validate(observation);
