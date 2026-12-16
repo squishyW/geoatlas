@@ -52,7 +52,7 @@ export default function EvaluationPanel({disabled,encode,replay,input,policyKey,
   function run(both:boolean){
     const session=snapshot();
     setResult(null);setProgress(0);
-    void runner.start(signal=>report(input,session,both,{signal,sensitivity,progress:setProgress}),
+    void runner.start(signal=>report(input,session,both,{signal,sensitivity,progress:f=>{if(!signal.aborted)setProgress(f);}}),
       value=>{setResult(value);setProgress(null);},
       e=>{setError(e instanceof Error?e.message:'Evaluation failed');setProgress(null);});
   }

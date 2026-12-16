@@ -157,3 +157,38 @@ test('top-area cutoffs include exact boundary ties and median takes lower platea
     assert.equal(r.weightedMedian,0);
   }
 });
+
+test('median respects small genuine area differences and totals use compensated sums',async()=>{
+  const input=fixture([[0,1,1]]);
+  input.land=new Float32Array([1,1,1e-15]);
+  assert.equal((await run(input)).weightedMedian,1);
+  const all=fixture([Array(100).fill(1)]);
+  const r=await run(all,null,'arithmetic',{sensitivity:true});
+  assert.equal(r.coverage[4].area,r.areas.known);
+  assert.equal(r.areas.candidates[3].area,r.areas.known);
+  assert.equal(r.clues[0].known,r.areas.known);
+});
+test('nearly complete coverage remains in the partial bin under the tolerant presentation gate',async()=>{
+  const input=fixture([[1],[null]]);
+  input.applied[1].weight=1e-13;
+  input.minimumCoverage=1;
+  const r=await run(input,input.grid.cellToCoordinate(0,0));
+  assert.ok(r.truth.coverage<1);
+  assert.equal(r.truth.hidden,false);
+  assert.equal(r.coverage[3].area,r.areas.known);
+  assert.equal(r.coverage[4].area,0);
+});
+test('all longitudes near the pole and exact adjacent score ties',async()=>{
+  const input=fixture([[1,1,1-Number.EPSILON,0]]);
+  input.grid=new GeographicGrid({...input.grid.definition,north:90,south:89.9,west:-180,east:180});
+  input.applied[0].parameter.grid=input.grid;
+  const r=await run(input,{lat:90,lon:-180},'arithmetic');
+  assert.equal(r.nearby[0].eligible,r.areas.eligible);
+  assert.equal(r.rank.tieMass,.5);
+});
+test('abort at final progress cannot publish a stale scan',async()=>{
+  const controller=new AbortController();
+  await assert.rejects(run(fixture([[1]]),null,'geometric',{
+    signal:controller.signal,progress:f=>{if(f===1)controller.abort();}
+  }),{name:'AbortError'});
+});

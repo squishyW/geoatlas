@@ -3,9 +3,9 @@ import {meetsEvidenceCoverage,type InferenceMode} from './Inference.ts';
 import {analytical,type AnalyticalInput} from './Analytical.ts';
 
 export const thresholds=[.25,.5,.75,.9] as const;
-const candidates=()=>thresholds.map(min=>({min,area:0}));
+const candidates=()=>thresholds.map(min=>({min,area:new AreaSum()}));
 function count(bins:ReturnType<typeof candidates>,score:number|null,area:number){
-  if(score!==null)for(const bin of bins)if(score>=bin.min)bin.area+=area;
+  if(score!==null)for(const bin of bins)if(score>=bin.min)bin.area.add(area);
 }
 export interface RunOptions {
   signal:AbortSignal;
@@ -13,9 +13,6 @@ export interface RunOptions {
   sensitivity:boolean;
 }
 
-// Nonnegative IEEE doubles have lexicographically ordered big-endian bytes.
-// Select the lower weighted median in eight bounded passes without a blocking
-// global sort, retaining only scored pairs in fixed-size chunks.
 // Compensate area sums at quantile and membership boundaries. Scores are
 // still compared exactly, including adjacent representable values.
 class AreaSum {
@@ -28,6 +25,12 @@ class AreaSum {
     this.value=next;
   }
 }
+function totals(bins:readonly {min:number;area:AreaSum}[]){
+  return bins.map(({min,area})=>({min,area:area.value}));
+}
+// Select the lower weighted median by ordered big-endian score bytes.
+// Carry cumulative area across passes instead of subtracting from a
+// shrinking target or relaxing the boundary by a global epsilon.
 const CHUNK=8192;
 class WeightedMedian {
   blocks:DataView[]=[];
@@ -42,7 +45,7 @@ class WeightedMedian {
   async select(total:number,pause:(progress:number)=>Promise<void>){
     if(!this.size)return null;
     const prefix=new DataView(new ArrayBuffer(8));
-    let target=total/2;
+    const target=total/2,below=new AreaSum();
     for(let byte=0;byte<8;byte++){
       const bins=Array.from({length:256},()=>new AreaSum());
       for(let b=0;b<this.blocks.length;b++){
@@ -57,8 +60,8 @@ class WeightedMedian {
       for(let j=0;j<256;j++){
         if(!bins[j].value)continue;
         chosen=j;
-        if(target<=bins[j].value+Number.EPSILON*total*4)break;
-        target-=bins[j].value;
+        if(below.value+(bins[j].value-below.error)>=target)break;
+        below.add(bins[j].value);
       }
       prefix.setUint8(byte,chosen);
     }
@@ -84,11 +87,11 @@ export async function evaluateArea(input:AnalyticalInput,mode:InferenceMode,poin
   const {grid,land,eligibility,minimumCoverage}=input;
   const {inspect,sample,strategy}=analytical(input,mode);
   const truth=inspect(point),target=truth?.compatibility??null;
-  const areas={eligible:0,known:0,unknown:0,filtered:0,zero:0,candidates:candidates()};
-  const coverage=[0,.25,.5,.75,1].map(min=>({min,area:0}));
-  const nearby=point?[10,25,50].map(km=>({km,best:null as number|null,sum:0,known:0,eligible:0})):[];
+  const filtered=new AreaSum(),zero=new AreaSum(),retained=candidates();
+  const coverage=[0,.25,.5,.75,1].map(min=>({min,area:new AreaSum()}));
+  const nearby=point?[10,25,50].map(km=>({km,best:null as number|null,sum:new AreaSum(),known:new AreaSum(),eligible:new AreaSum()})):[];
   const clues=options.sensitivity?input.applied.map(({id})=>({
-    id,known:0,zero:0,exclusiveVeto:0,overlappingVeto:0,without:candidates()
+    id,known:new AreaSum(),zero:new AreaSum(),exclusiveVeto:new AreaSum(),overlappingVeto:new AreaSum(),without:candidates()
   })):[];
   // Each omission references the same mutable per-cell samples. Recombine
   // with production normalization, avoiding subtraction of nearly equal sums.
@@ -125,9 +128,9 @@ export async function evaluateArea(input:AnalyticalInput,mode:InferenceMode,poin
       if(near&&point){
         const km=distance(point,grid.cellToCoordinate(row,col));
         for(const n of nearby)if(km<=n.km){
-          n.eligible+=area;
+          n.eligible.add(area);
           if(score!==null){
-            n.known+=area;n.sum+=area*score;
+            n.known.add(area);n.sum.add(area*score);
             if(n.best===null||score>n.best)n.best=score;
           }
         }
@@ -138,24 +141,24 @@ export async function evaluateArea(input:AnalyticalInput,mode:InferenceMode,poin
         for(const e of evidence)if(e.score===0)zeros++;
         for(let j=0;j<clues.length;j++){
           const c=clues[j],s=evidence[j].score;
-          if(s!==null)c.known+=area;
+          if(s!==null)c.known.add(area);
           if(s===0){
-            c.zero+=area;
+            c.zero.add(area);
             if(mode==='geometric'){
-              if(zeros===1)c.exclusiveVeto+=area;
-              else c.overlappingVeto+=area;
+              if(zeros===1)c.exclusiveVeto.add(area);
+              else c.overlappingVeto.add(area);
             }
           }
           if(mode==='geometric'&&zeros>Number(s===0))continue;
           count(c.without,strategy(omissions[j]).compatibility,area);
         }
       }
-      coverage[Math.floor(result.coverage!*4)].area+=area;
-      if(!meetsEvidenceCoverage(result.coverage,minimumCoverage))areas.filtered+=area;
+      coverage[Math.floor(result.coverage!*4)].area.add(area);
+      if(!meetsEvidenceCoverage(result.coverage,minimumCoverage))filtered.add(area);
       if(score===null){unknown.add(area);continue;}
       known.add(area);
-      if(score===0)areas.zero+=area;
-      count(areas.candidates,score,area);
+      if(score===0)zero.add(area);
+      count(retained,score,area);
       if(maximum===null||score>maximum)maximum=score;
       median.add(score,area);
       if(target!==null){
@@ -164,15 +167,19 @@ export async function evaluateArea(input:AnalyticalInput,mode:InferenceMode,poin
       }
     }
   }
-  areas.known=known.value;
-  areas.unknown=unknown.value;
-  areas.eligible=areas.known+areas.unknown;
+  const areas={known:known.value,unknown:unknown.value,eligible:known.value+unknown.value,
+    filtered:filtered.value,zero:zero.value,candidates:totals(retained)};
   const weightedMedian=await median.select(areas.known,f=>pause(.8+.2*f));
+  median.blocks.length=0;
   options.signal.throwIfAborted();
   options.progress(1);
+  options.signal.throwIfAborted();
   return {mode,weighting:land?'land fraction':'full cells',areas,unknownEligibilityCells,
-    coverage,maximum,weightedMedian,truth,clues,
-    nearby:nearby.map(({sum,...n})=>({...n,mean:n.known?sum/n.known:null})),
+    coverage:totals(coverage),maximum,weightedMedian,truth,
+    clues:clues.map(c=>({id:c.id,known:c.known.value,zero:c.zero.value,exclusiveVeto:c.exclusiveVeto.value,
+      overlappingVeto:c.overlappingVeto.value,without:totals(c.without)})),
+    nearby:nearby.map(n=>({km:n.km,best:n.best,known:n.known.value,eligible:n.eligible.value,
+      mean:n.known.value?n.sum.value/n.known.value:null})),
     rank:target===null||!areas.known?null:rank(greater.value,tied.value,areas.known,areas.unknown)};
 }
 
