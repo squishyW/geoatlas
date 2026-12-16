@@ -1,3 +1,4 @@
+import {importScene,restoreProposals,type Scene} from './Scene.ts';
 import type {InferencePlan} from '../engine/InferencePlan.ts';
 import {type FeatureId} from './FeatureRegistry.ts';
 import {defaultExtras,type ExtraId,type ExtraSettings} from './ExtraFeatures.ts';
@@ -43,7 +44,7 @@ function identity({store,catalogue}:Context){
   };
 }
 export function encodeSession(context:Context,meta:Metadata,policy:Policy,
-  selected:ReadonlySet<number>,restrict:boolean,plan:InferencePlan){
+  selected:ReadonlySet<number>,restrict:boolean,plan:InferencePlan,scene:Scene|null=null){
   if(meta.truth&&(!Number.isFinite(meta.truth.lat)||!Number.isFinite(meta.truth.lon)))
     throw new Error('Invalid ground truth coordinates');
   if(plan.mode!==policy.strategy)throw new Error('Strategy differs from applied plan');
@@ -53,7 +54,7 @@ export function encodeSession(context:Context,meta:Metadata,policy:Policy,
   const countries=[...selected].sort((a,b)=>a-b);
   const domain={countries,countryHash:countries.length?context.countries?.sha256:null,
     imageryHash:restrict?context.imagery?.sha256:null};
-  const text=JSON.stringify({schema:'geoatlas-session-v2',model,sources,...meta,...identity(context),policy,domain,observations},null,2);
+  const text=JSON.stringify({schema:'geoatlas-session-v2',model,sources,...meta,...identity(context),policy,domain,observations,...(scene?{scene}:{})},null,scene?0:2);
   decodeSession(text,context);
   return text;
 }
@@ -71,7 +72,9 @@ export function decodeSession(text:string,context:Context){
   if(text.length>SESSION_LIMIT)throw new Error('Session too large');
   const data:unknown=JSON.parse(text.replace(/^\uFEFF/,''));
   const legacy=typeof data==='object'&&data!==null&&'schema' in data&&data.schema==='geoatlas-session-v1';
-  fields(data,'schema name notes truth release datasets policy domain observations'+(legacy?'':' model sources'));
+  const hasScene=!legacy&&typeof data==='object'&&data!==null&&'scene' in data;
+  fields(data,'schema name notes truth release datasets policy domain observations'+
+    (legacy?'':' model sources')+(hasScene?' scene':''));
   const model=legacy?'weighted-compatibility-v1':data.model;
   if(model!==MODEL_VERSION)throw new Error('Incompatible inference model');
   if(!legacy&&data.schema!=='geoatlas-session-v2')throw new Error('Unsupported session version');
@@ -102,8 +105,12 @@ export function decodeSession(text:string,context:Context){
     throw new Error('Unavailable or incompatible country domain');
   if(imageryHash!==null&&imageryHash!==context.imagery?.sha256)
     throw new Error('Unavailable or incompatible imagery domain');
-  const preset=importJsonPreset(JSON.stringify({schema:JSON_PRESET_SCHEMA,name,observations}),
+  const appliedPreset=importJsonPreset(JSON.stringify({schema:JSON_PRESET_SCHEMA,name,observations}),
     draftsFrom(defaultSettings()),defaultExtras(),context.available,context.extraAvailable);
+  // The scene is an original proposal. Only the plan's observations may
+  // be enabled on replay, regardless of scene class or proposed targets.
+  const proposal=hasScene?importScene(JSON.stringify(data.scene),context.available,context.extraAvailable):null;
+  const preset=proposal?{...appliedPreset,...restoreProposals(appliedPreset,proposal)}:appliedPreset;
   if(!legacy){
     const sources=data.sources;
     fields(sources,'synthetic land observations');
@@ -122,7 +129,7 @@ export function decodeSession(text:string,context:Context){
       dataset(entry.dataset);
     }
   }
-  return {model,sources:legacy?null:data.sources,meta,policy:validated,selected:new Set<number>(countries),restrict:imageryHash!==null,preset};
+  return {scene:proposal?.scene??null,model,sources:legacy?null:data.sources,meta,policy:validated,selected:new Set<number>(countries),restrict:imageryHash!==null,preset};
 }
 
 // Lazy replay can only verify the selected manifest after preparing the

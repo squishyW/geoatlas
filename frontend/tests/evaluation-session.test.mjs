@@ -99,3 +99,27 @@ test('legacy v1 is pinned to the original model and v2 verifies bound sources af
   assert.equal(legacy.model,'weighted-compatibility-v1');
   verifyReplay(legacy,plan);
 });
+
+test('scene replay keeps original proposals separate from applied edits, notes and omissions',()=>{
+  const plan=compilePlan(ctx.store,applied,extras,policy.strategy);
+  const scene={schema:'geoatlas-scene-v1',name:'Before reveal',notes:'Original',
+    evidence:[{id:'a',description:'Flat road',scope:'immediate',certainty:'high'}],
+    hypotheses:['elevation','localRelief'].map(id=>({evidenceIds:['a'],classification:'speculative',
+      representativeness:'low',observation:{id,min:0,max:50,tolerance:20,weight:3}}))};
+  const context={...ctx,available:['elevation','localRelief']};
+  const text=encodeSession(context,meta,policy,new Set([3]),true,plan,scene);
+  const decoded=decodeSession(text,context);
+  assert.deepEqual(decoded.scene,scene);
+  assert.equal(decoded.meta.notes,meta.notes);
+  assert.equal(decoded.preset.drafts.localRelief.enabled,false);
+  assert.equal(decoded.preset.drafts.localRelief.max,'50');
+  const next=applyDrafts(decoded.preset.drafts,defaultSettings(),context.available);
+  const replay=compilePlan(ctx.store,next,decoded.preset.extraDrafts,policy.strategy);
+  verifyReplay(decoded,replay);
+  assert.deepEqual(replay.observations,plan.observations);
+  assert.deepEqual(JSON.parse(text).observations,JSON.parse(save()).observations);
+  assert.equal(decodeSession(save(),ctx).scene,null);
+  const bad=JSON.parse(text);
+  bad.scene.hypotheses[0].evidenceIds=['missing'];
+  assert.throws(()=>decodeSession(JSON.stringify(bad),context),/reference/);
+});
