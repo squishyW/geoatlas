@@ -89,7 +89,7 @@ function RangeCard({id,draft,applied,selected,onPatch,onInspect,disabled,plantQu
       </details>
       <div className="clue-inspect">
         <button type="button" disabled={disabled} onClick={()=>onInspect('relief')}>Raw layer</button>
-        <button type="button" disabled={disabled} onClick={()=>onInspect('compatibility')}>Single match (applied)</button>
+        <button type="button" disabled={disabled} onClick={()=>onInspect('compatibility')}>Single match (draft preview)</button>
       </div>
       {selected&&<small>Selected for map inspection</small>}
       {applied.enabled&&<small>Applied: {findPreset(id,applied.observation)?.label??'Custom'} · weight {applied.weight}</small>}

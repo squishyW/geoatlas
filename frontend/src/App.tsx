@@ -667,7 +667,7 @@ export default function App() {
             <input id="opacity" type="range" min="0" max="1" step="0.05" value={opacity} onChange={e => setOpacity(Number(e.target.value))}/>
             <div className="view-switch" role="group" aria-label="Map view">
               <button type="button" aria-pressed={!showImagery && mode === 'relief'} onClick={() => {inspectFeature(metric,'relief');}}>Raw values</button>
-              <button type="button" aria-pressed={!showImagery && mode === 'compatibility'} onClick={() => {inspectFeature(metric,'compatibility');}}>Single</button>
+              <button type="button" aria-pressed={!showImagery && mode === 'compatibility'} onClick={() => {inspectFeature(metric,'compatibility');}}>Single preview</button>
               <button type="button" aria-pressed={!showImagery && mode === 'combined'} onClick={() => {setShowImagery(false); setMode('combined'); setVisible(true);}}>Combined</button>
               <button type="button" aria-pressed={!showImagery && mode === 'coverage'} onClick={() => {setShowImagery(false); setMode('coverage'); setVisible(true);}}>Evidence coverage</button>
             </div>
@@ -775,7 +775,7 @@ export default function App() {
              interpolated={displayedValue!==null&&(mode==='combined'||mode==='compatibility')&&!showImagery?{label:mode==='combined'?'combined':metricName,score:displayedValue}:null}/>
          </div>
        </aside>
-      <div className="map-panel"><WorldMap onSelect={setLocation} onStatus={setStatus} overlay={overlay} opacity={opacity} location={location} clipCoast={clipCoast&&(isDemo||Boolean(landFraction))} coastlineFile={coastlineFile}/><div className="map-status" role="status">{isDemo?'SYNTHETIC DEMO · ':''}{status} · {overlay ? (showImagery ? 'SYNTHETIC coverage — TEST ONLY' : (mode === 'relief' ? metricName : mode === 'combined' ? 'Combined compatibility ('+strategy+')' : mode === 'coverage' ? 'Evidence coverage' : metricName + ' compatibility') + (useDetail ? ' · native detail on zoom' : overlay.smooth ? ' · smooth / 0.1° data' : ' · 0.1° cells')) : 'No visible scientific layer'}</div>
+      <div className="map-panel"><WorldMap onSelect={setLocation} onStatus={setStatus} overlay={overlay} opacity={opacity} location={location} clipCoast={clipCoast&&(isDemo||Boolean(landFraction))} coastlineFile={coastlineFile}/><div className="map-status" role="status">{isDemo?'SYNTHETIC DEMO · ':''}{status} · {overlay ? (showImagery ? 'SYNTHETIC coverage — TEST ONLY' : (mode === 'relief' ? metricName : mode === 'combined' ? 'Combined compatibility ('+strategy+')' : mode === 'coverage' ? 'Evidence coverage' : metricName + ' draft preview') + (useDetail ? ' · native detail on zoom' : overlay.smooth ? ' · smooth / 0.1° data' : ' · 0.1° cells')) : 'No visible scientific layer'}</div>
       {overlay&&!showImagery&&<div className="map-key" aria-label="Map legend">
         <strong>{mode==='relief'?metricName:mode==='coverage'?'Evidence coverage':'Compatibility'}</strong>
         <div className="map-key-gradient" style={{background:'linear-gradient(90deg, '+(mode==='relief'?activeFeature.legend:COMPATIBILITY_PALETTE).map(s=>'rgb('+s.color.join(',')+')').join(', ')+')'}}/>

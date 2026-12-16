@@ -62,7 +62,7 @@ export default function LocationInspector({location,cell,country,fraction,domain
       {minimumCoverage>0&&<p className={'inspector-notice'+(filtered?' inspector-filtered':'')}>{filtered?'Below':'Meets'} {Math.round(minimumCoverage*100)}% coverage threshold for the combined heatmap. Score unchanged.</p>}
     </>}
     {result&&<Sensitivity clues={clues} strategy={strategy}/>}
-    {single&&<div className={'inspector-single match-'+matchBand(single.score)}><small>Single-layer match · {single.label}</small><strong>{formatInspectorScore(single.score)}</strong></div>}
+    {single&&<div className={'inspector-single match-'+matchBand(single.score)}><small>Single-layer draft preview · {single.label}</small><strong>{formatInspectorScore(single.score)}</strong></div>}
     {result&&<div className="inspector-clues">
       <h3>Applied clues <small>{clues.length}</small></h3>
       {strategy==='geometric'&&clues.some(c=>c.score===0)&&<p className="inspector-notice">A known zero forces the intersection score to zero.</p>}
