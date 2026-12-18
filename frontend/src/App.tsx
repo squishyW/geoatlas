@@ -2,6 +2,7 @@ import {importScene,provenance,emptyProvenance,type Selection} from './features/
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import WorldMap, { type Location } from './map/WorldMap';
 import {dictionary} from './features/FeatureDictionary';
+import TextureExportButton from './components/TextureExportButton';
 import EvaluationPanel from './components/EvaluationPanel';
 import {encodeSession,decodeSession,verifyReplay,type Metadata} from './features/EvaluationSession';
 import ObservationPanel from './components/ObservationPanel';
@@ -689,6 +690,9 @@ export default function App() {
             </div>
             <label className="check-label"><input type="checkbox" checked={clipCoast} disabled={!isDemo&&!landFraction} onChange={e=>setClipCoast(e.target.checked)}/> Clip heatmap to coastline{isDemo?' (demo preview)':''}</label>
             {coastlineWarning&&<p className="muted">{coastlineWarning}</p>}
+            <TextureExportButton overlay={overlay} disabled={dataBusy || showImagery}
+              layer={(isDemo ? 'demo-' : '') + (mode === 'relief' || mode === 'compatibility' ? mode + '-' + metric : mode)}
+              release={catalogue?.release} />
             <details className="advanced-settings"><summary>Resolution and map colours</summary>
             <p className="muted">{useDetail?'Native zoom available: '+detailFields.filter(f=>f.native).map(f=>feature(f.id).label+' (z'+nativeMinZoom(f.native!)+')').join(', ')+'. Other clues remain coarse.':isDemo?'Demo uses artificial 0.1° cells.':'0.1° overview; no active finer source.'}</p>
             {!isDemo&&detailError&&<p className="muted">{detailError}</p>}

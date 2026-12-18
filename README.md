@@ -25,6 +25,12 @@ The application requires a modern WebGL-capable browser. Choose **Open scientifi
 
 Scientific data loads on demand. A selected set of layers may require tens of megabytes of transfers.
 
+## Export a globe texture (source build)
+
+Choose **Data & map → Map display → Export AR texture** with a visible analytical layer. The browser downloads one north-up 3600 × 1800 RGBA PNG. Each pixel is the discrete colour of one 0.1° global cell, from west to east and north to south (Plate Carrée, EPSG:4326). Applied country and evidence filters and missing-data colours are preserved. Transparent cells reveal the underlying globe. Set opacity in the viewer.
+
+The export excludes basemap tiles, zoom-specific detail, visual smoothing and coastline clipping. The PNG's `GeoAtlas` iTXt field contains grid, layer and source information. Keep the relevant dataset credits and reuse conditions with exported maps. To reproduce the analysis, save the evaluation session separately.
+
 ## Public v1 scientific catalogue
 
 The deployed catalogue `public-v1-rc2` contains 41 bundles and 42 selectable scientific parameters on the 0.1° global analytical grid, staged at approximately 250 MB compressed.
