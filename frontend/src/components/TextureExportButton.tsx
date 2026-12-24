@@ -1,3 +1,4 @@
+import TextureSyncButton from './TextureSyncButton';
 import { useState } from 'react';
 import { exportTexture } from '../layers/TextureExport';
 import type { RasterOverlay } from '../layers/ReliefTiles';
@@ -32,6 +33,7 @@ export default function TextureExportButton({ overlay, layer, release, disabled 
       {progress === null ? 'Export AR texture' : progress === 100 ? 'Encoding PNG…' : `Exporting ${progress}%…`}
     </button>
     <small id="texture-format">Global PNG · 3600 × 1800 · discrete cells at full layer opacity</small>
+    <TextureSyncButton overlay={overlay} layer={layer} release={release} disabled={disabled} />
     {error && <p className="error" role="alert">{error}</p>}
   </>;
 }

@@ -5,11 +5,12 @@ import type { RasterOverlay } from './ReliefTiles.ts';
 export async function renderTexture(
   colorAt: RasterOverlay['colorAt'],
   width: number, height: number,
-  progress: (percent: number) => void,
+  progress: (percent: number) => void, signal?: AbortSignal,
 ) {
   const pixels = new Uint8ClampedArray(width * height * 4);
   let lastYield = performance.now();
   for (let row = 0; row < height; row++) {
+    signal?.throwIfAborted();
     const end = (row + 1) * width;
     for (let i = row * width; i < end; i++) {
       pixels.set(colorAt(i), 4 * i);
@@ -45,12 +46,13 @@ export function metadataChunk(metadata: object) {
   return chunk;
 }
 
-export async function exportTexture(
+export async function encodeTexture(
   overlay: RasterOverlay, layer: string, release: string | undefined,
-  progress: (percent: number) => void,
+  progress: (percent: number) => void, signal?: AbortSignal,
 ) {
   const { width, height } = GLOBAL_GRID.definition;
-  const pixels = await renderTexture(overlay.colorAt, width, height, progress);
+  const pixels = await renderTexture(overlay.colorAt, width, height, progress, signal);
+  signal?.throwIfAborted();
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -67,7 +69,14 @@ export async function exportTexture(
     attribution: overlay.attribution,
   });
   // Insert after the 8-byte PNG signature and the fixed 25-byte IHDR chunk.
-  const file = new Blob([png.slice(0, 33), metadata, png.slice(33)], { type: 'image/png' });
+  return new Blob([png.slice(0, 33), metadata, png.slice(33)], { type: 'image/png' });
+}
+
+export async function exportTexture(
+  overlay: RasterOverlay, layer: string, release: string | undefined,
+  progress: (percent: number) => void,
+) {
+  const file = await encodeTexture(overlay, layer, release, progress);
   const link = document.createElement('a');
   link.href = URL.createObjectURL(file);
   link.download = 'geoatlas-' + layer + '.png';

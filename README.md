@@ -31,6 +31,25 @@ Choose **Data & map → Map display → Export AR texture** with a visible analy
 
 The export excludes basemap tiles, zoom-specific detail, visual smoothing and coastline clipping. The PNG's `GeoAtlas` iTXt field contains grid, layer and source information. Keep the relevant dataset credits and reuse conditions with exported maps. To reproduce the analysis, save the evaluation session separately.
 
+### Keep a local globe up to date
+
+In a desktop browser with a local save picker, use **Sync AR** next to the
+manual export button. Choose a dedicated file such as
+`geoatlas-ar/local/geoatlas-live.png`. Each new map replaces that PNG.
+Never select a reference image or a file you need to keep.
+
+Switch a visible scientific layer or apply observations. The browser waits
+350 ms after the last change, renders the global grid and shows the layer
+and save time after writing. Rendering a complex analysis can take several
+seconds. Pan, zoom and display opacity are independent of this export.
+A hidden or unavailable overlay pauses updates and keeps the previous map.
+
+**Stop AR sync** or reload the tab to end automatic updates. To resume,
+choose **Sync AR** and select the file again. The handle is kept only in the
+open tab. Use one writing tab per file. The viewer can reopen the last PNG
+offline. Only a rendered map and its normal export metadata are saved.
+No camera access, upload or additional server is involved.
+
 ## Public v1 scientific catalogue
 
 The deployed catalogue `public-v1-rc2` contains 41 bundles and 42 selectable scientific parameters on the 0.1° global analytical grid, staged at approximately 250 MB compressed.
